@@ -10,12 +10,12 @@ import net.to0pa.npc_assembler.impl.block.Equipment;
 import net.to0pa.npc_assembler.impl.block.Walk;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.Suspension;
-import net.to0pa.npc_assembler.vm.VmFault;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.HostFunction;
-import net.to0pa.npc_assembler.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.vm.host.HostResult;
-import net.to0pa.npc_assembler.vm.host.Type;
+import net.to0pa.npc_assembler.impl.vm.VmFault;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.HostFunction;
+import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
+import net.to0pa.npc_assembler.impl.vm.host.HostResult;
+import net.to0pa.npc_assembler.impl.vm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.function.BooleanSupplier;
@@ -32,6 +32,7 @@ public final class NpcFunctions {
     public static void register(HostRegistry<MinecraftHostContext> registry) {
         // x, y and z are relative to the NPC's home when the program uses relative positions
         registry.register(function("npc.walk", Effect.WRITE)
+                .description("Walks the NPC to a position, relative to its home when the program uses relative positions.")
                 .param("x", Type.NUM).param("y", Type.NUM).param("z", Type.NUM)
                 .param("follow_player", Type.BOOL).param("speed", Type.NUM).param("teleport", Type.BOOL)
                 .param("wait", Type.BOOL).param("return_after", Type.BOOL)
@@ -49,6 +50,7 @@ public final class NpcFunctions {
                     return HostResult.suspend(new Suspension.Until(arrived.get()));
                 }));
         registry.register(function("entity.coordinate", Effect.READ)
+                .description("One coordinate of an entity, on the x, y or z axis. from_anchor counts from the NPC's home.")
                 .param("entity", ENTITY).param("axis", Type.STR).param("from_anchor", Type.BOOL)
                 .returns(Type.NUM.orNil())
                 .impl((context, args) -> {
@@ -70,7 +72,8 @@ public final class NpcFunctions {
 
     // everything the NPC wears, in the order of Equipment.SLOTS; nil empties a slot
     private static HostFunction<MinecraftHostContext> equip() {
-        HostFunction.Builder<MinecraftHostContext> equip = function("npc.equip", Effect.WRITE);
+        HostFunction.Builder<MinecraftHostContext> equip = function("npc.equip", Effect.WRITE)
+                .description("Sets what the NPC wears and holds; nil empties a slot.");
         for (EquipmentSlot slot : Equipment.SLOTS) {
             equip.param(slot.getName(), ITEM.orNil());
         }

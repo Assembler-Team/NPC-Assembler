@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.api.BlockContext;
+import net.to0pa.npc_assembler.api.NpcMemory;
 import net.to0pa.npc_assembler.api.NpcProgram;
 import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
@@ -11,17 +12,19 @@ import net.to0pa.npc_assembler.impl.host.ItemHandle;
 import net.to0pa.npc_assembler.impl.host.MinecraftHost;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.ProgramRun;
-import net.to0pa.npc_assembler.vm.BytecodeModule;
-import net.to0pa.npc_assembler.vm.Vm;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.vm.host.LinkedModule;
+import net.to0pa.npc_assembler.impl.server.MemoryStore;
+import net.to0pa.npc_assembler.api.BytecodeModule;
+import net.to0pa.npc_assembler.impl.vm.Vm;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
+import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -30,7 +33,9 @@ import java.util.function.Supplier;
  */
 final class FakeSession extends MinecraftHostContext {
     final List<String> log;
-    final Map<String, Integer> uses = new HashMap<>();
+    private static final UUID PLAYER_ID = new UUID(0, 1);
+
+    final MemoryStore memory = new MemoryStore();
     int carried;
     ProgramRun<MinecraftHostContext> run;
 
@@ -177,18 +182,13 @@ final class FakeSession extends MinecraftHostContext {
         }
 
         @Override
-        public int usesByPlayer(String blockId) {
-            return session.uses.getOrDefault(blockId, 0);
+        public NpcMemory playerMemory() {
+            return session.memory.player(PLAYER_ID, () -> {});
         }
 
         @Override
-        public int usesByEveryone(String blockId) {
-            return usesByPlayer(blockId);
-        }
-
-        @Override
-        public void addUse(String blockId) {
-            session.uses.merge(blockId, 1, Integer::sum);
+        public NpcMemory sharedMemory() {
+            return session.memory.shared(() -> {});
         }
 
         @Override

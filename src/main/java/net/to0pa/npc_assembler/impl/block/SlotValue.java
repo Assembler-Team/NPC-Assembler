@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.api.ValueBlock;
 import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;

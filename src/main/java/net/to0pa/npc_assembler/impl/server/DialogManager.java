@@ -1,5 +1,7 @@
 package net.to0pa.npc_assembler.impl.server;
 
+import net.to0pa.npc_assembler.impl.config.NpcConfig;
+import net.to0pa.npc_assembler.impl.vm.TickBudget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundProgramError;
 import net.to0pa.npc_assembler.impl.backport.mannequin.Mannequin;
 import net.to0pa.npc_assembler.impl.block.Equipment;
 import net.to0pa.npc_assembler.impl.block.Unknown;
@@ -111,6 +114,8 @@ public final class DialogManager {
         PacketDistributor.sendToPlayer(player, new ClientboundSyncThemes(Themes.all()));
         PacketDistributor.sendToPlayer(player, new ClientboundOpenEditor(target.getId(), opened,
                 NpcTemplates.list(), List.copyOf(unknownOnServer)));
+        NpcHolder.get(target).flatMap(CompiledNpc::lastFailure).ifPresent(failure -> PacketDistributor.sendToPlayer(player,
+                new ClientboundProgramError(target.getId(), failure.block(), failure.message())));
     }
 
     // an entity that is not an NPC yet starts with a hello dialog
@@ -216,7 +221,11 @@ public final class DialogManager {
         }
     }
 
+    // shared by every dialog, refilled each tick
+    static final TickBudget BUDGET = new TickBudget(Integer.MAX_VALUE);
+
     public static void tick(MinecraftServer server) {
+        BUDGET.refill(NpcConfig.get().vm.fuelPerTick);
         NpcWalks.tick(server);
         WorldRestores.tick();
         if (SESSIONS.isEmpty()) {

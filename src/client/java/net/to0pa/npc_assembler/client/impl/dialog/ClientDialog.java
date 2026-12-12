@@ -15,6 +15,7 @@ import net.to0pa.npc_assembler.impl.registry.NpcAssemblerContent;
 import net.to0pa.npc_assembler.impl.server.SoundPacks;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.util.Optional;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -55,6 +56,13 @@ public final class ClientDialog {
      */
     public static boolean isTesting() {
         return returnTo != null;
+    }
+
+    /**
+     * The screen that comes back when the chat ends.
+     */
+    public static Optional<Screen> screenBehind() {
+        return Optional.ofNullable(returnTo);
     }
 
     public static boolean shouldFreeze() {

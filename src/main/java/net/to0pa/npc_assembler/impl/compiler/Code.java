@@ -1,8 +1,9 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.vm.BytecodeModule;
-import net.to0pa.npc_assembler.vm.Insn;
-import net.to0pa.npc_assembler.vm.Op;
+import net.to0pa.npc_assembler.impl.network.Packets;
+import net.to0pa.npc_assembler.api.BytecodeModule;
+import net.to0pa.npc_assembler.impl.vm.Insn;
+import net.to0pa.npc_assembler.impl.vm.Op;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -19,7 +20,7 @@ import java.util.Map;
  */
 @ApiStatus.Internal
 final class Code {
-    static final String ENTRY = "main";
+    static final String ENTRY = BytecodeModule.INTERACT;
 
     static final class Label {
         private int position = -1;
@@ -37,6 +38,7 @@ final class Code {
     private final Map<BytecodeModule.Global, Integer> globals = new LinkedHashMap<>();
     private final List<int[]> jumpTables = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
+    private final List<DebugMarks.Mark> marks = new ArrayList<>();
     private int top;
     private int registers;
 
@@ -102,6 +104,13 @@ final class Code {
         emit(Insn.abx(Op.HOST, base, imports.computeIfAbsent(wanted, added -> imports.size())));
     }
 
+    /**
+     * The code from here on belongs to {@code block}, or to none when it is empty.
+     */
+    void mark(List<Integer> block) {
+        marks.add(new DebugMarks.Mark(code.size(), block));
+    }
+
     Label label() {
         Label label = new Label();
         labels.add(label);
@@ -122,14 +131,15 @@ final class Code {
         emit(Insn.sj(Op.JMP, 0));
     }
 
+    // a conditional jump only reaches 32767 instructions, so it hops over a long jump instead
     void jumpIf(int register, Label target) {
-        target.jumps.add(code.size());
-        emit(Insn.asbx(Op.JMPIF, register, 0));
+        emit(Insn.asbx(Op.JMPNIF, register, 1));
+        jump(target);
     }
 
     void jumpUnless(int register, Label target) {
-        target.jumps.add(code.size());
-        emit(Insn.asbx(Op.JMPNIF, register, 0));
+        emit(Insn.asbx(Op.JMPIF, register, 1));
+        jump(target);
     }
 
     /**
@@ -163,12 +173,7 @@ final class Code {
             }
             for (int from : label.jumps) {
                 int offset = label.position - from - 1;
-                Op op = Op.of(words[from]);
-                if (op == Op.JMP) {
-                    words[from] = Insn.sj(op, offset);
-                } else {
-                    words[from] = Insn.asbx(op, Insn.a(words[from]), offset);
-                }
+                words[from] = Insn.sj(Op.JMP, offset);
             }
             for (Switch jump : label.switches) {
                 jump.table()[jump.slot()] = label.position - jump.from() - 1;
@@ -176,7 +181,9 @@ final class Code {
         }
         int[][] tables = jumpTables.stream().map(table -> Arrays.copyOf(table, table.length)).toArray(int[][]::new);
         BytecodeModule.Function main = new BytecodeModule.Function(ENTRY, Math.max(1, registers), 0, words, tables);
+        List<BytecodeModule.Custom> sections = marks.isEmpty() ? List.of()
+                : List.of(new BytecodeModule.Custom(DebugMarks.SECTION, Packets.compress(DebugMarks.save(marks))));
         return new BytecodeModule(List.copyOf(imports.keySet()), List.copyOf(globals.keySet()),
-                new ArrayList<>(constants), List.of(main), Map.of(ENTRY, 0), 0, List.of());
+                new ArrayList<>(constants), List.of(main), Map.of(ENTRY, 0), 0, sections);
     }
 }

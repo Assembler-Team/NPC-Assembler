@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;

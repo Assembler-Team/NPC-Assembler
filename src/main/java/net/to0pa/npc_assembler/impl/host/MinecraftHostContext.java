@@ -1,10 +1,11 @@
 package net.to0pa.npc_assembler.impl.host;
 
+import net.to0pa.npc_assembler.api.NpcMemory;
 import net.to0pa.npc_assembler.api.BlockContext;
-import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundItemPopup;
-import net.to0pa.npc_assembler.vm.HostObject;
+import net.to0pa.npc_assembler.impl.vm.HostObject;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -69,18 +70,13 @@ public abstract class MinecraftHostContext implements HostContext {
     }
 
     @Override
-    public int usesByPlayer(String key) {
-        return context.usesByPlayer(key);
+    public NpcMemory playerMemory() {
+        return context.playerMemory();
     }
 
     @Override
-    public int usesByEveryone(String key) {
-        return context.usesByEveryone(key);
-    }
-
-    @Override
-    public void addUse(String key) {
-        context.addUse(key);
+    public NpcMemory sharedMemory() {
+        return context.sharedMemory();
     }
 
     @Override

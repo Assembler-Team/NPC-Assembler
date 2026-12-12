@@ -8,9 +8,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.item.NpcWandItem;
 import net.to0pa.npc_assembler.impl.item.WandMode;
+import net.to0pa.npc_assembler.impl.network.PacketDistributor;
+import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundSaveResult;
 import net.to0pa.npc_assembler.impl.network.Packets;
 import net.to0pa.npc_assembler.impl.network.serverbound.*;
 import net.to0pa.npc_assembler.impl.npc.NpcBehavior;
@@ -25,11 +28,15 @@ import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 @ApiStatus.Internal
 public final class ServerPacketHandler {
     private static final double MAX_EDIT_DISTANCE_SQ = 64 * 64;
+    private static final String SAVE_FAILED = "npc_assembler.message.save_failed";
+    private static final String OUT_OF_REACH = "npc_assembler.message.out_of_reach";
+    private static final String NO_PERMISSION = "npc_assembler.message.no_permission";
 
     private ServerPacketHandler() {}
 
     public static void program(ServerboundProgram packet, ServerPlayer player) {
         if (!player.canUseGameMasterBlocks()) {
+            report(player, packet.entityId(), NO_PERMISSION, "");
             return;
         }
         CompoundTag tag;
@@ -37,6 +44,8 @@ public final class ServerPacketHandler {
             tag = Packets.decompress(packet.data());
         } catch (IOException | RuntimeException e) {
             NpcAssembler.LOGGER.warn("Invalid NPC program from {}", player.getName().getString(), e);
+            player.sendSystemMessage(Component.translatable(SAVE_FAILED, String.valueOf(e.getMessage())));
+            report(player, packet.entityId(), SAVE_FAILED, String.valueOf(e.getMessage()));
             return;
         }
         if (packet.test()) {
@@ -47,24 +56,49 @@ public final class ServerPacketHandler {
     }
 
     private static void saveProgram(ServerPlayer player, int entityId, CompoundTag tag) {
-        Optional<Entity> npc = editable(player, entityId);
+        Optional<Entity> npc = reachable(player, entityId);
         if (npc.isEmpty()) {
             return;
         }
-        parse(tag, player).flatMap(program -> compile(program, player)).ifPresent(compiled -> {
+        prepare(tag, npc.get(), player).ifPresent(compiled -> {
             NpcHolder.set(npc.get(), compiled);
             NpcBehavior.apply(npc.get(), compiled.info());
             player.displayClientMessage(Component.translatable("npc_assembler.message.saved"), true);
+            PacketDistributor.sendToPlayer(player, ClientboundSaveResult.saved(entityId));
         });
     }
 
     private static void testProgram(ServerPlayer player, int entityId, CompoundTag tag) {
-        Optional<Entity> npc = editable(player, entityId);
+        Optional<Entity> npc = reachable(player, entityId);
         if (npc.isEmpty()) {
             return;
         }
-        parse(tag, player).flatMap(program -> compile(program, player))
-                .ifPresent(compiled -> DialogManager.startTest(player, compiled, npc.get()));
+        prepare(tag, npc.get(), player).ifPresent(compiled -> DialogManager.startTest(player, compiled, npc.get()));
+    }
+
+    // like editable, and the editor hears when the NPC cannot be changed
+    private static Optional<Entity> reachable(ServerPlayer player, int entityId) {
+        Optional<Entity> npc = editable(player, entityId);
+        if (npc.isEmpty()) {
+            player.sendSystemMessage(Component.translatable(OUT_OF_REACH));
+            report(player, entityId, OUT_OF_REACH, "");
+        }
+        return npc;
+    }
+
+    // the editor's program ready to run, or nothing when it may not be: the player and their editor are told why
+    private static Optional<CompiledNpc> prepare(CompoundTag tag, Entity npc, ServerPlayer player) {
+        Optional<CompiledNpc> compiled = parse(tag, npc, player).flatMap(program -> compile(program, npc, player));
+        if (compiled.isPresent() && !Authoring.allows(player, compiled.get())) {
+            report(player, npc.getId(), "npc_assembler.message.privileged",
+                    String.valueOf(NpcConfig.get().commandPermissionLevel));
+            return Optional.empty();
+        }
+        return compiled;
+    }
+
+    private static void report(ServerPlayer player, int entityId, String problem, String detail) {
+        PacketDistributor.sendToPlayer(player, new ClientboundSaveResult(entityId, problem, detail));
     }
 
     public static void removeNpc(ServerboundRemoveNpc packet, ServerPlayer player) {
@@ -100,7 +134,7 @@ public final class ServerPacketHandler {
 
     private static Optional<Entity> editable(ServerPlayer player, int entityId) {
         if (!player.canUseGameMasterBlocks()) {
-            player.displayClientMessage(Component.translatable("npc_assembler.message.no_permission"), true);
+            player.displayClientMessage(Component.translatable(NO_PERMISSION), true);
             return Optional.empty();
         }
         Entity entity = player.level().getEntity(entityId);
@@ -111,21 +145,31 @@ public final class ServerPacketHandler {
     }
 
     // a program that cannot run is not saved, and its author is told why
-    private static Optional<CompiledNpc> compile(NpcProgram program, ServerPlayer player) {
+    private static Optional<CompiledNpc> compile(NpcProgram program, Entity npc, ServerPlayer player) {
+        // code that was not written with blocks shows as an empty editor: saving its settings keeps the code
+        if (program.script.isEmpty() && program.loose.isEmpty()) {
+            Optional<CompiledNpc> kept = NpcHolder.get(npc).filter(current -> !current.hasBlocks());
+            if (kept.isPresent()) {
+                return Optional.of(kept.get().withInfo(program.info));
+            }
+        }
         try {
             return Optional.of(CompiledNpc.compile(program));
         } catch (RuntimeException e) {
             NpcAssembler.LOGGER.warn("Could not compile the NPC program from {}", player.getName().getString(), e);
-            player.sendSystemMessage(Component.translatable("npc_assembler.message.save_failed", String.valueOf(e.getMessage())));
+            player.sendSystemMessage(Component.translatable(SAVE_FAILED, String.valueOf(e.getMessage())));
+            report(player, npc.getId(), SAVE_FAILED, String.valueOf(e.getMessage()));
             return Optional.empty();
         }
     }
 
-    private static Optional<NpcProgram> parse(CompoundTag tag, ServerPlayer player) {
+    private static Optional<NpcProgram> parse(CompoundTag tag, Entity npc, ServerPlayer player) {
         try {
             return Optional.of(NpcProgram.load(tag));
         } catch (RuntimeException e) {
             NpcAssembler.LOGGER.warn("Invalid NPC program from {}", player.getName().getString(), e);
+            player.sendSystemMessage(Component.translatable(SAVE_FAILED, String.valueOf(e.getMessage())));
+            report(player, npc.getId(), SAVE_FAILED, String.valueOf(e.getMessage()));
             return Optional.empty();
         }
     }

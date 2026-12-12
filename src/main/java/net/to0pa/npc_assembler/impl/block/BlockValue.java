@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.api.BlockKind;
 import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
@@ -8,7 +9,7 @@ import org.jetbrains.annotations.ApiStatus;
 // Value block "Block": a block, by its block id in item.id (water and fire included, which have no item).
 @ApiStatus.Internal
 public final class BlockValue extends SlotValue {
-    public static final ValueType<ItemSpec> TYPE = new ValueType<>("block");
+    public static final ValueType<ItemSpec> TYPE = ValueType.BLOCK;
 
     public BlockValue(String id, ItemSpec item) {
         super(id, item);

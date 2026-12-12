@@ -1,15 +1,17 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.NpcProgram;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueBlock;
 import net.to0pa.npc_assembler.impl.block.*;
-import net.to0pa.npc_assembler.vm.Vm;
+import net.to0pa.npc_assembler.impl.vm.Vm;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,6 +36,16 @@ class ProgramCompilerTest {
         NpcProgram program = new NpcProgram();
         program.script = new ArrayList<>(List.of(blocks));
         return program;
+    }
+
+    @Test
+    void aVeryLongProgramRuns() {
+        // more instructions than a conditional jump can skip, in an output that is skipped
+        Program[] many = new Program[8_000];
+        Arrays.setAll(many, i -> say("line " + i));
+        FakeSession session = new FakeSession().start(program(say("start", answer("skip"), answer("read", many)), say("end")));
+        session.answer(0);
+        assertEquals("dialog end", session.log.get(1));
     }
 
     private static Dialog say(String text, Dialog.Answer... answers) {
@@ -154,7 +166,7 @@ class ProgramCompilerTest {
         assertEquals(List.of("give 3", "popup GIFT 3", "dialog given"), session.log);
 
         FakeSession again = new FakeSession();
-        again.uses.put("reward", 1);
+        again.playerMemory().set("limit:reward", 1);
         again.start(program(reward));
         assertEquals(List.of("dialog claimed"), again.log);
     }
@@ -179,7 +191,8 @@ class ProgramCompilerTest {
         assertEquals(List.of("popup HAS_ITEMS 2", "dialog Give 2 Emerald? [Yes, No]"), session.log);
         session.answer(0);
         assertEquals(List.of("take 2", "dialog ok"), session.log.subList(2, 4));
-        assertEquals(1, session.uses.get("request"));
+        assertEquals(1.0, session.playerMemory().number("limit:request"));
+        assertEquals(1.0, session.sharedMemory().number("limit:request"));
 
         FakeSession no = new FakeSession();
         no.carried = 5;
@@ -188,7 +201,7 @@ class ProgramCompilerTest {
         assertEquals("dialog not ok", no.log.get(2));
         assertEquals(5, no.carried);
 
-        no.uses.put("request", 1);
+        no.playerMemory().set("limit:request", 1);
         no.log.clear();
         no.start(program(request(true)));
         assertEquals(List.of("dialog done"), no.log);

@@ -11,15 +11,13 @@
     SWITCH r0, [gift, bye]
     HALT
 gift:
-    LOADK r1, "reward#7"                        ; the block's id is the key of its use counter
-    HOST r0, npc_assembler:uses.by_player/1
-    LOADI r1, 1
-    LT r0, r0, r1
-    JMPNIF r0, done                             ; already claimed
+    LOADK r1, "reward#7"                        ; the block's id names the key
+    HOST r0, npc_assembler:memory.get/1
+    JMPIF r0, done                              ; already claimed
     LOADK r1, host(npc:item, "{id:\"minecraft:diamond\",count:3}")
     HOST r0, npc_assembler:inv.give/1
     LOADK r1, "reward#7"
-    HOST r0, npc_assembler:uses.add/1
+    HOST r0, npc_assembler:memory.add/1
     HALT
 bye:
     LOADI r1, 3

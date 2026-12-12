@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.to0pa.npc_assembler.api.BlockContext;

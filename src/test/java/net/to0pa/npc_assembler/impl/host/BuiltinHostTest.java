@@ -1,11 +1,12 @@
 package net.to0pa.npc_assembler.impl.host;
 
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
-import net.to0pa.npc_assembler.vm.Limits;
-import net.to0pa.npc_assembler.vm.Vm;
-import net.to0pa.npc_assembler.vm.asm.Assembler;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.LinkedModule;
+import net.to0pa.npc_assembler.impl.vm.Limits;
+import net.to0pa.npc_assembler.impl.vm.Vm;
+import net.to0pa.npc_assembler.impl.vm.asm.Assembler;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
+import net.to0pa.npc_assembler.impl.vm.VmFault;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,6 +36,47 @@ class BuiltinHostTest {
         ProgramRun<FakeContext> run = FakeContext.run(".entry interact main\n.func main\n" + body + "\nHALT", context);
         run.start("interact");
         return run;
+    }
+
+    @Test
+    void memoryOutlivesTheDialog() {
+        FakeContext context = new FakeContext();
+        start(context, """
+                LOADK r1, "name"
+                LOADK r2, "Alex"
+                HOST r0, npc_assembler:memory.set/2
+                LOADK r1, "wins"
+                HOST r0, npc_assembler:memory.add/1
+                LOADK r2, 2.5
+                HOST r0, npc_assembler:memory.add/2
+                LOADK r1, "open"
+                LOADB r2, true
+                HOST r0, npc_assembler:memory.set_shared/2
+                """);
+        assertEquals("Alex", context.playerMemory().text("name"));
+        assertEquals(3.5, context.playerMemory().number("wins"));
+        assertTrue(context.sharedMemory().flag("open"));
+        assertNull(context.playerMemory().flag("open"));
+
+        start(context, """
+                LOADK r1, "name"
+                LOADNIL r2, 0
+                HOST r0, npc_assembler:memory.set/2
+                """);
+        assertNull(context.playerMemory().text("name"));
+    }
+
+    @Test
+    void memoryCannotGrowWithoutLimit() {
+        FakeContext context = new FakeContext();
+        for (int i = 0; i < 256; i++) {
+            context.playerMemory().set("key" + i, i);
+        }
+        context.playerMemory().set("key0", 1);
+
+        assertThrows(VmFault.class, () -> context.playerMemory().set("one more", 1));
+        assertThrows(VmFault.class, () -> context.sharedMemory().set("x".repeat(129), 1));
+        assertThrows(VmFault.class, () -> context.sharedMemory().set("x", "y".repeat(1025)));
     }
 
     @Test

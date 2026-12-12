@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.vm.Op;
+import net.to0pa.npc_assembler.impl.vm.Op;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

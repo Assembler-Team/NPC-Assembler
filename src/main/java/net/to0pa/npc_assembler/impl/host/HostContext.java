@@ -1,6 +1,7 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.vm.HostObject;
+import net.to0pa.npc_assembler.api.NpcMemory;
+import net.to0pa.npc_assembler.impl.vm.HostObject;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -40,11 +41,9 @@ public interface HostContext {
 
     RandomGenerator random();
 
-    int usesByPlayer(String key);
+    NpcMemory playerMemory();
 
-    int usesByEveryone(String key);
-
-    void addUse(String key);
+    NpcMemory sharedMemory();
 
     ItemHandle item(String id, int count);
 

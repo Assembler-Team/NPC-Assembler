@@ -10,10 +10,10 @@ import net.to0pa.npc_assembler.impl.block.ScoreboardModify;
 import net.to0pa.npc_assembler.impl.block.Scoreboards;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.vm.host.HostResult;
-import net.to0pa.npc_assembler.vm.host.Type;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
+import net.to0pa.npc_assembler.impl.vm.host.HostResult;
+import net.to0pa.npc_assembler.impl.vm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
@@ -38,6 +38,7 @@ public final class DataFunctions {
 
     private static void data(HostRegistry<MinecraftHostContext> registry) {
         registry.register(function("data.test", Effect.READ)
+                .description("Checks the entity's data at a path.")
                 .param("entity", ENTITY).param("path", Type.STR).param("check", Type.STR).param("value", Type.STR)
                 .returns(Type.BOOL)
                 .impl((context, args) -> {
@@ -47,12 +48,14 @@ public final class DataFunctions {
                             (String) args[1], check, (String) args[3]));
                 }));
         registry.register(function("data.number", Effect.READ)
+                .description("The number in the entity's data at a path.")
                 .param("entity", ENTITY).param("path", Type.STR).returns(Type.NUM.orNil())
                 .impl((context, args) -> first(context.blockContext(), args)
                         .filter(NumericTag.class::isInstance)
                         .map(tag -> HostResult.value(((NumericTag) tag).getAsDouble()))
                         .orElseGet(HostResult::nil)));
         registry.register(function("data.text", Effect.READ)
+                .description("The entity's data at a path, as text.")
                 .param("entity", ENTITY).param("path", Type.STR).returns(Type.STR.orNil())
                 .impl((context, args) -> {
                     Optional<Tag> tag = first(context.blockContext(), args);
@@ -65,6 +68,7 @@ public final class DataFunctions {
                     return HostResult.value(text.length() > limit ? text.substring(0, limit) : text);
                 }));
         registry.register(function("data.merge", Effect.WRITE)
+                .description("Merges data into the entity's.")
                 .param("entity", ENTITY).param("data", Type.STR)
                 .impl((context, args) -> {
                     Functions.entity(args[0]).ifPresent(entity ->
@@ -72,6 +76,7 @@ public final class DataFunctions {
                     return HostResult.nil();
                 }));
         registry.register(function("data.modify", Effect.WRITE)
+                .description("Changes the entity's data at a path.")
                 .param("entity", ENTITY).param("path", Type.STR).param("operation", Type.STR)
                 .param("value", Type.STR).param("index", Type.INT)
                 .impl((context, args) -> {
@@ -90,6 +95,7 @@ public final class DataFunctions {
 
     private static void scores(HostRegistry<MinecraftHostContext> registry) {
         registry.register(function("score.get", Effect.READ)
+                .description("The entity's score, nil when it has none.")
                 .param("entity", ENTITY).param("objective", Type.STR).returns(Type.NUM.orNil())
                 .impl((context, args) -> {
                     return Functions.entity(args[0])
@@ -99,6 +105,7 @@ public final class DataFunctions {
                             .orElseGet(HostResult::nil);
                 }));
         registry.register(function("score.change", Effect.WRITE)
+                .description("Changes the entity's score.")
                 .param("entity", ENTITY).param("objective", Type.STR).param("operation", Type.STR)
                 .param("amount", Type.NUM)
                 .impl((context, args) -> {

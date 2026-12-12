@@ -5,12 +5,13 @@ import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.NpcProgram;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.impl.block.*;
-import net.to0pa.npc_assembler.vm.BytecodeModule;
-import net.to0pa.npc_assembler.vm.Op;
+import net.to0pa.npc_assembler.api.BytecodeModule;
+import net.to0pa.npc_assembler.impl.vm.Op;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntConsumer;
@@ -29,13 +30,31 @@ public final class ProgramCompiler {
     // by the id of the block they are at: the blocks something can jump to
     private final Map<String, Code.Label> targets = new HashMap<>();
     private final Code.Label end = code.label();
+    // where every block is in the script, and the block whose code is being written
+    private final Map<Program, List<Integer>> places = new IdentityHashMap<>();
+    private List<Integer> current = List.of();
 
     private ProgramCompiler() {}
 
     public static BytecodeModule compile(NpcProgram program) {
         ProgramCompiler compiler = new ProgramCompiler();
+        compiler.place(program.script, List.of());
         compiler.blocks(program.script, false);
         return compiler.finish();
+    }
+
+    private void place(List<Program> blocks, List<Integer> prefix) {
+        for (int i = 0; i < blocks.size(); i++) {
+            List<Integer> place = new ArrayList<>(prefix);
+            place.add(i);
+            Program block = blocks.get(i);
+            places.put(block, List.copyOf(place));
+            for (int branch = 0; branch < block.branchCount(); branch++) {
+                List<Integer> inside = new ArrayList<>(place);
+                inside.add(branch);
+                place(block.branch(branch), inside);
+            }
+        }
     }
 
     private BytecodeModule finish() {
@@ -66,7 +85,13 @@ public final class ProgramCompiler {
             }
             int free = code.allocate();
             code.release(free);
+            List<Integer> outer = current;
+            current = places.getOrDefault(block, outer);
+            code.mark(current);
             block(block, isVisible(blocks.subList(i + 1, blocks.size()), visibleAfter));
+            current = outer;
+            // what follows the outputs of the block around these belongs to it again
+            code.mark(current);
             code.release(free);
         }
     }
@@ -223,7 +248,7 @@ public final class ProgramCompiler {
         Expr item = ActionCompiler.item(reward, Reward.ITEM_SETTING, Reward.COUNT_SETTING, reward.item);
         call(Expr.host("npc_assembler:inv.give", item));
         if (limited) {
-            call(Expr.host("npc_assembler:uses.add", Expr.constant(reward.id)));
+            countUse(reward);
         }
         blocks(reward.branch(Reward.Output.GIVEN.index()), visibleAfter);
         if (limited) {
@@ -287,7 +312,7 @@ public final class ProgramCompiler {
         code.release(item);
         code.bind(accepted);
         if (limited) {
-            call(Expr.host("npc_assembler:uses.add", Expr.constant(request.id)));
+            countUse(request);
         }
         blocks(request.branch(ItemRequest.Output.OK.index()), visibleAfter);
         code.jump(done);
@@ -301,11 +326,21 @@ public final class ProgramCompiler {
         code.bind(done);
     }
 
+    // counted for the player and for everyone: the block's limit can be either
+    private void countUse(Program block) {
+        call(Expr.host("npc_assembler:memory.add", Expr.constant(useKey(block))));
+        call(Expr.host("npc_assembler:memory.add_shared", Expr.constant(useKey(block))));
+    }
+
+    private static String useKey(Program block) {
+        return "limit:" + block.id;
+    }
+
     private static Expr limitReached(Program block, ExternalSetting<Double> setting,
                                      UseLimit limit) {
         String counter = limit.scope == UseLimit.Scope.PER_PLAYER
-                ? "npc_assembler:uses.by_player" : "npc_assembler:uses.by_all";
-        return Expr.host("std:limit_reached", Expr.host(counter, Expr.constant(block.id)),
+                ? "npc_assembler:memory.get" : "npc_assembler:memory.get_shared";
+        return Expr.host("std:limit_reached", Expr.host(counter, Expr.constant(useKey(block))),
                 setting(block, setting, Expr.number(limit.max)));
     }
 

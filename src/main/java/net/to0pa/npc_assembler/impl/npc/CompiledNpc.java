@@ -7,16 +7,19 @@ import net.minecraft.nbt.NbtOps;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.NpcProgram;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
+import net.to0pa.npc_assembler.impl.compiler.DebugMarks;
 import net.to0pa.npc_assembler.impl.compiler.ProgramCompiler;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.host.MinecraftHost;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.network.Packets;
-import net.to0pa.npc_assembler.vm.BytecodeModule;
-import net.to0pa.npc_assembler.vm.Limits;
-import net.to0pa.npc_assembler.vm.ModuleCodec;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.LinkedModule;
+import net.to0pa.npc_assembler.api.BytecodeModule;
+import net.to0pa.npc_assembler.impl.vm.Limits;
+import net.to0pa.npc_assembler.impl.vm.ModuleCodec;
+import net.to0pa.npc_assembler.api.ModuleException;
+import net.to0pa.npc_assembler.impl.vm.asm.Disassembler;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.io.IOException;
@@ -25,6 +28,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * An NPC as it is saved and sent: its settings, and the module that runs when someone talks to it. The blocks it
@@ -45,28 +49,60 @@ public final class CompiledNpc {
 
     public static final Codec<CompiledNpc> CODEC = LegacyProgramImport.orImport(CURRENT);
 
+    /**
+     * Why the code stopped, and the block it stopped at, see {@link DebugMarks}.
+     */
+    public record Failure(List<Integer> block, String message) {}
+
     private final NpcInfo info;
+    // the code's last failure, kept in memory only: copies share it, another program has its own
+    private final AtomicReference<Failure> failure;
     // never changed, so copies share it
     private final byte[] module;
 
     private CompiledNpc(NpcInfo info, byte[] module) {
+        this(info, module, new AtomicReference<>());
+    }
+
+    private CompiledNpc(NpcInfo info, byte[] module, AtomicReference<Failure> failure) {
         this.info = info;
         this.module = module;
+        this.failure = failure;
     }
 
     /**
      * @throws RuntimeException when the program cannot be run, for example because it is over a limit
      */
     public static CompiledNpc compile(NpcProgram program) {
-        byte[] module = ModuleCodec.write(withSource(ProgramCompiler.compile(program), program));
-        Limits limits = NpcConfig.get().vmLimits();
-        if (module.length > limits.maxModuleBytes()) {
-            throw new IllegalArgumentException("the program takes " + module.length + " bytes, more than "
-                    + limits.maxModuleBytes());
-        }
+        byte[] module = checkSize(ModuleCodec.write(withSource(ProgramCompiler.compile(program), program)));
         CompiledNpc npc = new CompiledNpc(program.info, module);
         npc.link();
         return npc;
+    }
+
+    /**
+     * A program written as bytecode by something other than the block editor. A block source it carries is left
+     * out, since the editor could not tell whether the code still does what the blocks say.
+     *
+     * @throws RuntimeException when the module cannot be run here
+     */
+    public static CompiledNpc fromModule(NpcInfo info, BytecodeModule module) {
+        List<BytecodeModule.Custom> sections = module.customSections().stream()
+                .filter(section -> !section.name().equals(SOURCE_SECTION))
+                .toList();
+        BytecodeModule code = new BytecodeModule(module.imports(), module.globals(), module.constants(),
+                module.functions(), module.entries(), module.variables(), sections);
+        CompiledNpc npc = new CompiledNpc(info, checkSize(ModuleCodec.write(code)));
+        npc.link();
+        return npc;
+    }
+
+    private static byte[] checkSize(byte[] module) {
+        int max = NpcConfig.get().vmLimits().maxModuleBytes();
+        if (module.length > max) {
+            throw new IllegalArgumentException("the program takes " + module.length + " bytes, more than " + max);
+        }
+        return module;
     }
 
     /**
@@ -96,14 +132,26 @@ public final class CompiledNpc {
      * The settings and blocks, as the editor works on them. A new object every time: changing it changes nothing here.
      */
     public NpcProgram program() {
-        NpcProgram program = source().map(NpcProgram::load).orElseGet(NpcProgram::new);
+        NpcProgram program = section(SOURCE_SECTION).map(NpcProgram::load).orElseGet(NpcProgram::new);
         program.info = copyOf(info);
         return program;
     }
 
-    private Optional<CompoundTag> source() {
+    /**
+     * Whether it was written with blocks, so the editor can show it.
+     */
+    public boolean hasBlocks() {
+        return ModuleCodec.read(module, SOURCE_LIMITS).customSections().stream()
+                .anyMatch(section -> section.name().equals(SOURCE_SECTION));
+    }
+
+    public BytecodeModule module() {
+        return ModuleCodec.read(module, SOURCE_LIMITS);
+    }
+
+    private Optional<CompoundTag> section(String name) {
         for (BytecodeModule.Custom section : ModuleCodec.read(module, SOURCE_LIMITS).customSections()) {
-            if (section.name().equals(SOURCE_SECTION)) {
+            if (section.name().equals(name)) {
                 try {
                     return Optional.of(Packets.decompress(section.data()));
                 } catch (IOException e) {
@@ -121,14 +169,56 @@ public final class CompiledNpc {
      */
     public LinkedModule<MinecraftHostContext> link() {
         Limits limits = NpcConfig.get().vmLimits();
-        return LinkedModule.link(ModuleCodec.read(module, limits), MinecraftHost.registry(), Effect.PRIVILEGED, limits);
+        LinkedModule<MinecraftHostContext> linked = LinkedModule.link(ModuleCodec.read(module, limits),
+                MinecraftHost.registry(), Effect.PRIVILEGED, limits);
+        if (linked.entry(BytecodeModule.INTERACT) == null) {
+            throw new ModuleException("the program has no " + BytecodeModule.INTERACT + " entry point");
+        }
+        return linked;
+    }
+
+    /**
+     * Whether it can do what takes more than editing NPCs, like running commands. True too when that cannot be told
+     * because this server cannot run it.
+     */
+    public boolean isPrivileged() {
+        try {
+            return link().effect() == Effect.PRIVILEGED;
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /**
+     * The code as text, without the sections only the editor and error reports read.
+     */
+    public String disassemble() {
+        BytecodeModule code = ModuleCodec.read(module, SOURCE_LIMITS);
+        return Disassembler.disassemble(new BytecodeModule(code.imports(), code.globals(), code.constants(),
+                code.functions(), code.entries(), code.variables(), List.of()), NpcConfig.get().vmLimits());
+    }
+
+    /**
+     * The place in the script of the block the code at {@code pc} came from, see {@link DebugMarks}.
+     */
+    public Optional<List<Integer>> blockAt(int pc) {
+        // another frontend's debug section is its own business
+        return hasBlocks() ? section(DebugMarks.SECTION).flatMap(marks -> DebugMarks.blockAt(marks, pc)) : Optional.empty();
+    }
+
+    public Optional<Failure> lastFailure() {
+        return Optional.ofNullable(failure.get());
+    }
+
+    public void recordFailure(Failure found) {
+        failure.set(found);
     }
 
     /**
      * The same program under other settings.
      */
     public CompiledNpc withInfo(NpcInfo other) {
-        return new CompiledNpc(other, module);
+        return new CompiledNpc(other, module, failure);
     }
 
     public CompiledNpc copy() {

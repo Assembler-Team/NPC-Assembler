@@ -1,9 +1,10 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.vm.Vm;
-import net.to0pa.npc_assembler.vm.VmError;
-import net.to0pa.npc_assembler.vm.host.HostResult;
-import net.to0pa.npc_assembler.vm.host.LinkedModule;
+import net.to0pa.npc_assembler.impl.vm.TickBudget;
+import net.to0pa.npc_assembler.impl.vm.Vm;
+import net.to0pa.npc_assembler.impl.vm.VmError;
+import net.to0pa.npc_assembler.impl.vm.host.HostResult;
+import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,10 @@ public final class ProgramRun<C extends HostContext> {
 
     public ProgramRun(LinkedModule<C> module, C context) {
         this.vm = new Vm<>(module, context);
+    }
+
+    public ProgramRun(LinkedModule<C> module, C context, TickBudget budget) {
+        this.vm = new Vm<>(module, context, budget);
     }
 
     public Vm.Status start(String entry) {
@@ -55,7 +60,10 @@ public final class ProgramRun<C extends HostContext> {
     }
 
     public void tick() {
-        if (waiting instanceof Suspension.Delay && --ticksLeft <= 0
+        if (vm.status() == Vm.Status.PAUSED) {
+            vm.proceed();
+            waitFor(vm.suspension());
+        } else if (waiting instanceof Suspension.Delay && --ticksLeft <= 0
                 || waiting instanceof Suspension.Until until && until.done().getAsBoolean()) {
             resume(null);
         }

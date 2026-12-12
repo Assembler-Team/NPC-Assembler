@@ -4,15 +4,15 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
-import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.impl.host.game.DataFunctions;
 import net.to0pa.npc_assembler.impl.host.game.EffectFunctions;
 import net.to0pa.npc_assembler.impl.host.game.ItemFunctions;
 import net.to0pa.npc_assembler.impl.host.game.NpcFunctions;
 import net.to0pa.npc_assembler.impl.host.game.WorldFunctions;
-import net.to0pa.npc_assembler.vm.HostObject;
-import net.to0pa.npc_assembler.vm.host.HostFunction;
-import net.to0pa.npc_assembler.vm.host.HostRegistry;
+import net.to0pa.npc_assembler.impl.vm.HostObject;
+import net.to0pa.npc_assembler.impl.vm.host.HostFunction;
+import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

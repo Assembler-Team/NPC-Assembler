@@ -8,18 +8,18 @@ import net.to0pa.npc_assembler.impl.block.WorldInteraction;
 import net.to0pa.npc_assembler.impl.host.ItemObject;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.Suspension;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.HostFunction;
-import net.to0pa.npc_assembler.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.vm.host.HostResult;
-import net.to0pa.npc_assembler.vm.host.Type;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.HostFunction;
+import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
+import net.to0pa.npc_assembler.impl.vm.host.HostResult;
+import net.to0pa.npc_assembler.impl.vm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.function.BooleanSupplier;
 
 import static net.to0pa.npc_assembler.impl.host.game.Functions.function;
 import java.util.Optional;
-import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.api.ItemSpec;
 
 /**
  * The NPC acting on a block. Each call ends with: whether the NPC turns and swings, whether it is all undone once
@@ -32,6 +32,7 @@ public final class WorldFunctions {
     public static void register(HostRegistry<MinecraftHostContext> registry) {
         // what: an item, or the id of a block (for those without an item, like water)
         registry.register(shared(position("block.place")
+                .description("The NPC places a block: an item, or the id of a block.")
                 .param("what", Type.ANY).param("use_held_item", Type.BOOL).param("replace", Type.BOOL))
                 .impl((context, args) -> {
                     ItemSpec what = args[3] instanceof ItemObject item ? item.spec(item.count())
@@ -41,6 +42,7 @@ public final class WorldFunctions {
                     return HostResult.nil();
                 }));
         registry.register(shared(position("block.destroy")
+                .description("The NPC breaks a block, at once or as a player would, and waits until it is broken.")
                 .param("instant", Type.BOOL).param("drops", Type.BOOL))
                 .impl((context, args) -> {
                     DestroyBlock.Speed speed = (Boolean) args[3]
@@ -53,13 +55,15 @@ public final class WorldFunctions {
                     context.hideDialog(true);
                     return HostResult.suspend(new Suspension.Until(broken.get()));
                 }));
-        registry.register(shared(position("block.interact").param("left_click", Type.BOOL))
+        registry.register(shared(position("block.interact")
+                .description("The NPC clicks a block.").param("left_click", Type.BOOL))
                 .impl((context, args) -> {
                     WorldInteraction.interact(context.blockContext(), coordinates(args), options(args, 4),
                             (Boolean) args[3] ? WorldInteraction.Click.LEFT : WorldInteraction.Click.RIGHT);
                     return HostResult.nil();
                 }));
-        registry.register(position("block.get", Effect.READ).returns(Type.STR.orNil())
+        registry.register(position("block.get", Effect.READ)
+                .description("The id of the block at a position, nil when it is not loaded.").returns(Type.STR.orNil())
                 .impl((context, args) -> GetBlockValue.blockAt(context.blockContext(), coordinates(args))
                         .map(HostResult::value)
                         .orElseGet(HostResult::nil)));

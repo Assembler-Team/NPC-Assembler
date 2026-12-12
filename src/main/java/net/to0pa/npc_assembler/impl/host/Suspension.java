@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.vm.host.HostResult;
+import net.to0pa.npc_assembler.impl.vm.host.HostResult;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

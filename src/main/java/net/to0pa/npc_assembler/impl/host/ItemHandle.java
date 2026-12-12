@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.vm.HostObject;
+import net.to0pa.npc_assembler.impl.vm.HostObject;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

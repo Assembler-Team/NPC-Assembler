@@ -6,6 +6,7 @@ import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Something an addon can do in an NPC program: the server code behind its blocks. A compiled program refers to it
@@ -33,12 +34,18 @@ public final class ProgramFunction {
         FunctionResult call(BlockContext context, ProgramArguments arguments);
     }
 
+    private static final Set<ValueType<?>> BUILTIN_PARAMS = Set.of(ValueType.NUMBER, ValueType.TEXT,
+            ValueType.BOOLEAN, ValueType.ITEM, ValueType.BLOCK, ValueType.ENTITY);
+
     private final ResourceLocation id;
     private final List<ValueType<?>> params;
     private final Body body;
 
-    private ProgramFunction(ResourceLocation id, List<ValueType<?>> params, Body body) {
+    private final String description;
+
+    private ProgramFunction(ResourceLocation id, String description, List<ValueType<?>> params, Body body) {
         this.id = id;
+        this.description = description;
         this.params = params;
         this.body = body;
     }
@@ -49,6 +56,10 @@ public final class ProgramFunction {
 
     public ResourceLocation id() {
         return id;
+    }
+
+    public String description() {
+        return description;
     }
 
     public List<ValueType<?>> params() {
@@ -63,16 +74,28 @@ public final class ProgramFunction {
         private final ResourceLocation id;
         private final List<ValueType<?>> params = new ArrayList<>();
 
+        private String description = "";
+
         private Builder(ResourceLocation id) {
             this.id = id;
         }
 
         /**
-         * Adds a parameter: {@link ValueType#NUMBER}, {@link ValueType#TEXT} or {@link ValueType#BOOLEAN}.
+         * What the function does, for people writing programs in text.
+         */
+        public Builder description(String text) {
+            this.description = Objects.requireNonNull(text, "text");
+            return this;
+        }
+
+        /**
+         * Adds a parameter: {@link ValueType#NUMBER}, {@link ValueType#TEXT}, {@link ValueType#BOOLEAN},
+         * {@link ValueType#ITEM}, {@link ValueType#BLOCK}, {@link ValueType#ENTITY}, or a type of an addon (one
+         * with a namespaced name).
          */
         public Builder param(ValueType<?> type) {
-            if (type != ValueType.NUMBER && type != ValueType.TEXT && type != ValueType.BOOLEAN) {
-                throw new IllegalArgumentException("A function takes numbers, texts and true/false, not " + type);
+            if (!BUILTIN_PARAMS.contains(type) && type.name().indexOf(':') < 0) {
+                throw new IllegalArgumentException("A function cannot take " + type);
             }
             params.add(type);
             return this;
@@ -84,7 +107,8 @@ public final class ProgramFunction {
          * @throws IllegalArgumentException when the id is taken
          */
         public ProgramFunction register(Body body) {
-            ProgramFunction function = new ProgramFunction(id, List.copyOf(params), Objects.requireNonNull(body, "body"));
+            ProgramFunction function = new ProgramFunction(id, description, List.copyOf(params),
+                    Objects.requireNonNull(body, "body"));
             AddonFunctions.register(function);
             return function;
         }

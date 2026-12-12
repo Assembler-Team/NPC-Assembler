@@ -87,21 +87,14 @@ public interface BlockContext {
     <T> T data(String key, Supplier<T> create);
 
     /**
-     * How many times the block with id {@code blockId} was used on this NPC by this player.
-     * Saved with the NPC (only for this test when testing from the editor).
+     * What this NPC remembers about this player.
      */
-    int usesByPlayer(String blockId);
+    NpcMemory playerMemory();
 
     /**
-     * How many times the block with id {@code blockId} was used on this NPC by everyone.
-     * Saved with the NPC (only for this test when testing from the editor).
+     * What this NPC remembers for everyone.
      */
-    int usesByEveryone(String blockId);
-
-    /**
-     * Counts one use of the block {@code blockId} by this player.
-     */
-    void addUse(String blockId);
+    NpcMemory sharedMemory();
 
     /**
      * Runs {@code action} once when the dialog ends, however it ends.

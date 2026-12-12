@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.impl.attachment.Attachment;
 import net.to0pa.npc_assembler.impl.attachment.Attachments;
-import net.to0pa.npc_assembler.impl.server.NpcUses;
+import net.to0pa.npc_assembler.impl.server.MemoryStore;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -16,8 +16,8 @@ import java.util.Optional;
 public final class NpcHolder {
     public static final Attachment<CompiledNpc> PROGRAM =
             Attachments.persistent(NpcAssembler.id("program"), CompiledNpc.CODEC);
-    public static final Attachment<NpcUses> USES =
-            Attachments.persistent(NpcAssembler.id("uses"), NpcUses.CODEC);
+    public static final Attachment<MemoryStore> MEMORY =
+            Attachments.persistent(NpcAssembler.id("memory"), MemoryStore.CODEC);
     private static final Attachment<Vec3i> HOME_OFFSET =
             Attachments.persistent(NpcAssembler.id("home_offset"), Vec3i.CODEC);
 
@@ -48,7 +48,7 @@ public final class NpcHolder {
     public static void set(Entity entity, @Nullable CompiledNpc program) {
         if (program == null) {
             PROGRAM.remove(entity);
-            USES.remove(entity);
+            MEMORY.remove(entity);
             HOME_OFFSET.remove(entity);
             return;
         }
@@ -62,15 +62,15 @@ public final class NpcHolder {
         }
     }
 
-    public static NpcUses uses(Entity entity) {
-        return USES.getOrCreate(entity, NpcUses::new);
+    public static MemoryStore memory(Entity entity) {
+        return MEMORY.getOrCreate(entity, MemoryStore::new);
     }
 
-    public static void resetUses(Entity entity) {
-        USES.remove(entity);
+    public static void resetMemory(Entity entity) {
+        MEMORY.remove(entity);
     }
 
-    public static void setUses(Entity entity, NpcUses uses) {
-        USES.set(entity, uses);
+    public static void setMemory(Entity entity, MemoryStore memory) {
+        MEMORY.set(entity, memory);
     }
 }

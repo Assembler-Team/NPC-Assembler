@@ -1,17 +1,17 @@
 package net.to0pa.npc_assembler.impl.host.game;
 
 import net.to0pa.npc_assembler.impl.block.CompareSlotValue;
-import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.host.ItemObject;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.Suspension;
-import net.to0pa.npc_assembler.vm.ValueList;
-import net.to0pa.npc_assembler.vm.VmFault;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.vm.host.HostResult;
-import net.to0pa.npc_assembler.vm.host.Type;
+import net.to0pa.npc_assembler.impl.vm.ValueList;
+import net.to0pa.npc_assembler.impl.vm.VmFault;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
+import net.to0pa.npc_assembler.impl.vm.host.HostResult;
+import net.to0pa.npc_assembler.impl.vm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
@@ -29,6 +29,7 @@ public final class ItemFunctions {
 
     public static void register(HostRegistry<MinecraftHostContext> registry) {
         registry.register(function("item.with_count", Effect.PURE)
+                .description("The same item with another amount.")
                 .param("item", ITEM).param("count", Type.NUM).returns(ITEM)
                 .impl((context, args) -> {
                     ItemSpec item = item(args[0]).orElseThrow();
@@ -40,6 +41,7 @@ public final class ItemFunctions {
                 }));
         // nil (an empty slot) never matches
         registry.register(function("item.matches", Effect.READ)
+                .description("Whether both are the same item; with check_data also the same data. An empty slot never matches.")
                 .param("first", ITEM.orNil()).param("second", ITEM.orNil()).param("check_data", Type.BOOL)
                 .returns(Type.BOOL)
                 .impl((context, args) -> {
@@ -53,11 +55,13 @@ public final class ItemFunctions {
                             : Trade.sameId(first.get().id, second.get().id));
                 }));
         registry.register(function("block.same", Effect.PURE)
+                .description("Whether two block ids name the same block.")
                 .param("first", Type.STR.orNil()).param("second", Type.STR.orNil()).returns(Type.BOOL)
                 .impl((context, args) -> HostResult.value(args[0] != null && args[1] != null
                         && Trade.sameId((String) args[0], (String) args[1]))));
         // each trade is a list: cost, second cost or nil, result, uses
         registry.register(function("trade.open", Effect.WRITE)
+                .description("Opens a trading screen and waits until it is closed. Each trade is a list of cost, second cost or nil, result and uses.")
                 .param("trades", Type.listOf(Type.listOf(Type.ANY)))
                 .impl((context, args) -> {
                     return context.openTrades(offers((ValueList) args[0]))

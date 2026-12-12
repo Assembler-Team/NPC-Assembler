@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.host;
 
 import net.minecraft.world.entity.Entity;
-import net.to0pa.npc_assembler.vm.HostObject;
+import net.to0pa.npc_assembler.impl.vm.HostObject;
 import org.jetbrains.annotations.ApiStatus;
 
 @ApiStatus.Internal

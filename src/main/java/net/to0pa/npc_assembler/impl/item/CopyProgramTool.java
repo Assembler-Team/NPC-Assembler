@@ -8,6 +8,7 @@ import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
+import net.to0pa.npc_assembler.impl.server.Authoring;
 import net.to0pa.npc_assembler.impl.util.KeyText;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -42,6 +43,9 @@ public final class CopyProgramTool {
             return;
         }
         CompiledNpc copied = CompiledNpc.load(data.getCompound(PROGRAM_KEY));
+        if (!Authoring.allows(player, copied)) {
+            return;
+        }
         NpcInfo info = NpcHolder.get(target).map(npc -> npc.copy().info()).orElseGet(() -> fresh(target));
         // how Walk positions are read belongs with the blocks, so they keep working around the new home
         info.relative = copied.info().relative;
@@ -50,7 +54,7 @@ public final class CopyProgramTool {
         }
         NpcHolder.set(target, copied.withInfo(info));
         // use counters are keyed on block ids, which came along with the copy
-        NpcHolder.resetUses(target);
+        NpcHolder.resetMemory(target);
         player.displayClientMessage(Component.translatable(KEY + ".done", data.getString(NpcTool.NAME_KEY), nameOf(target, info)), true);
     }
 

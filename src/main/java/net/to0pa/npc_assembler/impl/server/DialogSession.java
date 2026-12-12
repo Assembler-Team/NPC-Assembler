@@ -8,6 +8,7 @@ import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.level.Level;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.BlockContext;
+import net.to0pa.npc_assembler.api.NpcMemory;
 import net.to0pa.npc_assembler.api.NpcProgram;
 import net.to0pa.npc_assembler.impl.block.ShortcutKey;
 import net.to0pa.npc_assembler.impl.block.Trade;
@@ -19,8 +20,10 @@ import net.to0pa.npc_assembler.impl.network.clientbound.AnswerView;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundCloseDialog;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundShowDialog;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
-import net.to0pa.npc_assembler.vm.Vm;
-import net.to0pa.npc_assembler.vm.host.LinkedModule;
+import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundProgramError;
+import net.to0pa.npc_assembler.impl.vm.Vm;
+import net.to0pa.npc_assembler.impl.vm.VmError;
+import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.*;
@@ -44,7 +47,7 @@ final class DialogSession {
     private final Map<String, Object> data = new HashMap<>();
     private final List<Runnable> endActions = new ArrayList<>();
     private final BlockContext context = new Context();
-    private final NpcUses testUses = new NpcUses();
+    private final MemoryStore testMemory = new MemoryStore();
     private int sequence;
     private boolean finished;
 
@@ -93,7 +96,7 @@ final class DialogSession {
             fail(e.getMessage(), e);
             return;
         }
-        running = new ProgramRun<>(module, new SessionHost());
+        running = new ProgramRun<>(module, new SessionHost(), DialogManager.BUDGET);
         running.start(ProgramCompiler.ENTRY);
         endIfDone();
     }
@@ -125,10 +128,21 @@ final class DialogSession {
             return;
         }
         if (running.status() == Vm.Status.FAILED) {
+            report(running.error());
             fail(String.valueOf(running.error()), null);
         } else if (running.status() == Vm.Status.DONE) {
             end();
         }
+    }
+
+    // lets the editor point at the block: at once for a test, else when it is next opened
+    private void report(VmError error) {
+        compiled.blockAt(error.pc()).ifPresent(block -> {
+            compiled.recordFailure(new CompiledNpc.Failure(block, error.message()));
+            if (test && npc != null) {
+                PacketDistributor.sendToPlayer(player, new ClientboundProgramError(npc.getId(), block, error.message()));
+            }
+        });
     }
 
     private void fail(String reason, RuntimeException cause) {
@@ -238,27 +252,26 @@ final class DialogSession {
         }
 
         @Override
-        public int usesByPlayer(String blockId) {
-            return usesStore().get(blockId, player.getUUID());
+        public NpcMemory playerMemory() {
+            MemoryStore store = store();
+            return store.player(player.getUUID(), () -> save(store));
         }
 
         @Override
-        public int usesByEveryone(String blockId) {
-            return usesStore().get(blockId, null);
+        public NpcMemory sharedMemory() {
+            MemoryStore store = store();
+            return store.shared(() -> save(store));
         }
 
-        @Override
-        public void addUse(String blockId) {
-            NpcUses uses = usesStore();
-            uses.add(blockId, player.getUUID());
+        private MemoryStore store() {
+            return test || npc == null ? testMemory : NpcHolder.memory(npc);
+        }
+
+        private void save(MemoryStore store) {
             if (!test && npc != null) {
-                // the counters are an attachment: re-attach them so the change is saved
-                NpcHolder.setUses(npc, uses);
+                // the memory is an attachment: re-attach it so the change is saved
+                NpcHolder.setMemory(npc, store);
             }
-        }
-
-        private NpcUses usesStore() {
-            return test || npc == null ? testUses : NpcHolder.uses(npc);
         }
 
         @Override

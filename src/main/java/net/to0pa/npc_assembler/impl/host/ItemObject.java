@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.api.ItemSpec;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Objects;

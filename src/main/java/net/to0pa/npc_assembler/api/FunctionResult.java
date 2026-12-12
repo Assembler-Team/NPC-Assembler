@@ -1,9 +1,14 @@
 package net.to0pa.npc_assembler.api;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.to0pa.npc_assembler.impl.host.EntityObject;
+import net.to0pa.npc_assembler.impl.host.game.AddonObject;
 import net.to0pa.npc_assembler.impl.host.game.FunctionResults;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
 
@@ -29,6 +34,25 @@ public interface FunctionResult {
 
     static FunctionResult value(boolean flag) {
         return new FunctionResults.Value(flag);
+    }
+
+    /**
+     * An item and its amount, as a {@link ValueType#ITEM} value block gives it: the built-in blocks take it too.
+     * An empty stack is no value.
+     */
+    static FunctionResult value(ItemStack stack) {
+        return new FunctionResults.Value(stack.copy());
+    }
+
+    static FunctionResult value(Entity entity) {
+        return new FunctionResults.Value(new EntityObject(entity));
+    }
+
+    /**
+     * A value of an addon's type, for a parameter of that type.
+     */
+    static <T> FunctionResult value(ValueType<T> type, T value) {
+        return new FunctionResults.Value(new AddonObject(type.name(), Objects.requireNonNull(value, "value")));
     }
 
     /**

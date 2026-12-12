@@ -19,6 +19,7 @@ public final class DialogCommand {
     private DialogCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        NpcCommand.register(dispatcher);
         dispatcher.register(Commands.literal("dialog")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("start")

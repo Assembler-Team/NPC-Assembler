@@ -1,15 +1,21 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.core.Direction;
 import net.to0pa.npc_assembler.api.BlockCompiler;
 import net.to0pa.npc_assembler.api.ExternalSetting;
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ProgramFunction;
 import net.to0pa.npc_assembler.api.ProgramValue;
+import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.block.Wait;
+import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
+import net.to0pa.npc_assembler.api.HostConstant;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -67,20 +73,37 @@ final class AddonCompiler implements BlockCompiler {
 
     @Override
     public <T> ProgramValue setting(ExternalSetting<T> setting, T own) {
-        return emit(ValueCompiler.setting(block, setting, position, Expr.constant(constant(own))));
+        return emit(ValueCompiler.setting(block, setting, position, constant(setting.type(), own)));
     }
 
-    private Object constant(Object own) {
+    private <T> Expr constant(ValueType<T> type, T own) {
+        Optional<Codec<T>> codec = type.codec();
+        if (codec.isPresent()) {
+            return Expr.constant(new HostConstant(type.name(), AddonFunctions.encode(codec.get(), own)));
+        }
+        if (own instanceof ItemSpec item) {
+            return ValueCompiler.item(item);
+        }
         if (own instanceof Number number) {
-            return number.doubleValue();
+            return Expr.constant(number.doubleValue());
         }
         if (own instanceof Boolean || own instanceof String) {
-            return own;
+            return Expr.constant(own);
         }
         if (own instanceof Wait.Unit unit) {
-            return (long) unit.ticks;
+            return Expr.constant((long) unit.ticks);
         }
-        throw new IllegalArgumentException(block.kind() + " has a setting that is not a number, text or true/false");
+        throw new IllegalArgumentException(block.kind() + " has a setting of type " + type + " that cannot be saved");
+    }
+
+    @Override
+    public ProgramValue player() {
+        return emit(ValueCompiler.player());
+    }
+
+    @Override
+    public ProgramValue npc() {
+        return emit(ValueCompiler.self());
     }
 
     @Override

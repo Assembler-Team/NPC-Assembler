@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;

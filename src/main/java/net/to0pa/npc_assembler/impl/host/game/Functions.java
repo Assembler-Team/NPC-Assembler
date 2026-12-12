@@ -1,16 +1,16 @@
 package net.to0pa.npc_assembler.impl.host.game;
 
 import net.minecraft.world.entity.Entity;
-import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
 import net.to0pa.npc_assembler.impl.host.EntityObject;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
 import net.to0pa.npc_assembler.impl.host.ItemObject;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
-import net.to0pa.npc_assembler.vm.VmFault;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.HostFunction;
-import net.to0pa.npc_assembler.vm.host.Type;
+import net.to0pa.npc_assembler.impl.vm.VmFault;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.HostFunction;
+import net.to0pa.npc_assembler.impl.vm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 import java.util.Optional;

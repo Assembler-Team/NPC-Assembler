@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.api.NpcProgram;
 import net.to0pa.npc_assembler.client.impl.editor.EditorSkin;
-import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.api.ItemSpec;
 
 import java.util.List;
 import java.util.function.Consumer;

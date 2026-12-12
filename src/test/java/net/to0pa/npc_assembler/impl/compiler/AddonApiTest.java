@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
+import com.mojang.serialization.Codec;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.BlockCompiler;
 import net.to0pa.npc_assembler.api.BlockKind;
@@ -15,7 +16,7 @@ import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import net.to0pa.npc_assembler.impl.block.Dialog;
 import net.to0pa.npc_assembler.impl.block.ShortcutKey;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
-import net.to0pa.npc_assembler.vm.Vm;
+import net.to0pa.npc_assembler.impl.vm.Vm;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,11 @@ class AddonApiTest {
     private static ProgramFunction choose;
     private static ProgramFunction later;
     private static ProgramFunction broken;
+    private static ProgramFunction paint;
+    private static ProgramFunction mix;
+
+    private static final ValueType<String> COLOR = ValueType.saved("test:color", Codec.STRING);
+    private static final ExternalSetting<String> SHADE = new ExternalSetting<>("shade", "shade", COLOR);
 
     @BeforeAll
     static void register() {
@@ -56,6 +62,13 @@ class AddonApiTest {
                 .register((context, arguments) -> {
                     throw new IllegalStateException("broken on purpose");
                 });
+        paint = ProgramFunction.builder(NpcAssembler.id("test_paint")).param(COLOR)
+                .register((context, arguments) -> {
+                    CALLS.add("paint " + arguments.value(0, COLOR));
+                    return FunctionResult.none();
+                });
+        mix = ProgramFunction.builder(NpcAssembler.id("test_mix"))
+                .register((context, arguments) -> FunctionResult.value(COLOR, "purple"));
     }
 
     // a block whose code is whatever the test says, with two outputs that each hold a dialog
@@ -203,6 +216,18 @@ class AddonApiTest {
         FakeSession session = new FakeSession().start(ProgramCompiler.compile(program), BuiltinHost.registry(payload -> null));
         assertEquals(Vm.Status.DONE, session.status());
         assertEquals(List.of(), session.log);
+    }
+
+    @Test
+    void aSavedValueOfAnAddonTypeReachesTheFunction() {
+        run(new Scripted(compiler -> compiler.call(paint, compiler.setting(SHADE, "deep \"red\""))));
+        assertEquals(List.of("paint deep \"red\""), CALLS);
+    }
+
+    @Test
+    void functionsPassAddonValuesToEachOther() {
+        run(new Scripted(compiler -> compiler.call(paint, compiler.call(mix))));
+        assertEquals(List.of("paint purple"), CALLS);
     }
 
     @Test

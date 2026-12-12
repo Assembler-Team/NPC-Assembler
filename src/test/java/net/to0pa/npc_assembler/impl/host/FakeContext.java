@@ -1,17 +1,19 @@
 package net.to0pa.npc_assembler.impl.host;
 
+import net.to0pa.npc_assembler.api.NpcMemory;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
-import net.to0pa.npc_assembler.vm.HostObject;
-import net.to0pa.npc_assembler.vm.asm.Assembler;
-import net.to0pa.npc_assembler.vm.host.Effect;
-import net.to0pa.npc_assembler.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.vm.host.LinkedModule;
+import net.to0pa.npc_assembler.impl.server.MemoryStore;
+import net.to0pa.npc_assembler.impl.vm.HostObject;
+import net.to0pa.npc_assembler.impl.vm.asm.Assembler;
+import net.to0pa.npc_assembler.impl.vm.host.Effect;
+import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
+import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 /**
@@ -32,7 +34,9 @@ final class FakeContext implements HostContext {
             new Item(payload, Integer.parseInt(payload.replaceAll("\\D", ""))));
 
     final List<String> log = new ArrayList<>();
-    final Map<String, Integer> uses = new HashMap<>();
+    private static final UUID PLAYER_ID = new UUID(0, 1);
+
+    final MemoryStore memory = new MemoryStore();
     int carried;
 
     static ProgramRun<FakeContext> run(String source, FakeContext context) {
@@ -71,18 +75,13 @@ final class FakeContext implements HostContext {
     }
 
     @Override
-    public int usesByPlayer(String key) {
-        return uses.getOrDefault(key, 0);
+    public NpcMemory playerMemory() {
+        return memory.player(PLAYER_ID, () -> {});
     }
 
     @Override
-    public int usesByEveryone(String key) {
-        return uses.getOrDefault(key, 0);
-    }
-
-    @Override
-    public void addUse(String key) {
-        uses.merge(key, 1, Integer::sum);
+    public NpcMemory sharedMemory() {
+        return memory.shared(() -> {});
     }
 
     @Override

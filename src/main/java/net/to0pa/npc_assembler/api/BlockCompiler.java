@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 public interface BlockCompiler {
     /**
      * The value of a setting of this block: from the value block in its hole when it is external, else {@code own}.
-     * The setting's type must hold numbers, texts or true/false.
+     * The setting's type must hold numbers, texts, true/false, items or blocks, or be made with
+     * {@link ValueType#saved}.
      */
     <T> ProgramValue setting(ExternalSetting<T> setting, T own);
 
@@ -31,6 +32,16 @@ public interface BlockCompiler {
     ProgramValue text(String text);
 
     ProgramValue flag(boolean flag);
+
+    /**
+     * The player in the dialog, for an {@link ValueType#ENTITY} parameter.
+     */
+    ProgramValue player();
+
+    /**
+     * The NPC, for an {@link ValueType#ENTITY} parameter. No value when the program runs without one.
+     */
+    ProgramValue npc();
 
     /**
      * Runs a function and gives its result, one argument per parameter it was registered with.

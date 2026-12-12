@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
@@ -11,10 +11,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.ExternalSetting;
-import net.to0pa.npc_assembler.api.Program;
-import net.to0pa.npc_assembler.api.ValueType;
+import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
+import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.*;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;

@@ -1,4 +1,4 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.bytecode;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;

@@ -1,8 +1,8 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.api.NpcMemory;
-import net.to0pa.npc_assembler.api.BlockContext;
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.runtime.NpcMemory;
+import net.to0pa.npc_assembler.api.runtime.BlockContext;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundItemPopup;
 import net.to0pa.npc_assembler.impl.vm.HostObject;

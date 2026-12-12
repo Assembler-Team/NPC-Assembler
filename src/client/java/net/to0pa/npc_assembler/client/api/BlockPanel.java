@@ -8,9 +8,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.client.impl.editor.EditorSkin;
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -47,8 +47,8 @@ public interface BlockPanel {
      * Gives the next setting built ({@link #textField}, {@link #intField}, {@link #numberField},
      * {@link #choice} or {@link #toggle}) the coin button that turns it external: the block then gets a
      * line with a hole for a value block. {@code key} is one of the block's
-     * {@link net.to0pa.npc_assembler.api.Program#externalSettings()} (its {@link net.to0pa.npc_assembler.api.ExternalSetting#key()}).
-     * Read the setting with {@link net.to0pa.npc_assembler.api.BlockCompiler#setting} when the block is compiled.
+     * {@link net.to0pa.npc_assembler.api.block.Program#externalSettings()} (its {@link net.to0pa.npc_assembler.api.block.ExternalSetting#key()}).
+     * Read the setting with {@link net.to0pa.npc_assembler.api.block.BlockCompiler#setting} when the block is compiled.
      */
     default void external(String key) {}
 

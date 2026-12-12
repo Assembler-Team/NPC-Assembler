@@ -1,10 +1,10 @@
 package net.to0pa.npc_assembler.impl.vm.host;
 
-import net.to0pa.npc_assembler.api.BytecodeModule;
-import net.to0pa.npc_assembler.api.HostConstant;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import net.to0pa.npc_assembler.api.bytecode.HostConstant;
 import net.to0pa.npc_assembler.impl.vm.HostObject;
 import net.to0pa.npc_assembler.impl.vm.Limits;
-import net.to0pa.npc_assembler.api.ModuleException;
+import net.to0pa.npc_assembler.api.bytecode.ModuleException;
 import net.to0pa.npc_assembler.impl.vm.Verifier;
 
 import java.util.ArrayList;

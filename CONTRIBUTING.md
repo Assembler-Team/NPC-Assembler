@@ -123,6 +123,17 @@ Think about the addon-facing API in isolation, without influence from the underl
 
 This section covers the addon-facing API: the classes in `api/` and `client/api/` (the only classes not marked `@ApiStatus.Internal`).
 
+`api/` is split by what an addon is doing:
+
+| Package | Holds |
+|---|---|
+| `api/` | the registries (`NpcAssemblerRegistries`) |
+| `api/block/` | making blocks, and the block tree the editor works on |
+| `api/function/` | functions that programs call |
+| `api/runtime/` | what code gets while a program runs |
+| `api/value/` | the types of values |
+| `api/bytecode/` | modules, for other ways of writing programs than blocks |
+
 ### Backwards compatibility
 
 The mod is alpha, so formats and APIs may break between releases. Once 1.0 is released, strong backwards compatibility guarantees apply: **addon authors shouldn't need to update their source code when they update NPC Assembler**, with these exceptions:

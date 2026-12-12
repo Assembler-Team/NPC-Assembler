@@ -2,8 +2,8 @@ package net.to0pa.npc_assembler.client.api;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
-import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.Program;
+import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.client.impl.editor.BlockPainter;
 import net.to0pa.npc_assembler.client.impl.editor.BuiltinEditors;
 import net.to0pa.npc_assembler.impl.block.BlockKinds;

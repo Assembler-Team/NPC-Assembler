@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.block;
 
-import net.to0pa.npc_assembler.api.ExternalSetting;
-import net.to0pa.npc_assembler.api.ValueType;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
+import net.to0pa.npc_assembler.api.value.ValueType;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;

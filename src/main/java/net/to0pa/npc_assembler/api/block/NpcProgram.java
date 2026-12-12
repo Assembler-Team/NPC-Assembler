@@ -1,4 +1,4 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.block;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;

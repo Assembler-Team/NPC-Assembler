@@ -1,5 +1,9 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.block.BlockOutput;
+import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.runtime.BlockContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
 import net.minecraft.commands.arguments.NbtPathArgument;
@@ -10,7 +14,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
-import net.to0pa.npc_assembler.api.*;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;

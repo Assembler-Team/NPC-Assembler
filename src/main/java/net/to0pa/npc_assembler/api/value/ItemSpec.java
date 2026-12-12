@@ -1,4 +1,4 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.value;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;

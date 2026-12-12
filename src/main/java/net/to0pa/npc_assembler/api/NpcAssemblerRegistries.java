@@ -1,5 +1,7 @@
 package net.to0pa.npc_assembler.api;
 
+import net.to0pa.npc_assembler.api.block.BlockCategory;
+import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.to0pa.npc_assembler.NpcAssembler;

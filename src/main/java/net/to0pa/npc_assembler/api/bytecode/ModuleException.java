@@ -1,4 +1,4 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.bytecode;
 
 /**
  * A module that cannot be used: it is malformed, unsafe, or needs something the host does not have.

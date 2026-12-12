@@ -2,7 +2,7 @@ package net.to0pa.npc_assembler.impl.block;
 
 import net.minecraft.core.Registry;
 import net.to0pa.npc_assembler.NpcAssembler;
-import net.to0pa.npc_assembler.api.BlockCategory;
+import net.to0pa.npc_assembler.api.block.BlockCategory;
 import net.to0pa.npc_assembler.api.NpcAssemblerRegistries;
 import org.jetbrains.annotations.ApiStatus;
 

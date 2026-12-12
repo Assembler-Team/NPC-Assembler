@@ -7,7 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.item.NpcWandItem;

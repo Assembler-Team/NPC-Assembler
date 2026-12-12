@@ -1,5 +1,10 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.function;
 
+import net.to0pa.npc_assembler.api.block.BlockCompiler;
+import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.runtime.BlockContext;
+import net.to0pa.npc_assembler.api.value.ValueType;
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
 

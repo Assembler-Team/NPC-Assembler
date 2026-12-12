@@ -1,10 +1,10 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.api.ItemSpec;
-import net.to0pa.npc_assembler.api.ExternalSetting;
-import net.to0pa.npc_assembler.api.NpcProgram;
-import net.to0pa.npc_assembler.api.Program;
-import net.to0pa.npc_assembler.api.ValueBlock;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
+import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.impl.block.*;
 import net.to0pa.npc_assembler.impl.vm.Vm;
 import org.junit.jupiter.api.BeforeAll;

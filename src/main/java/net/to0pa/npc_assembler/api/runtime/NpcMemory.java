@@ -1,4 +1,4 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.runtime;
 
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;

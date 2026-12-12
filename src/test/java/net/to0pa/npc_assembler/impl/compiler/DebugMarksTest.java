@@ -2,7 +2,7 @@ package net.to0pa.npc_assembler.impl.compiler;
 
 import net.minecraft.nbt.CompoundTag;
 import net.to0pa.npc_assembler.impl.network.Packets;
-import net.to0pa.npc_assembler.api.BytecodeModule;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

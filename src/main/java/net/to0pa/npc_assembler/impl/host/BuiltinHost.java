@@ -2,8 +2,8 @@ package net.to0pa.npc_assembler.impl.host;
 
 import net.to0pa.npc_assembler.impl.block.Dialog;
 import net.to0pa.npc_assembler.impl.block.UseLimit;
-import net.to0pa.npc_assembler.api.ItemSpec;
-import net.to0pa.npc_assembler.api.NpcMemory;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
+import net.to0pa.npc_assembler.api.runtime.NpcMemory;
 import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.vm.HostObject;
 import net.to0pa.npc_assembler.impl.vm.ValueList;

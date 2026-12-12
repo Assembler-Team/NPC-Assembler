@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.vm;
 
-import net.to0pa.npc_assembler.api.BytecodeModule;
-import net.to0pa.npc_assembler.api.ModuleException;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import net.to0pa.npc_assembler.api.bytecode.ModuleException;
 import net.to0pa.npc_assembler.impl.vm.FakeHost.Session;
 import net.to0pa.npc_assembler.impl.vm.asm.Assembler;
 import net.to0pa.npc_assembler.impl.vm.asm.Disassembler;

@@ -4,7 +4,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.impl.host.game.DataFunctions;
 import net.to0pa.npc_assembler.impl.host.game.EffectFunctions;
 import net.to0pa.npc_assembler.impl.host.game.ItemFunctions;

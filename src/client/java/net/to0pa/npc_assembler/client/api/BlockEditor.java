@@ -1,9 +1,9 @@
 package net.to0pa.npc_assembler.client.api;
 
 import net.minecraft.resources.ResourceLocation;
-import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.NpcProgram;
-import net.to0pa.npc_assembler.api.Program;
+import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
+import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jspecify.annotations.Nullable;
 

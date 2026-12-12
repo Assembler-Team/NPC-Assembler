@@ -1,17 +1,17 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.NbtOps;
-import net.to0pa.npc_assembler.api.ExternalSetting;
-import net.to0pa.npc_assembler.api.Program;
-import net.to0pa.npc_assembler.api.ProgramValue;
-import net.to0pa.npc_assembler.api.ValueBlock;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
+import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.block.ProgramValue;
+import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.impl.block.*;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
-import net.to0pa.npc_assembler.api.HostConstant;
+import net.to0pa.npc_assembler.api.bytecode.HostConstant;
 import net.to0pa.npc_assembler.impl.vm.Op;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;

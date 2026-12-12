@@ -1,8 +1,8 @@
 package net.to0pa.npc_assembler.impl.vm;
 
-import net.to0pa.npc_assembler.api.BytecodeModule;
-import net.to0pa.npc_assembler.api.ModuleException;
-import net.to0pa.npc_assembler.api.HostConstant;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import net.to0pa.npc_assembler.api.bytecode.ModuleException;
+import net.to0pa.npc_assembler.api.bytecode.HostConstant;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;

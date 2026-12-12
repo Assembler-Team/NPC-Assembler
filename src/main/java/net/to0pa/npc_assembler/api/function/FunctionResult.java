@@ -1,5 +1,7 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.function;
 
+import net.to0pa.npc_assembler.api.runtime.BlockContext;
+import net.to0pa.npc_assembler.api.value.ValueType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.impl.host.EntityObject;

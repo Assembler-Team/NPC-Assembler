@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.vm.asm;
 
-import net.to0pa.npc_assembler.api.BytecodeModule;
-import net.to0pa.npc_assembler.api.HostConstant;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import net.to0pa.npc_assembler.api.bytecode.HostConstant;
 import net.to0pa.npc_assembler.impl.vm.Insn;
 import net.to0pa.npc_assembler.impl.vm.Limits;
 import net.to0pa.npc_assembler.impl.vm.Op;
@@ -18,7 +18,7 @@ public final class Disassembler {
     private Disassembler() {}
 
     /**
-     * @throws net.to0pa.npc_assembler.api.ModuleException when the module does not verify
+     * @throws net.to0pa.npc_assembler.api.bytecode.ModuleException when the module does not verify
      */
     public static String disassemble(BytecodeModule module) {
         return disassemble(module, Limits.DEFAULT);

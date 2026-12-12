@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -25,10 +25,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.to0pa.npc_assembler.NpcAssembler;
-import net.to0pa.npc_assembler.api.ExternalSetting;
-import net.to0pa.npc_assembler.api.NpcProgram;
-import net.to0pa.npc_assembler.api.Program;
-import net.to0pa.npc_assembler.api.ValueBlock;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
+import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.api.BlockPanel;
 import net.to0pa.npc_assembler.client.impl.ClientParticles;

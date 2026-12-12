@@ -3,7 +3,7 @@ package net.to0pa.npc_assembler.impl.host.game;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.Entity;
-import net.to0pa.npc_assembler.api.BlockContext;
+import net.to0pa.npc_assembler.api.runtime.BlockContext;
 import net.to0pa.npc_assembler.impl.block.DataCondition;
 import net.to0pa.npc_assembler.impl.block.EditData;
 import net.to0pa.npc_assembler.impl.block.ScoreboardModify;

@@ -2,11 +2,11 @@ package net.to0pa.npc_assembler.impl.block;
 
 import net.minecraft.core.Registry;
 import net.to0pa.npc_assembler.NpcAssembler;
-import net.to0pa.npc_assembler.api.BlockCategory;
-import net.to0pa.npc_assembler.api.BlockKind;
+import net.to0pa.npc_assembler.api.block.BlockCategory;
+import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.NpcAssemblerRegistries;
-import net.to0pa.npc_assembler.api.ValueType;
-import net.to0pa.npc_assembler.api.Program;
+import net.to0pa.npc_assembler.api.value.ValueType;
+import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import org.jetbrains.annotations.ApiStatus;
 

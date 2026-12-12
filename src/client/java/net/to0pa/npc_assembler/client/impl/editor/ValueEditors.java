@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.NpcAssembler;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.client.api.BlockEditor;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.api.BlockPanel;
@@ -289,7 +289,7 @@ final class ValueEditors {
         // "Entity position": one coordinate of the NPC's or player's block. Skin: the Number value's red texture.
         BlockEditors.register(BlockKinds.ENTITY_POSITION_VALUE, new BlockEditor<EntityPositionValue>() {
             @Override
-            public ResourceLocation texture(net.to0pa.npc_assembler.api.BlockKind kind) {
+            public ResourceLocation texture(net.to0pa.npc_assembler.api.block.BlockKind kind) {
                 return BlockEditors.texture(BlockKinds.NUMBER_VALUE);
             }
 

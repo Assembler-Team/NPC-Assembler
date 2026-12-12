@@ -21,6 +21,9 @@ import net.to0pa.npc_assembler.impl.block.CompareTextValue;
 import net.to0pa.npc_assembler.impl.block.DataCondition;
 import net.to0pa.npc_assembler.impl.block.DataValue;
 import net.to0pa.npc_assembler.impl.block.EditData;
+import net.to0pa.npc_assembler.impl.block.EntityPositionValue;
+import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
+import net.to0pa.npc_assembler.impl.block.Scoreboards;
 import net.to0pa.npc_assembler.impl.block.GetBlockValue;
 import net.to0pa.npc_assembler.impl.block.RandomValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
@@ -30,6 +33,7 @@ import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.util.RichText;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.util.ArrayList;
 import java.util.List;
 
 // Editors of the value blocks (the ones that go in the holes of external settings). A value block shows
@@ -279,6 +283,81 @@ final class ValueEditors {
                 if (!block.isValid()) {
                     panel.warning(Component.translatable(block.returns == DataValue.Returns.LOGIC
                             ? "npc_assembler.editor.data_condition_invalid" : "npc_assembler.editor.data_value_invalid_path"));
+                }
+            }
+        });
+        // "Entity position": one coordinate of the NPC's or player's block. Skin: the Number value's red texture.
+        BlockEditors.register(BlockKinds.ENTITY_POSITION_VALUE, new BlockEditor<EntityPositionValue>() {
+            @Override
+            public ResourceLocation texture(net.to0pa.npc_assembler.api.BlockKind kind) {
+                return BlockEditors.texture(BlockKinds.NUMBER_VALUE);
+            }
+
+            @Override
+            public String summary(EntityPositionValue block, NpcProgram program) {
+                String who = Component.translatable(block.target == net.to0pa.npc_assembler.impl.block.DataCondition.Target.PLAYER
+                        ? "npc_assembler.editor.entity_position_player" : "npc_assembler.editor.entity_position_npc").getString();
+                EntityPositionValue.Coordinate shown = block.coordinate;
+                if (shown == EntityPositionValue.Coordinate.AUTO) {
+                    // in a position hole: the coordinate it gives there
+                    if (program == null && Minecraft.getInstance().screen instanceof EditorScreen editor) {
+                        program = editor.program(); // value blocks are drawn without their program
+                    }
+                    EntityPositionValue.Hole hole = EntityPositionValue.holeOf(program, block);
+                    if (hole != null && hole.axis() != null) {
+                        shown = EntityPositionValue.Coordinate.valueOf(hole.axis().name());
+                    }
+                }
+                return Component.translatable("npc_assembler.editor.entity_position_summary." + shown.getSerializedName(), who).getString();
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, EntityPositionValue block) {
+                panel.choice("npc_assembler.editor.data_condition_target", List.of(net.to0pa.npc_assembler.impl.block.DataCondition.Target.values()),
+                        block.target, value -> Component.translatable(value.translationKey()), value -> block.target = value);
+                // Auto only where it has a coordinate to give: loose, or in an x / y / z hole of a position
+                EntityPositionValue.Hole hole = Minecraft.getInstance().screen instanceof EditorScreen editor
+                        ? EntityPositionValue.holeOf(editor.program(), block) : null;
+                boolean auto = hole == null || !hole.notPosition();
+                List<EntityPositionValue.Coordinate> coordinates = new ArrayList<>(List.of(EntityPositionValue.Coordinate.values()));
+                if (!auto) {
+                    coordinates.remove(EntityPositionValue.Coordinate.AUTO);
+                    if (block.coordinate == EntityPositionValue.Coordinate.AUTO) {
+                        block.coordinate = EntityPositionValue.Coordinate.X;
+                    }
+                }
+                panel.choice("npc_assembler.editor.entity_position_coordinate", coordinates, block.coordinate,
+                        value -> Component.translatable(value.translationKey()), value -> {
+                            block.coordinate = value;
+                            panel.rebuild();
+                        });
+                panel.label(Component.translatable(block.coordinate == EntityPositionValue.Coordinate.AUTO
+                        ? "npc_assembler.editor.entity_position_auto_help" : "npc_assembler.editor.entity_position_help"));
+            }
+        });
+        // "Get score": a scoreboard score as a Number. Skin: block_scoreboard_value.png (To0pa's, red Number strip).
+        BlockEditors.register(BlockKinds.SCOREBOARD_VALUE, new BlockEditor<ScoreboardValue>() {
+            @Override
+            public String summary(ScoreboardValue block, NpcProgram program) {
+                String text = Component.translatable("npc_assembler.editor.scoreboard_value_summary." + block.target.getSerializedName(),
+                        block.objective).getString();
+                return text.length() > TEXT_SHOWN ? text.substring(0, TEXT_SHOWN - 1) + "\u2026" : text;
+            }
+
+            @Override
+            public boolean warning(ScoreboardValue block, NpcProgram program) {
+                return !block.isValid();
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, ScoreboardValue block) {
+                panel.choice("npc_assembler.editor.data_condition_target", List.of(net.to0pa.npc_assembler.impl.block.DataCondition.Target.values()),
+                        block.target, value -> Component.translatable(value.translationKey()), value -> block.target = value);
+                panel.textField("npc_assembler.editor.scoreboard_objective", block.objective, Scoreboards.MAX_OBJECTIVE_LENGTH,
+                        value -> block.objective = value);
+                panel.label(Component.translatable("npc_assembler.editor.scoreboard_value_help"));
+                if (!block.isValid()) {
+                    panel.warning(Component.translatable("npc_assembler.editor.scoreboard_invalid"));
                 }
             }
         });

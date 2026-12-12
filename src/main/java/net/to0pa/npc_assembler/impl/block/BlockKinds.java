@@ -32,6 +32,9 @@ public final class BlockKinds {
     public static final BlockKind EDIT_DATA = builtin("edit_data", EditData::read, EditData::createDefault, BlockCategories.DATA);
     public static final BlockKind DATA_CONDITION = builtin("data_condition", DataCondition::read, DataCondition::createDefault, BlockCategories.DATA);
     public static final BlockKind DATA_VALUE = builtin("data_value", DataValue::read, DataValue::createDefault, BlockCategories.DATA);
+    public static final BlockKind SCOREBOARD_MODIFY = builtin("scoreboard_modify", ScoreboardModify::read, ScoreboardModify::createDefault, BlockCategories.DATA);
+    public static final BlockKind SCOREBOARD_VALUE = builtin("scoreboard_value", ScoreboardValue::read, ScoreboardValue::createDefault, BlockCategories.DATA);
+    public static final BlockKind ENTITY_POSITION_VALUE = builtin("entity_position_value", EntityPositionValue::read, EntityPositionValue::createDefault, BlockCategories.DATA);
     public static final BlockKind IF_CONDITION = builtin("if_condition", IfCondition::read, IfCondition::createDefault, BlockCategories.DATA);
     public static final BlockKind BOOLEAN_VALUE = builtin("boolean_value", BooleanValue::read, BooleanValue::createDefault, BlockCategories.DATA);
     public static final BlockKind NOT_VALUE = builtin("not_value", NotValue::read, NotValue::createDefault, BlockCategories.DATA);

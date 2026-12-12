@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -32,11 +33,11 @@ public final class Walk extends Program {
 
     // x, y and z share the "Position" line
     public static final ExternalSetting<Double> X_SETTING =
-            new ExternalSetting<>("x", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("x", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.X);
     public static final ExternalSetting<Double> Y_SETTING =
-            new ExternalSetting<>("y", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("y", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.Y);
     public static final ExternalSetting<Double> Z_SETTING =
-            new ExternalSetting<>("z", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("z", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.Z);
     public static final ExternalSetting<Boolean> TELEPORT_SETTING =
             new ExternalSetting<>("teleport", "npc_assembler.editor.line.walk_teleport", ValueType.BOOLEAN);
     public static final ExternalSetting<Double> SPEED_SETTING =

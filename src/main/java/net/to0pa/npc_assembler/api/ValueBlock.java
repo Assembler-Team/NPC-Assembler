@@ -18,6 +18,14 @@ public abstract class ValueBlock<T> extends Program {
      */
     public abstract T value(@Nullable BlockContext context);
 
+    /**
+     * The value given to the hole of {@code setting} (null when it is read some other way). By default the same as
+     * {@link #value(BlockContext)}; a block can use the hole, e.g. to give the coordinate of its {@link ExternalSetting#axis()}.
+     */
+    public T value(@Nullable BlockContext context, @Nullable ExternalSetting<?> setting) {
+        return value(context);
+    }
+
     @Override
     public boolean isCap() {
         return true;

@@ -302,6 +302,45 @@ public final class BuiltinEditors {
                 }
             }
         });
+        // "Edit score": skin block_scoreboard_modify.png (To0pa's), the default texture path
+        BlockEditors.register(BlockKinds.SCOREBOARD_MODIFY, new BlockEditor<ScoreboardModify>() {
+            @Override
+            public String summary(ScoreboardModify block, NpcProgram program) {
+                String who = Component.translatable(block.target == DataCondition.Target.PLAYER
+                        ? "npc_assembler.editor.entity_position_player" : "npc_assembler.editor.entity_position_npc").getString();
+                String objective = block.isExternal(ScoreboardModify.OBJECTIVE_SETTING.key()) ? "?" : block.objective;
+                String amount = block.isExternal(ScoreboardModify.AMOUNT_SETTING.key()) ? "?" : String.valueOf(block.amount);
+                return Component.translatable("npc_assembler.editor.scoreboard_summary." + block.operation.getSerializedName(),
+                        amount, who, objective).getString();
+            }
+
+            @Override
+            public boolean warning(ScoreboardModify block, NpcProgram program) {
+                return !block.isValid();
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, ScoreboardModify block) {
+                panel.label(Component.translatable("npc_assembler.editor.scoreboard_modify_help"));
+                panel.choice("npc_assembler.editor.data_condition_target", List.of(DataCondition.Target.values()), block.target,
+                        value -> Component.translatable(value.translationKey()), value -> block.target = value);
+                panel.external(ScoreboardModify.OBJECTIVE_SETTING.key());
+                panel.textField("npc_assembler.editor.scoreboard_objective", block.objective, Scoreboards.MAX_OBJECTIVE_LENGTH,
+                        value -> block.objective = value);
+                panel.choice("npc_assembler.editor.scoreboard_operation", List.of(ScoreboardModify.Operation.values()), block.operation,
+                        value -> Component.translatable(value.translationKey()), value -> {
+                            block.operation = value;
+                            panel.rebuild();
+                        });
+                if (block.operation.needsAmount()) {
+                    panel.external(ScoreboardModify.AMOUNT_SETTING.key());
+                    panel.intField("npc_assembler.editor.scoreboard_amount", block.amount, value -> block.amount = value);
+                }
+                if (!block.isValid()) {
+                    panel.warning(Component.translatable("npc_assembler.editor.scoreboard_invalid"));
+                }
+            }
+        });
         // skin: block_data_condition.png and its C-shape pieces (the default texture path)
         BlockEditors.register(BlockKinds.DATA_CONDITION, new BlockEditor<DataCondition>() {
             @Override

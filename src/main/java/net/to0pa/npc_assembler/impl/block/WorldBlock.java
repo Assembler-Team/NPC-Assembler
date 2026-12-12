@@ -65,11 +65,11 @@ public abstract class WorldBlock extends Program {
     // The settings every World block can turn external. x, y and z share the "Position" line,
     // the revert delay and its unit the "Revert after" line (like Wait's time).
     public static final ExternalSetting<Double> X_SETTING =
-            new ExternalSetting<>("x", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("x", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.X);
     public static final ExternalSetting<Double> Y_SETTING =
-            new ExternalSetting<>("y", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("y", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.Y);
     public static final ExternalSetting<Double> Z_SETTING =
-            new ExternalSetting<>("z", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("z", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.Z);
     public static final ExternalSetting<Boolean> LOOK_SETTING =
             new ExternalSetting<>("look_and_swing", "npc_assembler.editor.line.world_look_swing", ValueType.BOOLEAN);
     public static final ExternalSetting<Boolean> RESTORE_SETTING =

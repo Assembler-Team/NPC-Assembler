@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.api;
 
+import net.minecraft.core.Direction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,16 +15,30 @@ import org.jspecify.annotations.Nullable;
  * @param type            the values the hole takes
  * @param line            settings with the same line are shown on one line, their holes side by side
  * @param argument        null, or a value for the {@code %s} in the line's text (e.g. a page number)
+ * @param axis            null, or the coordinate this setting is when it is one of a position's x, y or z: a value
+ *                        block in its hole can then give the matching coordinate (see {@link ValueBlock#value(BlockContext, ExternalSetting)})
  */
-public record ExternalSetting<T>(String key, String translationKey, ValueType<T> type, String line, @Nullable String argument) {
+public record ExternalSetting<T>(String key, String translationKey, ValueType<T> type, String line, @Nullable String argument,
+                                 Direction.@Nullable Axis axis) {
     /**
      * A setting on its own line.
      */
     public ExternalSetting(String key, String translationKey, ValueType<T> type) {
-        this(key, translationKey, type, key, null);
+        this(key, translationKey, type, key, null, null);
     }
 
     public ExternalSetting(String key, String translationKey, ValueType<T> type, String line) {
-        this(key, translationKey, type, line, null);
+        this(key, translationKey, type, line, null, null);
+    }
+
+    public ExternalSetting(String key, String translationKey, ValueType<T> type, String line, @Nullable String argument) {
+        this(key, translationKey, type, line, argument, null);
+    }
+
+    /**
+     * One coordinate of a position (x, y or z of {@code axis}): the settings of one position share {@code line}.
+     */
+    public static ExternalSetting<Double> coordinate(String key, String translationKey, String line, Direction.Axis axis) {
+        return new ExternalSetting<>(key, translationKey, ValueType.NUMBER, line, null, axis);
     }
 }

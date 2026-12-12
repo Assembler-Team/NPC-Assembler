@@ -66,6 +66,8 @@ public abstract class Program {
      * (null while the hole is empty). Saved under {@code "external"} for every block type.
      */
     private final Map<String, @Nullable ValueBlock<?>> external = new HashMap<>();
+    // the position x / y / z hole the value block being read is in (directly or through other value blocks)
+    private static final ThreadLocal<@Nullable ExternalSetting<?>> POSITION_HOLE = new ThreadLocal<>();
 
     protected Program(String id) {
         this.id = id == null || id.isEmpty() ? newId() : id;
@@ -255,7 +257,17 @@ public abstract class Program {
     public final <T> T valueOf(ExternalSetting<T> setting, T own, @Nullable BlockContext context) {
         ValueBlock<?> value = external.get(setting.key());
         if (value != null && value.valueType() == setting.type()) {
-            T result = ((ValueBlock<T>) value).value(context);
+            // a value block in a hole of a value block that is itself in a position's x / y / z hole is read as in
+            // that position hole (e.g. Entity position on Auto inside a Calculation in Walk's x)
+            ExternalSetting<?> outer = POSITION_HOLE.get();
+            ExternalSetting<?> hole = setting.axis() == null && this instanceof ValueBlock<?> && outer != null ? outer : setting;
+            POSITION_HOLE.set(hole.axis() != null ? hole : null);
+            T result;
+            try {
+                result = ((ValueBlock<T>) value).value(context, hole);
+            } finally {
+                POSITION_HOLE.set(outer);
+            }
             if (result != null) {
                 return result;
             }

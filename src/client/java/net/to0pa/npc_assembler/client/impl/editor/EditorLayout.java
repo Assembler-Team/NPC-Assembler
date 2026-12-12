@@ -10,6 +10,7 @@ import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.block.IfCondition;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
 import net.to0pa.npc_assembler.impl.block.DataValue;
+import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.client.api.BlockEditor;
 import net.to0pa.npc_assembler.impl.block.SlotValue;
@@ -469,7 +470,7 @@ final class EditorLayout {
 
     // Where a value block's text starts, from its left.
     static int valueTextX(ValueBlock<?> value) {
-        return value instanceof DataValue ? DATA_VALUE_TEXT_X : VALUE_TEXT_X;
+        return value instanceof DataValue || value instanceof ScoreboardValue ? DATA_VALUE_TEXT_X : VALUE_TEXT_X;
     }
 
     static int valueHeight(ValueBlock<?> value) {

@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -21,11 +22,11 @@ import java.util.List;
 @ApiStatus.Internal
 public final class GetBlockValue extends InlineValue<ItemSpec> {
     public static final ExternalSetting<Double> X_SETTING =
-            new ExternalSetting<>("x", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("x", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.X);
     public static final ExternalSetting<Double> Y_SETTING =
-            new ExternalSetting<>("y", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("y", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.Y);
     public static final ExternalSetting<Double> Z_SETTING =
-            new ExternalSetting<>("z", "npc_assembler.editor.line.walk_position", ValueType.NUMBER, "position");
+            ExternalSetting.coordinate("z", "npc_assembler.editor.line.walk_position", "position", Direction.Axis.Z);
     private static final List<ExternalSetting<?>> SETTINGS = List.of(X_SETTING, Y_SETTING, Z_SETTING);
 
     public int x;

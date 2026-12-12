@@ -22,6 +22,7 @@ import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.NpcProgram;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueBlock;
+import net.to0pa.npc_assembler.impl.block.EntityPositionValue;
 import net.to0pa.npc_assembler.impl.block.SlotValue;
 import net.to0pa.npc_assembler.impl.block.IfCondition;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
@@ -216,6 +217,33 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     void removePanelWidget(AbstractWidget widget) {
         removeWidget(widget);
+    }
+
+    // Entity position blocks on Auto that ended up in a hole of no position (directly or through other value blocks)
+    // have no coordinate to give: they become X (their popup then offers only X, Y and Z).
+    private void fixAutoCoordinates() {
+        List<EntityPositionValue> found = new ArrayList<>();
+        program.forEachBlock(block -> collectPositions(block, found));
+        for (EntityPositionValue position : found) {
+            if (position.coordinate == EntityPositionValue.Coordinate.AUTO) {
+                EntityPositionValue.Hole hole = EntityPositionValue.holeOf(program, position);
+                if (hole != null && hole.notPosition()) {
+                    position.coordinate = EntityPositionValue.Coordinate.X;
+                }
+            }
+        }
+    }
+
+    private static void collectPositions(Program block, List<EntityPositionValue> found) {
+        if (block instanceof EntityPositionValue position) {
+            found.add(position);
+        }
+        for (ExternalSetting<?> setting : block.externalSettings()) {
+            ValueBlock<?> value = block.input(setting.key());
+            if (value != null) {
+                collectPositions(value, found);
+            }
+        }
     }
 
     // A value block whose value type changed while in a hole (Check entity data value's "Returns") no longer fits
@@ -787,7 +815,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                     int entryH = valueEntryH(kind);
                     GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), 8, top, PALETTE_W - 16, entryH);
                     // (Check entity data value: after the coloured strip on its left)
-                    int inset = kind == BlockKinds.DATA_VALUE ? EditorLayout.DATA_VALUE_TEXT_X - EditorLayout.VALUE_TEXT_X : 0;
+                    int inset = kind == BlockKinds.DATA_VALUE || kind == BlockKinds.SCOREBOARD_VALUE ? EditorLayout.DATA_VALUE_TEXT_X - EditorLayout.VALUE_TEXT_X : 0;
                     drawPaletteName(graphics, theme, kind, top + (entryH - 8) / 2, PALETTE_NAME_X + 2 + inset, PALETTE_NAME_W - 8 - inset);
                     y += entryStep(kind);
                     continue;
@@ -1438,6 +1466,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             }
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
                     NpcAssemblerContent.SOUND_SNAP.get(), 1.0F, 0.8F));
+            fixAutoCoordinates();
             if (inspector != null) {
                 rebuildInspector(); // the setting's field is locked while its hole is filled
             }

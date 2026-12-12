@@ -47,6 +47,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import net.minecraftforge.fml.loading.FMLPaths;
+import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -68,6 +70,11 @@ public class ForgePlatformImpl implements Platform {
 
     private final IEventBus modBus;
     private final Map<ResourceKey<?>, DeferredRegister<?>> registers = new HashMap<>();
+
+    @Override
+    public Path configDir() {
+        return FMLPaths.CONFIGDIR.get();
+    }
 
     @Override
     public boolean isDevelopmentEnvironment() {

@@ -19,6 +19,7 @@ import org.jetbrains.annotations.ApiStatus;
 
 import java.io.IOException;
 import java.util.Optional;
+import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 
 // Handles packets sent by clients, on the server thread.
 @ApiStatus.Internal
@@ -50,9 +51,9 @@ public final class ServerPacketHandler {
         if (npc.isEmpty()) {
             return;
         }
-        parse(tag, player).ifPresent(program -> {
-            NpcHolder.set(npc.get(), program);
-            NpcBehavior.apply(npc.get(), program.info);
+        parse(tag, player).flatMap(program -> compile(program, player)).ifPresent(compiled -> {
+            NpcHolder.set(npc.get(), compiled);
+            NpcBehavior.apply(npc.get(), compiled.info());
             player.displayClientMessage(Component.translatable("npc_assembler.message.saved"), true);
         });
     }
@@ -62,14 +63,15 @@ public final class ServerPacketHandler {
         if (npc.isEmpty()) {
             return;
         }
-        parse(tag, player).ifPresent(program -> DialogManager.startTest(player, program, npc.get()));
+        parse(tag, player).flatMap(program -> compile(program, player))
+                .ifPresent(compiled -> DialogManager.startTest(player, compiled, npc.get()));
     }
 
     public static void removeNpc(ServerboundRemoveNpc packet, ServerPlayer player) {
         Optional<Entity> npc = editable(player, packet.entityId());
         if (npc.isPresent() && NpcHolder.isNpc(npc.get())) {
             NpcHolder.get(npc.get()).ifPresent(program -> {
-                NpcInfo info = program.info;
+                NpcInfo info = program.info();
                 NpcHolder.set(npc.get(), null);
                 NpcBehavior.clear(npc.get(), info);
                 player.displayClientMessage(Component.translatable("npc_assembler.message.removed"), true);
@@ -106,6 +108,17 @@ public final class ServerPacketHandler {
             return Optional.empty();
         }
         return Optional.of(entity);
+    }
+
+    // a program that cannot run is not saved, and its author is told why
+    private static Optional<CompiledNpc> compile(NpcProgram program, ServerPlayer player) {
+        try {
+            return Optional.of(CompiledNpc.compile(program));
+        } catch (RuntimeException e) {
+            NpcAssembler.LOGGER.warn("Could not compile the NPC program from {}", player.getName().getString(), e);
+            player.sendSystemMessage(Component.translatable("npc_assembler.message.save_failed", String.valueOf(e.getMessage())));
+            return Optional.empty();
+        }
     }
 
     private static Optional<NpcProgram> parse(CompoundTag tag, ServerPlayer player) {

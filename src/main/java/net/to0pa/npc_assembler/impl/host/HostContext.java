@@ -5,6 +5,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.random.RandomGenerator;
 
 /**
@@ -31,6 +32,11 @@ public interface HostContext {
     HostObject self();
 
     String fill(String text);
+
+    /**
+     * Fills the {@code ${name}} variables of text shown in a dialog: {@code ${player}} and the given ones.
+     */
+    String formatText(String text, Map<String, String> variables);
 
     RandomGenerator random();
 

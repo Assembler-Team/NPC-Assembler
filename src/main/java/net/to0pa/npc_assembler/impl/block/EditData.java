@@ -15,7 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
@@ -145,30 +144,44 @@ public final class EditData extends Program {
         return value.isPresent() && (operation != Operation.MERGE || value.get() instanceof CompoundTag);
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
-        Entity npc = context.npc();
-        if (npc == null || npc instanceof Player) {
-            return BlockResult.next(); // like /data, players can't be changed
-        }
-        CompoundTag root = npc.saveWithoutId(new CompoundTag());
-        try {
-            if (mode == Mode.MERGE) {
-                root.merge(parseCompound(context.fill(data)).orElseThrow(() -> new IllegalArgumentException("not an SNBT compound")));
-            } else {
-                modify(root, context);
-            }
-        } catch (CommandSyntaxException | RuntimeException e) {
-            NpcAssembler.LOGGER.warn("Edit entity data block {} could not run: {}", id, e.getMessage());
-            return BlockResult.next();
-        }
-        UUID uuid = npc.getUUID();
-        npc.load(root);
-        npc.setUUID(uuid);
-        return BlockResult.next();
+    /**
+     * Merges an SNBT compound into an entity's data. Like /data, players are left alone.
+     */
+    public static void merge(BlockContext context, Entity entity, String data) {
+        rewrite(entity, root -> root.merge(parseCompound(context.fill(data))
+                .orElseThrow(() -> new IllegalArgumentException("not an SNBT compound"))));
     }
 
-    private void modify(CompoundTag root, BlockContext context) throws CommandSyntaxException {
+    /**
+     * Changes what is at an NBT path of an entity's data.
+     */
+    public static void modify(BlockContext context, Entity entity, String path, Operation operation, String value,
+                              int index) {
+        rewrite(entity, root -> modify(root, context, path, operation, value, index));
+    }
+
+    private interface Change {
+        void apply(CompoundTag root) throws CommandSyntaxException;
+    }
+
+    private static void rewrite(Entity entity, Change change) {
+        if (entity instanceof Player) {
+            return;
+        }
+        CompoundTag root = entity.saveWithoutId(new CompoundTag());
+        try {
+            change.apply(root);
+        } catch (CommandSyntaxException | RuntimeException e) {
+            NpcAssembler.LOGGER.warn("Could not change entity data: {}", e.getMessage());
+            return;
+        }
+        UUID uuid = entity.getUUID();
+        entity.load(root);
+        entity.setUUID(uuid);
+    }
+
+    private static void modify(CompoundTag root, BlockContext context, String path, Operation operation, String data,
+                               int index) throws CommandSyntaxException {
         NbtPathArgument.NbtPath target = parsePath(context.fill(path))
                 .orElseThrow(() -> new IllegalArgumentException("invalid NBT path " + path));
         if (operation == Operation.REMOVE) {

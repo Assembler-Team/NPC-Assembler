@@ -3,7 +3,6 @@ package net.to0pa.npc_assembler.impl.block;
 import com.mojang.serialization.Codec;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import net.to0pa.npc_assembler.impl.util.ValueCodecs;
@@ -41,10 +40,6 @@ public final class UseLimit {
 
     public static int clamp(int max) {
         return Mth.clamp(max, 0, MAX);
-    }
-
-    public boolean reached(BlockContext context, String blockId) {
-        return max > 0 && (scope == Scope.PER_PLAYER ? context.usesByPlayer(blockId) : context.usesByEveryone(blockId)) >= max;
     }
 
     public static final Codec<UseLimit> CODEC = ValueCodecs.bridged(UseLimit::write, UseLimit::read);

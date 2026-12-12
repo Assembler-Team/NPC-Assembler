@@ -6,7 +6,6 @@ import net.to0pa.npc_assembler.vm.Vm;
 import net.to0pa.npc_assembler.vm.asm.Assembler;
 import net.to0pa.npc_assembler.vm.host.Effect;
 import net.to0pa.npc_assembler.vm.host.LinkedModule;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -23,11 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.abort;
 
 class BuiltinHostTest {
-    @AfterEach
-    void defaultSettings() {
-        NpcConfig.use(new NpcConfig.Source() {});
-    }
-
     private static String reward() {
         try (InputStream in = Objects.requireNonNull(BuiltinHostTest.class.getResourceAsStream("/vm/reward.npcasm"))) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -158,15 +152,11 @@ class BuiltinHostTest {
     }
 
     @Test
-    void limitsComeFromTheConfig() {
-        NpcConfig.use(new NpcConfig.Source() {
-            @Override
-            public Limits vmLimits() {
-                return Limits.builder().fuel(3).build();
-            }
-        });
-        ProgramRun<FakeContext> run = start(new FakeContext(), "NOP\nNOP\nNOP\nNOP");
-        assertEquals(Vm.Status.FAILED, run.status());
+    void fuelLimitStopsAProgram() {
+        LinkedModule<FakeContext> module = LinkedModule.link(
+                Assembler.assemble(".entry interact main\n.func main\nNOP\nNOP\nNOP\nHALT"), FakeContext.REGISTRY,
+                Effect.WRITE, Limits.builder().fuel(3).build());
+        assertEquals(Vm.Status.FAILED, new ProgramRun<>(module, new FakeContext()).start("interact"));
     }
 
     @Test
@@ -181,7 +171,7 @@ class BuiltinHostTest {
         try {
             // linking decodes the item constant with the real codec
             LinkedModule<MinecraftHostContext> module = LinkedModule.link(Assembler.assemble(reward()),
-                    MinecraftHost.registry(), Effect.WRITE, NpcConfig.vmLimits());
+                    MinecraftHost.registry(), Effect.WRITE, NpcConfig.get().vmLimits());
             assertEquals(Effect.WRITE, module.effect());
         } catch (NoClassDefFoundError e) {
             // Forge and NeoForge run tests without Minecraft's libraries: this is only checked on Fabric

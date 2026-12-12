@@ -2,13 +2,11 @@ package net.to0pa.npc_assembler.impl.block;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.util.StringRepresentable;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
 import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 
@@ -66,9 +64,9 @@ public final class CalculationValue extends TwoNumberValue<Double> {
     }
 
     @Override
-    public Double value(@Nullable BlockContext context) {
-        double a = valueOf(FIRST, 0.0, context);
-        double b = valueOf(SECOND, 0.0, context);
+    public Double preview() {
+        double a = previewOf(FIRST, 0.0);
+        double b = previewOf(SECOND, 0.0);
         return NumberValue.clamp(operator.apply(a, b));
     }
 

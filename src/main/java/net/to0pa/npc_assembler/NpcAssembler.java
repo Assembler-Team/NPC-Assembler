@@ -2,6 +2,7 @@ package net.to0pa.npc_assembler;
 
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.impl.block.BlockKinds;
+import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.network.Packets;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import net.to0pa.npc_assembler.impl.registry.NpcAssemblerContent;
@@ -30,6 +31,7 @@ public final class NpcAssembler {
     private NpcAssembler() {}
 
     public static void init() {
+        NpcConfig.load(Platform.INSTANCE.configDir());
         BlockKinds.init(); // force the custom registries to be created and the built-in block types registered
         NpcAssemblerContent.init();
         //? if <1.21.9 {

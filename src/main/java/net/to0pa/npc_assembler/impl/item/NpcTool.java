@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import net.to0pa.npc_assembler.impl.util.KeyText;
 import org.jetbrains.annotations.ApiStatus;
@@ -23,19 +23,19 @@ public abstract class NpcTool {
 
     protected abstract String translationKey();
 
-    protected abstract void pick(Entity npc, NpcProgram program, CompoundTag data);
+    protected abstract void pick(Entity npc, CompiledNpc program, CompoundTag data);
 
     // Uses the tool with the picked NPC, so it stands in pos with its feet at feet (slabs, carpets, paths...).
     protected abstract void place(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 feet, CompoundTag data, Component npcName);
 
     public final Optional<CompoundTag> pickNpc(ServerPlayer player, Entity target) {
-        Optional<NpcProgram> program = NpcHolder.get(target);
+        Optional<CompiledNpc> program = NpcHolder.get(target);
         if (program.isEmpty()) {
             player.displayClientMessage(Component.translatable("npc_assembler.message.not_npc"), true);
             return Optional.empty();
         }
         CompoundTag data = new CompoundTag();
-        String name = program.get().info.name.isBlank() ? target.getName().getString() : program.get().info.name;
+        String name = program.get().info().name.isBlank() ? target.getName().getString() : program.get().info().name;
         data.putString(NAME_KEY, name);
         pick(target, program.get(), data);
         player.displayClientMessage(Component.translatable(translationKey() + ".picked", name, KeyText.icon("mouse_right")), true);

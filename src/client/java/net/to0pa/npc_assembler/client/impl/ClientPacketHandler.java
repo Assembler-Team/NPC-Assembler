@@ -22,6 +22,7 @@ import org.jetbrains.annotations.ApiStatus;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import net.to0pa.npc_assembler.api.NpcProgram;
 
 @ApiStatus.Internal
 public final class ClientPacketHandler {
@@ -48,12 +49,13 @@ public final class ClientPacketHandler {
     }
 
     public static void openEditor(ClientboundOpenEditor packet) {
-        EditorScreen screen = new EditorScreen(packet.entityId(), packet.program());
+        NpcProgram program = packet.npc().program();
+        EditorScreen screen = new EditorScreen(packet.entityId(), program);
         screen.setTemplates(packet.templates());
         Minecraft.getInstance().setScreen(screen);
         // unknown blocks the server knows but this client doesn't would fail to decode loudly, so warn on the action bar instead
         Set<String> missingOnClient = new TreeSet<>();
-        packet.program().forEachBlock(block -> {
+        program.forEachBlock(block -> {
             if (block instanceof Unknown unknown && !packet.unknownOnServer().contains(unknown.type())) {
                 missingOnClient.add(unknown.type());
             }

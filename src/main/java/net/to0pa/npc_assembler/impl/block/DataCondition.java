@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 // Checks the NPC's or player's NBT data at a path, like /execute if data. Continues in "true"/"false".
 @ApiStatus.Internal
@@ -120,19 +121,9 @@ public final class DataCondition extends Program {
         return isValid(path, true, check, value);
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
-        Entity entity = target == Target.PLAYER ? context.player() : context.npc();
-        return BlockResult.branch(entity != null && test(entity, context) ? Output.TRUE : Output.FALSE);
-    }
-
-    private boolean test(Entity entity, BlockContext context) {
-        return test(entity, context, path, check, value);
-    }
-
     // The tags at path in the entity's data (path filled with ${player}/${self}), null when the path is invalid
     // or nothing is there. Also used by the Check entity data value block (DataValue).
-    static List<Tag> find(Entity entity, BlockContext context, String path) {
+    public static @Nullable List<Tag> find(Entity entity, BlockContext context, String path) {
         Optional<NbtPathArgument.NbtPath> parsedPath = EditData.parsePath(context.fill(path));
         if (parsedPath.isEmpty()) {
             return null;
@@ -146,7 +137,7 @@ public final class DataCondition extends Program {
         }
     }
 
-    static boolean test(Entity entity, BlockContext context, String path, Check check, String value) {
+    public static boolean test(Entity entity, BlockContext context, String path, Check check, String value) {
         List<Tag> found = find(entity, context, path);
         if (found == null) {
             return false;

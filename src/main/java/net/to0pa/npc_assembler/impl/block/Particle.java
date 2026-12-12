@@ -6,7 +6,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -195,19 +194,21 @@ public final class Particle extends Program {
         return copyExternals(copy);
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
-        String particle = valueOf(PARTICLE_SETTING, this.particle, context);
-        int amount = clampAmount(valueOf(AMOUNT_SETTING, (double) this.amount, context));
-        double radius = clampRadius(valueOf(RADIUS_SETTING, this.radius, context));
-        double speed = clampSpeed(valueOf(SPEED_SETTING, this.speed, context));
-        // a Number value block in the gravity hole sets it; else the menu's (none = the particle's own)
-        double gravity = clampGravity(valueOf(GRAVITY_SETTING, this.gravity, context));
+    /**
+     * Shows particles at an offset from the NPC (the player when testing without one). A gravity of NaN leaves the
+     * particle's own.
+     */
+    public static void spawn(BlockContext context, String particle, double x, double y, double z, double amountGiven,
+                             double radiusGiven, double speedGiven, double gravityGiven) {
+        int amount = clampAmount(amountGiven);
+        double radius = clampRadius(radiusGiven);
+        double speed = clampSpeed(speedGiven);
+        double gravity = clampGravity(gravityGiven);
         boolean hasGravity = !Double.isNaN(gravity);
         Entity source = context.source();
-        double px = source.getX() + clampOffset(valueOf(X_SETTING, x, context));
-        double py = source.getY() + clampOffset(valueOf(Y_SETTING, y, context));
-        double pz = source.getZ() + clampOffset(valueOf(Z_SETTING, z, context));
+        double px = source.getX() + clampOffset(x);
+        double py = source.getY() + clampOffset(y);
+        double pz = source.getZ() + clampOffset(z);
         ResourceLocation particleId = particle == null ? null : ResourceLocation.tryParse(particle.trim().toLowerCase(Locale.ROOT));
         if (particleId != null) {
             ClientboundSpawnParticles packet = new ClientboundSpawnParticles(
@@ -219,7 +220,6 @@ public final class Particle extends Program {
                 }
             }
         }
-        return BlockResult.next();
     }
 
 }

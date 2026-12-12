@@ -159,7 +159,7 @@ public final class NpcBehavior {
     public static void onStartTracking(Entity entity, ServerPlayer player) {
         if (NpcHolder.isNpc(entity)) {
             NpcHolder.get(entity).ifPresent(program ->
-                    PacketDistributor.sendToPlayer(player, new ClientboundNpcLook(entity.getId(), program.info.lookMode)));
+                    PacketDistributor.sendToPlayer(player, new ClientboundNpcLook(entity.getId(), program.info().lookMode)));
         }
     }
 

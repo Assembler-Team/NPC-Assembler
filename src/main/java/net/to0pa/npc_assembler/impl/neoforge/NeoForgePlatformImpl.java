@@ -54,6 +54,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.neoforged.fml.loading.FMLPaths;
+import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -122,6 +124,11 @@ public class NeoForgePlatformImpl implements Platform {
 
     private static IEventBus modBus() {
         return ModLoadingContext.get().getActiveContainer().getEventBus();
+    }
+
+    @Override
+    public Path configDir() {
+        return FMLPaths.CONFIGDIR.get();
     }
 
     @Override

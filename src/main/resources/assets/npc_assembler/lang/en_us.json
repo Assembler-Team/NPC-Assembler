@@ -89,6 +89,7 @@
   "npc_assembler.message.no_permission": "Only operators in creative mode can edit NPCs.",
   "npc_assembler.message.unknown_blocks": "This NPC uses blocks your client doesn't know (missing mod?): %s",
   "npc_assembler.message.saved": "NPC saved.",
+  "npc_assembler.message.save_failed": "The NPC was not saved: %s",
   "npc_assembler.message.removed": "This entity is not an NPC anymore.",
   "npc_assembler.message.entity_removed": "Removed %s.",
   "npc_assembler.command.not_npc": "That entity is not an NPC. Right-click it with the NPC Tool in Edit mode first.",
@@ -557,5 +558,6 @@
   "npc_assembler.editor.line.first_item": "First item",
   "npc_assembler.editor.line.second_item": "Second item",
   "npc_assembler.editor.menu.clean_canvas": "Clean canvas",
-  "npc_assembler.editor.canvas_cleaned": "Canvas cleaned. Ctrl+Z to undo."
+  "npc_assembler.editor.canvas_cleaned": "Canvas cleaned. Ctrl+Z to undo.",
+  "npc_assembler.program.failed": "The program stopped: %s"
 }

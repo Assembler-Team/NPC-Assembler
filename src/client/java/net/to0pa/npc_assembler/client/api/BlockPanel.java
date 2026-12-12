@@ -48,7 +48,7 @@ public interface BlockPanel {
      * {@link #choice} or {@link #toggle}) the coin button that turns it external: the block then gets a
      * line with a hole for a value block. {@code key} is one of the block's
      * {@link net.to0pa.npc_assembler.api.Program#externalSettings()} (its {@link net.to0pa.npc_assembler.api.ExternalSetting#key()}).
-     * Read the setting with {@link net.to0pa.npc_assembler.api.Program#valueOf} when the block runs.
+     * Read the setting with {@link net.to0pa.npc_assembler.api.BlockCompiler#setting} when the block is compiled.
      */
     default void external(String key) {}
 

@@ -13,7 +13,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
@@ -22,6 +21,8 @@ import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.Optional;
 
 // The NPC breaks a block, at once or in the time a survival player holding the NPC's item would take.
 // Unbreakable blocks are skipped. Drops follow the held tool like in survival.
@@ -86,64 +87,70 @@ public final class DestroyBlock extends WorldBlock {
         return BlockKinds.DESTROY_BLOCK;
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
-        ServerLevel level = context.level();
-        BlockPos pos = target(context);
-        if (!level.isLoaded(pos)) {
-            return BlockResult.next();
-        }
+    /**
+     * @param drops whether the block and its contents drop
+     */
+    public record Breaking(Speed speed, boolean drops) {}
 
+    /**
+     * Breaks a block, at once or as long as it takes with what the NPC holds.
+     *
+     * @return tells when it broke (check it once per tick), empty when there is nothing to wait for
+     */
+    public static Optional<BooleanSupplier> destroy(BlockContext context, Position position, Options options,
+                                                    Breaking breaking) {
+        Action action = new Action(context, position, options);
+        ServerLevel level = action.level;
+        BlockPos pos = action.pos;
+        if (!level.isLoaded(pos)) {
+            return Optional.empty();
+        }
         BlockState state = level.getBlockState(pos);
         ServerPlayer actor = actor(context, pos);
         float progressPerTick = state.isAir() ? 0 : state.getDestroyProgress(actor, level, pos);
         actor.getInventory().clearContent(); // only needed for the speed, and it is shared
         if (progressPerTick <= 0) {
-            return BlockResult.next(); // air, bedrock, ...
+            return Optional.empty(); // air, bedrock, ...
         }
-
-        int ticks = speed == Speed.INSTANT || progressPerTick >= 1 ? 0 : Mth.ceil(1 / progressPerTick);
-        lookAndSwing(context, pos, LOOK_TICKS + ticks);
+        int ticks = breaking.speed() == Speed.INSTANT || progressPerTick >= 1 ? 0 : Mth.ceil(1 / progressPerTick);
+        action.lookAndSwing(LOOK_TICKS + ticks);
         if (ticks == 0) {
-            destroy(context, level, pos);
-            return BlockResult.next();
+            breakBlock(action, breaking);
+            return Optional.empty();
         }
-
         Entity breaker = context.source();
         // the cracks are keyed on the breaker's id, and vanilla doesn't send them to the player with that id
         int breakerId = context.npc() != null ? breaker.getId() : actor.getId();
         context.onEnd(() -> level.destroyBlockProgress(breakerId, pos, -1)); // the chat ended before the block broke
         int[] elapsed = {0};
-        return BlockResult.waitUntil(() -> {
+        return Optional.of(() -> {
             elapsed[0]++;
             if (level.getBlockState(pos) != state) {
                 level.destroyBlockProgress(breakerId, pos, -1); // changed meanwhile: give up
                 return true;
             }
-
             if (elapsed[0] >= ticks) {
                 level.destroyBlockProgress(breakerId, pos, -1);
-                destroy(context, level, pos);
+                breakBlock(action, breaking);
                 return true;
             }
-
             level.destroyBlockProgress(breakerId, pos, elapsed[0] * 10 / ticks);
-            if (looksAndSwings(context) && elapsed[0] % SWING_INTERVAL == 0) {
+            if (action.looksAndSwings && elapsed[0] % SWING_INTERVAL == 0) {
                 swing(context.npc());
             }
-
             return false;
-        }, true);
+        });
     }
 
     // Breaks through the fake player's game mode, so protection mods get their say.
-    private void destroy(BlockContext context, ServerLevel level, BlockPos pos) {
-        if (restores(context)) {
-            rememberBlock(context, pos); // only now: a block that never broke must not be "restored" later
+    private static void breakBlock(Action action, Breaking breaking) {
+        ServerLevel level = action.level;
+        BlockPos pos = action.pos;
+        if (action.restores) {
+            action.rememberBlock(pos); // only now: a block that never broke must not be "restored" later
         }
-
-        ServerPlayer actor = actor(context, pos);
-        boolean dropping = valueOf(DROPS_SETTING, drops, context) && !restores(context);
+        ServerPlayer actor = actor(action.context, pos);
+        boolean dropping = breaking.drops() && !action.restores;
         CompoundTag keptData = null;
         if (!dropping) {
             // creative drops nothing; the empty hand because swords can't break blocks in creative
@@ -154,11 +161,9 @@ public final class DestroyBlock extends WorldBlock {
                 container.clearContent(); // a chest's items shouldn't spill either
             }
         }
-
         if (!actor.gameMode.destroyBlock(pos)) {
             loadBlockEntityData(level, pos, keptData); // not allowed: give the container its items back
         }
-
         actor.getInventory().clearContent();
     }
 

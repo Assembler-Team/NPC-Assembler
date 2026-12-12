@@ -2,7 +2,7 @@ package net.to0pa.npc_assembler.vm.host;
 
 import net.to0pa.npc_assembler.vm.HostObject;
 
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -13,9 +13,9 @@ import org.jspecify.annotations.Nullable;
 public final class HostRegistry<C> {
     private record Key(String name, int version) {}
 
-    private final Map<Key, HostFunction<C>> functions = new HashMap<>();
-    private final Map<String, LinkedModule.Global<C>> globals = new HashMap<>();
-    private final Map<String, Function<String, HostObject>> constantTypes = new HashMap<>();
+    private final Map<Key, HostFunction<C>> functions = new ConcurrentHashMap<>();
+    private final Map<String, LinkedModule.Global<C>> globals = new ConcurrentHashMap<>();
+    private final Map<String, Function<String, HostObject>> constantTypes = new ConcurrentHashMap<>();
 
     public HostRegistry<C> register(HostFunction<C> function) {
         put(functions, new Key(function.name(), function.version()), function);

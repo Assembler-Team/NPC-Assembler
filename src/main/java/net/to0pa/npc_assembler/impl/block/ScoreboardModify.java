@@ -1,13 +1,12 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.minecraft.server.MinecraftServer;
 import com.mojang.serialization.Codec;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.scores.Objective;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -97,25 +96,25 @@ public final class ScoreboardModify extends Program {
         }
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
-        Entity entity = target == DataCondition.Target.PLAYER ? context.player() : context.npc();
-        String name = context.fill(valueOf(OBJECTIVE_SETTING, objective, context)).trim();
-        if (entity == null || name.isEmpty()) {
-            return BlockResult.next();
+    /**
+     * Changes an entity's score, making the objective when needed.
+     */
+    public static void change(MinecraftServer server, Entity entity, String objective, Operation operation,
+                              double amount) {
+        if (objective.isEmpty()) {
+            return;
         }
-        Objective found = Scoreboards.writable(context.server(), name, operation != Operation.RESET);
+        Objective found = Scoreboards.writable(server, objective, operation != Operation.RESET);
         if (found == null) {
-            return BlockResult.next();
+            return;
         }
-        int value = toScore(valueOf(AMOUNT_SETTING, (double) amount, context));
+        int value = toScore(amount);
         switch (operation) {
-            case SET -> Scoreboards.set(context.server(), entity, found, value);
-            case ADD -> Scoreboards.add(context.server(), entity, found, value);
-            case REMOVE -> Scoreboards.add(context.server(), entity, found, -value);
-            case RESET -> Scoreboards.reset(context.server(), entity, found);
+            case SET -> Scoreboards.set(server, entity, found, value);
+            case ADD -> Scoreboards.add(server, entity, found, value);
+            case REMOVE -> Scoreboards.add(server, entity, found, -value);
+            case RESET -> Scoreboards.reset(server, entity, found);
         }
-        return BlockResult.next();
     }
 
     @Override

@@ -2,13 +2,18 @@ package net.to0pa.npc_assembler.impl.host;
 
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundItemPopup;
 import net.to0pa.npc_assembler.vm.HostObject;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BooleanSupplier;
 import java.util.random.RandomGenerator;
+import java.util.Optional;
 
 /**
  * The {@link HostContext} of a dialog in the game, on top of the {@link BlockContext} the blocks use today. Showing
@@ -24,6 +29,23 @@ public abstract class MinecraftHostContext implements HostContext {
 
     public BlockContext blockContext() {
         return context;
+    }
+
+    /**
+     * Opens the trading screen.
+     *
+     * @return tells when the player closed it, empty when it did not open (no valid trades)
+     */
+    public abstract Optional<BooleanSupplier> openTrades(List<Trade.Offer> offers);
+
+    /**
+     * Ends the dialog, and with it the program.
+     */
+    public abstract void end();
+
+    @Override
+    public String formatText(String text, Map<String, String> variables) {
+        return context.fillText(text, variables);
     }
 
     @Override

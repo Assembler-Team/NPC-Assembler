@@ -3,9 +3,7 @@ package net.to0pa.npc_assembler.impl.block;
 import com.mojang.serialization.Codec;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -132,12 +130,6 @@ public final class Wait extends Program {
 
     public static Wait createDefault() {
         return new Wait(null, 3, Unit.SECONDS, true);
-    }
-
-    @Override
-    public BlockResult run(BlockContext context) {
-        int ticks = clampAmount(valueOf(AMOUNT_SETTING, (double) amount, context)) * valueOf(UNIT_SETTING, unit, context).ticks;
-        return BlockResult.waitTicks(ticks, valueOf(FOCUS_SETTING, keepFocus, context));
     }
 
 }

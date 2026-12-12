@@ -3,7 +3,6 @@ package net.to0pa.npc_assembler.impl.block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.chat.Component;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
@@ -76,9 +75,9 @@ public final class Dialog extends Program {
     /**
      * The text of an answer when shown: the Text value block's in its hole when the answer is external, else the typed one.
      */
-    public String answerText(int answer, @Nullable BlockContext context) {
+    public String answerText(int answer) {
         String own = answers.get(answer).text;
-        return answer < MAX_ANSWERS ? valueOf(answerSetting(answer), own, context) : own;
+        return answer < MAX_ANSWERS ? previewOf(answerSetting(answer), own) : own;
     }
 
     /**
@@ -129,8 +128,8 @@ public final class Dialog extends Program {
     /**
      * The text of a page when shown: the Text value block's in its hole when the page is external, else the typed one.
      */
-    public String page(int page, @Nullable BlockContext context) {
-        return page < MAX_PAGES ? valueOf(pageSetting(page), pages.get(page), context) : pages.get(page);
+    public String page(int page) {
+        return page < MAX_PAGES ? previewOf(pageSetting(page), pages.get(page)) : pages.get(page);
     }
 
     /**

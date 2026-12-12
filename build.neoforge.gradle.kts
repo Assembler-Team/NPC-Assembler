@@ -26,8 +26,13 @@ val compatibleVersions: List<String> = sc.properties.rawOrNull("mod", "mc_releas
 dependencies {
     compileOnly("org.jspecify:jspecify:1.0.0")
 
+    // the config library, bundled in the jar
+    val kaleido = "folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"] as String}"
+    jarJar(implementation(kaleido)!!)
+
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
+    testCompileOnly("org.jspecify:jspecify:1.0.0")
 }
 
 // Adds the `client` source set used by Fabric to the main sources.
@@ -43,6 +48,9 @@ sourceSets {
 
 neoForge {
     version = sc.properties["deps.neo_loader"]
+
+    // tests use the game's classes too
+    addModdingDependenciesTo(sourceSets.test.get())
 
     mods {
         register(sc.properties["mod.id"]) {
@@ -77,6 +85,11 @@ fletchingTable {
         accessTransformer = "META-INF/neoforge.cfg"
         validateWith(":${sc.current.parsed}-fabric:validateAccessWidener")
     }
+}
+
+// the configuration only exists once neoForge is enabled above
+dependencies {
+    "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"] as String}")
 }
 
 tasks.withType<Test>().configureEach {

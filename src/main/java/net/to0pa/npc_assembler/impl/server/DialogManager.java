@@ -25,6 +25,8 @@ import net.to0pa.npc_assembler.impl.theme.Themes;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.*;
+import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
+import net.to0pa.npc_assembler.impl.block.NpcInfo;
 
 // One dialog session per player. In memory only, ends on logout, death, dimension change or server stop.
 @ApiStatus.Internal
@@ -82,36 +84,40 @@ public final class DialogManager {
             player.displayClientMessage(Component.translatable("npc_assembler.message.no_permission"), true);
             return;
         }
-        NpcProgram program = NpcHolder.get(target)
-                .map(NpcProgram::copy)
-                .orElseGet(() -> {
-                    NpcProgram created = NpcProgram.createDefault();
-                    created.info.name = target.getName().getString();
-                    return created;
-                });
-        if (!program.info.hasHome) {
+        CompiledNpc opened = NpcHolder.get(target)
+                .map(CompiledNpc::copy)
+                .orElseGet(() -> created(target));
+        NpcInfo info = opened.info();
+        if (!info.hasHome) {
             // where it stands now, until changed in the editor
-            program.info.setHome(target.getBlockX(), target.getBlockY(), target.getBlockZ());
+            info.setHome(target.getBlockX(), target.getBlockY(), target.getBlockZ());
         }
-        if (!program.info.hasEquipment && target instanceof LivingEntity living) {
+        if (!info.hasEquipment && target instanceof LivingEntity living) {
             // what it wears now, until changed in the editor
-            program.info.equipment = Equipment.of(living);
-            program.info.hasEquipment = true;
+            info.equipment = Equipment.of(living);
+            info.hasEquipment = true;
         }
-        if (!program.info.hasMannequin && target instanceof Mannequin mannequin) {
+        if (!info.hasMannequin && target instanceof Mannequin mannequin) {
             // its skin and pose now, until changed in the editor
-            MannequinSettings.fill(mannequin, program.info);
+            MannequinSettings.fill(mannequin, info);
         }
         Set<String> unknownOnServer = new TreeSet<>();
-        program.forEachBlock(block -> {
+        opened.program().forEachBlock(block -> {
             if (block instanceof Unknown unknown) {
                 unknownOnServer.add(unknown.type());
             }
         });
         PacketDistributor.sendToPlayer(player, new ClientboundSyncSoundPacks(SoundPacks.all()));
         PacketDistributor.sendToPlayer(player, new ClientboundSyncThemes(Themes.all()));
-        PacketDistributor.sendToPlayer(player, new ClientboundOpenEditor(target.getId(), program,
+        PacketDistributor.sendToPlayer(player, new ClientboundOpenEditor(target.getId(), opened,
                 NpcTemplates.list(), List.copyOf(unknownOnServer)));
+    }
+
+    // an entity that is not an NPC yet starts with a hello dialog
+    private static CompiledNpc created(Entity target) {
+        NpcProgram program = NpcProgram.createDefault();
+        program.info.name = target.getName().getString();
+        return CompiledNpc.compile(program);
     }
 
     private static void tryStart(ServerPlayer player, Entity npc) {
@@ -129,11 +135,11 @@ public final class DialogManager {
         NpcHolder.get(npc).ifPresent(program -> start(player, program, npc));
     }
 
-    static void start(ServerPlayer player, NpcProgram program, Entity npc) {
+    static void start(ServerPlayer player, CompiledNpc program, Entity npc) {
         begin(player, new DialogSession(player, program.copy(), npc, false));
     }
 
-    static void startTest(ServerPlayer player, NpcProgram program, Entity npc) {
+    static void startTest(ServerPlayer player, CompiledNpc program, Entity npc) {
         begin(player, new DialogSession(player, program.copy(), npc, true));
     }
 
@@ -149,7 +155,7 @@ public final class DialogManager {
     }
 
     static boolean startWith(ServerPlayer player, Entity npc) {
-        Optional<NpcProgram> program = NpcHolder.get(npc);
+        Optional<CompiledNpc> program = NpcHolder.get(npc);
         if (program.isEmpty()) {
             return false;
         }

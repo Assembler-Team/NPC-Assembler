@@ -62,7 +62,8 @@ public final class Verifier {
             require(text.length() <= limits.maxStringLength(), "a text constant is too long");
         } else if (constant instanceof HostConstant host) {
             name(host.type());
-            require(host.payload().length() <= limits.maxStringLength(), "a host constant is too long");
+            // decoded when linked, so never a text of the program: an item with its data can be long
+            require(host.payload().length() <= limits.maxModuleBytes(), "a host constant is too long");
         } else {
             require(constant == null || constant instanceof Boolean || constant instanceof Long
                     || constant instanceof Double, "not a constant");

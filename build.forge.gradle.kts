@@ -27,8 +27,13 @@ dependencies {
     implementation(jarJar("io.github.llamalad7:mixinextras-forge:${sc.properties["deps.mixinextras"]}:slim")!!)
     compileOnly("org.jspecify:jspecify:1.0.0")
 
+    // the config library, bundled in the jar
+    val kaleido = "folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"] as String}"
+    jarJar(implementation(kaleido)!!)
+
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
+    testCompileOnly("org.jspecify:jspecify:1.0.0")
 }
 
 // Adds the `client` source set used by Fabric to the main sources.
@@ -46,6 +51,9 @@ legacyForge {
     enable {
         forgeVersion = sc.properties["deps.forge_loader"]
     }
+
+    // tests use the game's classes too
+    addModdingDependenciesTo(sourceSets.test.get())
 
     mods {
         register(sc.properties["mod.id"]) {
@@ -81,6 +89,11 @@ fletchingTable {
 
     // Converts language files in `assets/*/lang/` to Json
     lang.configure(sourceSets.main) {}
+}
+
+// the configuration only exists once legacyForge is enabled above
+dependencies {
+    "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"] as String}")
 }
 
 tasks.withType<Test>().configureEach {

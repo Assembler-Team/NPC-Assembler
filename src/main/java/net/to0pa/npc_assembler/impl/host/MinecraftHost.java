@@ -5,7 +5,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
 import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.impl.host.game.DataFunctions;
+import net.to0pa.npc_assembler.impl.host.game.EffectFunctions;
+import net.to0pa.npc_assembler.impl.host.game.ItemFunctions;
+import net.to0pa.npc_assembler.impl.host.game.NpcFunctions;
+import net.to0pa.npc_assembler.impl.host.game.WorldFunctions;
 import net.to0pa.npc_assembler.vm.HostObject;
+import net.to0pa.npc_assembler.vm.host.HostFunction;
 import net.to0pa.npc_assembler.vm.host.HostRegistry;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -14,9 +20,26 @@ import org.jetbrains.annotations.ApiStatus;
  */
 @ApiStatus.Internal
 public final class MinecraftHost {
-    private static final HostRegistry<MinecraftHostContext> REGISTRY = BuiltinHost.registry(MinecraftHost::item);
+    private static final HostRegistry<MinecraftHostContext> REGISTRY = create();
 
     private MinecraftHost() {}
+
+    private static HostRegistry<MinecraftHostContext> create() {
+        HostRegistry<MinecraftHostContext> registry = BuiltinHost.registry(MinecraftHost::item);
+        ItemFunctions.register(registry);
+        EffectFunctions.register(registry);
+        NpcFunctions.register(registry);
+        WorldFunctions.register(registry);
+        DataFunctions.register(registry);
+        return registry;
+    }
+
+    /**
+     * Adds a function of an addon.
+     */
+    public static void register(HostFunction<MinecraftHostContext> function) {
+        REGISTRY.register(function);
+    }
 
     public static HostRegistry<MinecraftHostContext> registry() {
         return REGISTRY;

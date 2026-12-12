@@ -2046,7 +2046,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 }
             } else {
                 ValueBlock<?> value = block.setExternal(setting.key(), false);
-                Object held = value != null && value.valueType() == setting.type() ? value.value(null) : null;
+                Object held = value != null && value.valueType() == setting.type() ? value.preview() : null;
                 if (held != null) {
                     block.setOwnValue(setting, held);
                 }

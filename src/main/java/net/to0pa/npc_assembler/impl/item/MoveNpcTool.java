@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import net.to0pa.npc_assembler.impl.server.NpcWalks;
 import org.jetbrains.annotations.ApiStatus;
@@ -25,7 +25,7 @@ public class MoveNpcTool extends NpcTool {
     }
 
     @Override
-    protected void pick(Entity npc, NpcProgram program, CompoundTag data) {
+    protected void pick(Entity npc, CompiledNpc program, CompoundTag data) {
         data.putUUID(NPC_KEY, npc.getUUID());
     }
 
@@ -37,16 +37,16 @@ public class MoveNpcTool extends NpcTool {
             return;
         }
         Entity npc = found.get();
-        Optional<NpcProgram> program = NpcHolder.get(npc);
+        Optional<CompiledNpc> program = NpcHolder.get(npc);
         if (program.isEmpty()) {
             player.displayClientMessage(Component.translatable("npc_assembler.message.not_npc"), true);
             return;
         }
         NpcWalks.teleport(npc, feet, null);
-        if (program.get().info.hasHome) {
+        if (program.get().info().hasHome) {
             // set after the teleport: a relative home is saved as an offset from where the entity stands
-            NpcProgram moved = program.get().copy();
-            moved.info.setHome(pos.getX(), pos.getY(), pos.getZ());
+            CompiledNpc moved = program.get().copy();
+            moved.info().setHome(pos.getX(), pos.getY(), pos.getZ());
             NpcHolder.set(npc, moved);
         }
         player.displayClientMessage(Component.translatable("item.npc_assembler.npc_wand.mode.move.done", npcName), true);

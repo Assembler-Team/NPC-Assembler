@@ -1,14 +1,12 @@
 package net.to0pa.npc_assembler.impl.block;
 
 import net.minecraft.network.chat.Component;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -46,8 +44,8 @@ public final class MergeTextValue extends InlineValue<String> {
     }
 
     @Override
-    public String value(@Nullable BlockContext context) {
-        String merged = valueOf(FIRST, "", context) + valueOf(SECOND, "", context);
+    public String preview() {
+        String merged = previewOf(FIRST, "") + previewOf(SECOND, "");
         return merged.length() > TextValue.MAX_LENGTH ? merged.substring(0, TextValue.MAX_LENGTH) : merged;
     }
 

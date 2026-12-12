@@ -19,7 +19,7 @@ public final class ItemObject implements ItemHandle {
     /**
      * A copy with another amount.
      */
-    ItemSpec spec(int count) {
+    public ItemSpec spec(int count) {
         ItemSpec copy = spec.copy();
         copy.count = ItemSpec.clampCount(count);
         return copy;

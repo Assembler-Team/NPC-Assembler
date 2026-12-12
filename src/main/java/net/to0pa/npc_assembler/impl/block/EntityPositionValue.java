@@ -114,30 +114,23 @@ public final class EntityPositionValue extends ValueBlock<Double> {
         return setting == null ? null : setting.axis();
     }
 
-    @Override
-    public @Nullable Double value(@Nullable BlockContext context) {
-        return value(context, null);
+    /**
+     * The block an entity is at, along an axis.
+     */
+    public static int coordinate(Entity entity, Direction.Axis axis) {
+        return entity.blockPosition().get(axis);
     }
 
-    @Override
-    public @Nullable Double value(@Nullable BlockContext context, @Nullable ExternalSetting<?> setting) {
-        Direction.Axis axis = axisIn(setting);
-        if (context == null || axis == null) {
-            return null; // nothing to read outside a running program
-        }
-        Entity entity = target == DataCondition.Target.PLAYER ? context.player() : context.npc();
-        if (entity == null) {
-            return null;
-        }
-        BlockPos pos = entity.blockPosition();
-        int value = pos.get(axis);
+    /**
+     * The same as a position of the program: with relative positions, the offset from the anchor they are added to.
+     */
+    public static int offset(BlockContext context, Entity entity, Direction.Axis axis) {
         NpcInfo info = context.program().info;
-        if (setting != null && setting.axis() == axis && info.relative) {
-            // a position hole of a relative program: the offset from the anchor NpcInfo.resolve adds it to
-            BlockPos anchor = info.hasHome ? new BlockPos(info.homeX, info.homeY, info.homeZ) : context.source().blockPosition();
-            value -= anchor.get(axis);
+        if (!info.relative) {
+            return coordinate(entity, axis);
         }
-        return (double) value;
+        BlockPos anchor = info.hasHome ? new BlockPos(info.homeX, info.homeY, info.homeZ) : context.source().blockPosition();
+        return coordinate(entity, axis) - anchor.get(axis);
     }
 
     @Override

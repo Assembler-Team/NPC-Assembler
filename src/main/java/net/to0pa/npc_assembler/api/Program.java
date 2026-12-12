@@ -27,7 +27,7 @@ import java.util.stream.Stream;
  * <p>
  * Blocks are saved through {@link ValueOutput}/{@link ValueInput} (the backported vanilla API), with
  * {@link #CODEC} for list fields. To add a block type: extend this class, register a {@link BlockKind}
- * for it, and override {@link #run} (see ADDONS.md).
+ * for it, override {@link #compile} and register a {@link ProgramFunction} for what it does on the server.
  */
 public abstract class Program {
     /**
@@ -66,9 +66,6 @@ public abstract class Program {
      * (null while the hole is empty). Saved under {@code "external"} for every block type.
      */
     private final Map<String, @Nullable ValueBlock<?>> external = new HashMap<>();
-    // the position x / y / z hole the value block being read is in (directly or through other value blocks)
-    private static final ThreadLocal<@Nullable ExternalSetting<?>> POSITION_HOLE = new ThreadLocal<>();
-
     protected Program(String id) {
         this.id = id == null || id.isEmpty() ? newId() : id;
     }
@@ -91,7 +88,7 @@ public abstract class Program {
 
     /**
      * Number of outputs (C slots) the block has, each holding its own blocks. 0 for a normal block.
-     * Blocks with outputs return {@link BlockResult#branch(int)} from {@link #run} to pick one.
+     * Blocks with outputs pick one with {@link BlockCompiler#runOutput(ProgramValue)}.
      */
     public int branchCount() {
         return 0;
@@ -250,24 +247,14 @@ public abstract class Program {
     }
 
     /**
-     * The value of a setting while the block runs: the value block's in its hole when the setting is
-     * external and the hole holds a block of the right type, else {@code own} (the value set in the menu).
+     * The value of a setting as far as it is known without running the program: the value block's in its hole when
+     * that knows it (see {@link ValueBlock#preview}), else {@code own} (the value set in the menu).
      */
     @SuppressWarnings("unchecked")
-    public final <T> T valueOf(ExternalSetting<T> setting, T own, @Nullable BlockContext context) {
+    public final <T> T previewOf(ExternalSetting<T> setting, T own) {
         ValueBlock<?> value = external.get(setting.key());
         if (value != null && value.valueType() == setting.type()) {
-            // a value block in a hole of a value block that is itself in a position's x / y / z hole is read as in
-            // that position hole (e.g. Entity position on Auto inside a Calculation in Walk's x)
-            ExternalSetting<?> outer = POSITION_HOLE.get();
-            ExternalSetting<?> hole = setting.axis() == null && this instanceof ValueBlock<?> && outer != null ? outer : setting;
-            POSITION_HOLE.set(hole.axis() != null ? hole : null);
-            T result;
-            try {
-                result = ((ValueBlock<T>) value).value(context, hole);
-            } finally {
-                POSITION_HOLE.set(outer);
-            }
+            T result = ((ValueBlock<T>) value).preview();
             if (result != null) {
                 return result;
             }
@@ -324,12 +311,10 @@ public abstract class Program {
     protected abstract void write(ValueOutput output);
 
     /**
-     * Runs the block on the server when the program reaches it. The default does nothing and goes
-     * on with the next block.
+     * Writes what the block does when the program reaches it, when the NPC is saved. The default does nothing, so the
+     * program goes on with the next block.
      */
-    public BlockResult run(BlockContext context) {
-        return BlockResult.next();
-    }
+    public void compile(BlockCompiler compiler) {}
 
     public abstract Program copy();
 

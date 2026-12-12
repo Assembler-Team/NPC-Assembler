@@ -86,6 +86,8 @@ Common code must never call loader-specific APIs directly. Instead:
 
 JSON and NBT storage share one format via the ops-backed `impl/util/OpsValueOutput`/`OpsValueInput`: mandatory `"format": 1`, sparse (defaults not written), named branch keys per block (`"if"`/`"else"`, `"ok"`/...), enums via `StringRepresentable`, booleans as `true`/`false` in JSON (NBT storage still `1b`). `NpcProgram.save()/load()` go through NBT directly. The mod is alpha: formats may change between releases, so don't write migration code.
 
+NPCs themselves are saved compiled (`impl/npc/CompiledNpc`, `"format": 2`): their settings plus a bytecode module that carries the blocks (see `docs/BYTECODE.md`). The one exception to the rule above is `impl/npc/LegacyProgramImport`, which reads NPCs saved before that; delete it for 1.0.0.
+
 ### Version differences
 
 Write the **modern** vanilla name and let the build handle old versions: the bidirectional string replacements in `stonecutter.gradle.kts` rewrite them to `impl/backport` shims on 1.20.1 (e.g. `RegistryFriendlyByteBuf`/`ByteBufCodecs`/`StreamCodec` → `impl.backport.net.*`). You don't need conditional blocks around those imports. Other gotchas:

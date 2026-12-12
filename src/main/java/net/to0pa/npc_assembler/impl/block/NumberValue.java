@@ -1,13 +1,11 @@
 package net.to0pa.npc_assembler.impl.block;
 
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
 import net.to0pa.npc_assembler.api.ValueBlock;
 import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 // Value block "Number": any number, whole or decimal (a coordinate, a speed, an amount of uses...).
 @ApiStatus.Internal
@@ -31,7 +29,7 @@ public final class NumberValue extends ValueBlock<Double> {
     }
 
     @Override
-    public Double value(@Nullable BlockContext context) {
+    public Double preview() {
         return number;
     }
 

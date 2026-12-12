@@ -2,6 +2,7 @@ package net.to0pa.npc_assembler.impl.host;
 
 import net.to0pa.npc_assembler.vm.Vm;
 import net.to0pa.npc_assembler.vm.VmError;
+import net.to0pa.npc_assembler.vm.host.HostResult;
 import net.to0pa.npc_assembler.vm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -12,6 +13,8 @@ import org.jspecify.annotations.Nullable;
 @ApiStatus.Internal
 public final class ProgramRun<C extends HostContext> {
     private final Vm<C> vm;
+    // the Suspension being waited on: a host function can replace it without the program going on
+    private @Nullable Object waiting;
     private int ticksLeft;
 
     public ProgramRun(LinkedModule<C> module, C context) {
@@ -19,37 +22,59 @@ public final class ProgramRun<C extends HostContext> {
     }
 
     public Vm.Status start(String entry) {
-        return waitFor(vm.start(entry));
+        vm.start(entry);
+        waitFor(vm.suspension());
+        return vm.status();
     }
 
     /**
      * The player finished reading the dialog, or picked {@code answer} of it. Anything that does not fit what is
      * shown is ignored: this comes from the client.
      *
-     * @return whether the program went on
+     * @return whether the answer was taken
      */
     public boolean answer(int answer) {
-        if (!(vm.suspension() instanceof Suspension.Dialog dialog)) {
+        if (!(waiting instanceof Suspension.Dialog dialog)) {
             return false;
         }
         if (dialog.choices() > 0 && (answer < 0 || answer >= dialog.choices())) {
             return false;
         }
-        waitFor(vm.resume(dialog.choices() > 0 ? (Object) (long) answer : null));
+        waiting = null;
+        if (dialog.then() == null) {
+            resume(dialog.choices() > 0 ? (Object) (long) answer : null);
+            return true;
+        }
+        HostResult result = dialog.then().apply(answer);
+        if (result.suspends()) {
+            waitFor(result.token());
+        } else {
+            resume(result.value());
+        }
         return true;
     }
 
     public void tick() {
-        if (vm.suspension() instanceof Suspension.Delay && --ticksLeft <= 0) {
-            waitFor(vm.resume(null));
+        if (waiting instanceof Suspension.Delay && --ticksLeft <= 0
+                || waiting instanceof Suspension.Until until && until.done().getAsBoolean()) {
+            resume(null);
         }
     }
 
-    private Vm.Status waitFor(Vm.Status status) {
-        if (vm.suspension() instanceof Suspension.Delay delay) {
+    private void resume(@Nullable Object value) {
+        waiting = null;
+        // the program may have been killed while the value was being decided
+        if (vm.status() == Vm.Status.SUSPENDED) {
+            vm.resume(value);
+            waitFor(vm.suspension());
+        }
+    }
+
+    private void waitFor(@Nullable Object token) {
+        waiting = token;
+        if (token instanceof Suspension.Delay delay) {
             ticksLeft = delay.ticks();
         }
-        return status;
     }
 
     public void kill() {

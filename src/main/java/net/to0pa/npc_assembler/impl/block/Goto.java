@@ -1,8 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
@@ -34,11 +32,6 @@ public final class Goto extends Program {
     @Override
     public Goto copy() {
         return new Goto(id, target);
-    }
-
-    @Override
-    public BlockResult run(BlockContext context) {
-        return BlockResult.jump(target);
     }
 
 }

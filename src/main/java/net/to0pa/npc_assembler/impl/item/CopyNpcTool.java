@@ -10,7 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -32,16 +32,16 @@ public class CopyNpcTool extends NpcTool {
     }
 
     @Override
-    protected void pick(Entity npc, NpcProgram program, CompoundTag data) {
+    protected void pick(Entity npc, CompiledNpc program, CompoundTag data) {
         CompoundTag entityData = npc.saveWithoutId(new CompoundTag());
         entityData.putString("id", EntityType.getKey(npc.getType()).toString());
         SKIPPED_ENTITY_KEYS.forEach(entityData::remove);
         data.put(ENTITY_KEY, entityData);
         data.put(PROGRAM_KEY, program.save());
-        if (program.info.hasHome) {
+        if (program.info().hasHome) {
             BlockPos at = npc.blockPosition();
             data.putIntArray(HOME_OFFSET_KEY, new int[]{
-                    program.info.homeX - at.getX(), program.info.homeY - at.getY(), program.info.homeZ - at.getZ()});
+                    program.info().homeX - at.getX(), program.info().homeY - at.getY(), program.info().homeZ - at.getZ()});
         }
     }
 
@@ -66,10 +66,10 @@ public class CopyNpcTool extends NpcTool {
             living.setYHeadRot(facePlayer);
             living.setYBodyRot(facePlayer);
         }
-        NpcProgram program = NpcProgram.load(data.getCompound(PROGRAM_KEY));
+        CompiledNpc program = CompiledNpc.load(data.getCompound(PROGRAM_KEY));
         int[] homeOffset = data.getIntArray(HOME_OFFSET_KEY);
         if (homeOffset.length == 3) {
-            program.info.setHome(pos.getX() + homeOffset[0], pos.getY() + homeOffset[1], pos.getZ() + homeOffset[2]);
+            program.info().setHome(pos.getX() + homeOffset[0], pos.getY() + homeOffset[1], pos.getZ() + homeOffset[2]);
         }
         NpcHolder.set(copy, program);
         NpcHolder.resetUses(copy);

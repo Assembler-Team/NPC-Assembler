@@ -37,7 +37,7 @@ final class FakeContext implements HostContext {
 
     static ProgramRun<FakeContext> run(String source, FakeContext context) {
         LinkedModule<FakeContext> module = LinkedModule.link(Assembler.assemble(source), REGISTRY,
-                Effect.WRITE, NpcConfig.vmLimits());
+                Effect.WRITE, NpcConfig.get().vmLimits());
         return new ProgramRun<>(module, context);
     }
 
@@ -49,6 +49,15 @@ final class FakeContext implements HostContext {
     @Override
     public HostObject self() {
         return null;
+    }
+
+    @Override
+    public String formatText(String text, java.util.Map<String, String> variables) {
+        String filled = fill(text);
+        for (java.util.Map.Entry<String, String> variable : variables.entrySet()) {
+            filled = filled.replace("${" + variable.getKey() + "}", variable.getValue());
+        }
+        return filled;
     }
 
     @Override

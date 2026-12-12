@@ -2,9 +2,7 @@ package net.to0pa.npc_assembler.impl.block;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -115,16 +113,6 @@ public final class IfCondition extends Program {
             branches.remove(index);
             setExternal(condition(index).key(), false);
         }
-    }
-
-    @Override
-    public BlockResult run(BlockContext context) {
-        for (int i = 0; i < conditionCount(); i++) {
-            if (valueOf(condition(i), false, context)) {
-                return BlockResult.branch(i);
-            }
-        }
-        return BlockResult.branch(conditionCount());
     }
 
     @Override

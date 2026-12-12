@@ -1,0 +1,197 @@
+package net.to0pa.npc_assembler.impl.compiler;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.to0pa.npc_assembler.api.BlockContext;
+import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.impl.block.Trade;
+import net.to0pa.npc_assembler.impl.config.NpcConfig;
+import net.to0pa.npc_assembler.impl.host.ItemHandle;
+import net.to0pa.npc_assembler.impl.host.MinecraftHost;
+import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
+import net.to0pa.npc_assembler.impl.host.ProgramRun;
+import net.to0pa.npc_assembler.vm.BytecodeModule;
+import net.to0pa.npc_assembler.vm.Vm;
+import net.to0pa.npc_assembler.vm.host.Effect;
+import net.to0pa.npc_assembler.vm.host.HostRegistry;
+import net.to0pa.npc_assembler.vm.host.LinkedModule;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+/**
+ * A dialog without a game: it writes down what the program asked of it. The player carries {@link #carried} items.
+ */
+final class FakeSession extends MinecraftHostContext {
+    final List<String> log;
+    final Map<String, Integer> uses = new HashMap<>();
+    int carried;
+    ProgramRun<MinecraftHostContext> run;
+
+    FakeSession() {
+        this(new Context());
+    }
+
+    private FakeSession(Context context) {
+        super(context);
+        this.log = context.log;
+        context.session = this;
+    }
+
+    FakeSession start(NpcProgram program) {
+        return start(ProgramCompiler.compile(program), MinecraftHost.registry());
+    }
+
+    FakeSession start(BytecodeModule module, HostRegistry<MinecraftHostContext> host) {
+        run = new ProgramRun<>(LinkedModule.link(module, host, Effect.PRIVILEGED, NpcConfig.get().vmLimits()), this);
+        run.start(ProgramCompiler.ENTRY);
+        return this;
+    }
+
+    void answer(int answer) {
+        run.answer(answer);
+    }
+
+    Vm.Status status() {
+        if (run.status() == Vm.Status.FAILED) {
+            throw new AssertionError(run.error());
+        }
+        return run.status();
+    }
+
+    @Override
+    public void showDialog(List<String> pages, List<Answer> answers, boolean more) {
+        log.add("dialog " + String.join("|", pages)
+                + (answers.isEmpty() ? "" : " " + answers.stream().map(Answer::text).toList())
+                + (more ? " more" : ""));
+    }
+
+    @Override
+    public void hideDialog(boolean keepFocus) {
+        log.add("hide");
+    }
+
+    @Override
+    public Optional<BooleanSupplier> openTrades(List<Trade.Offer> offers) {
+        log.add("trade " + offers.size());
+        return Optional.empty();
+    }
+
+    @Override
+    public void end() {
+        run.kill();
+    }
+
+    @Override
+    public String formatText(String text, Map<String, String> variables) {
+        String filled = text.replace("${player}", "Alex");
+        for (Map.Entry<String, String> variable : variables.entrySet()) {
+            filled = filled.replace("${" + variable.getKey() + "}", variable.getValue());
+        }
+        return filled;
+    }
+
+    @Override
+    public String itemName(ItemHandle item) {
+        return "Emerald";
+    }
+
+    @Override
+    public int countItems(ItemHandle item) {
+        return carried;
+    }
+
+    @Override
+    public boolean giveItems(ItemHandle item, int count) {
+        log.add("give " + count);
+        carried += count;
+        return true;
+    }
+
+    @Override
+    public boolean takeItems(ItemHandle item, int count) {
+        if (carried < count) {
+            return false;
+        }
+        log.add("take " + count);
+        carried -= count;
+        return true;
+    }
+
+    @Override
+    public void showItemPopup(PopupKind kind, ItemHandle item, int count) {
+        log.add("popup " + kind + " " + count);
+    }
+
+    // what addon blocks see; there is no player, NPC or world
+    private static final class Context implements BlockContext {
+        private final List<String> log = new ArrayList<>();
+        private final Map<String, Object> data = new HashMap<>();
+        private FakeSession session;
+
+        @Override
+        public ServerPlayer player() {
+            return null;
+        }
+
+        @Override
+        public Entity npc() {
+            return null;
+        }
+
+        @Override
+        public ServerLevel level() {
+            return null;
+        }
+
+        @Override
+        public NpcProgram program() {
+            return new NpcProgram();
+        }
+
+        @Override
+        public boolean isTest() {
+            return false;
+        }
+
+        @Override
+        public boolean isFinished() {
+            return false;
+        }
+
+        @Override
+        public String fill(String text) {
+            return text.replace("${player}", "Alex");
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> T data(String key, Supplier<T> create) {
+            return (T) data.computeIfAbsent(key, added -> create.get());
+        }
+
+        @Override
+        public int usesByPlayer(String blockId) {
+            return session.uses.getOrDefault(blockId, 0);
+        }
+
+        @Override
+        public int usesByEveryone(String blockId) {
+            return usesByPlayer(blockId);
+        }
+
+        @Override
+        public void addUse(String blockId) {
+            session.uses.merge(blockId, 1, Integer::sum);
+        }
+
+        @Override
+        public void onEnd(Runnable action) {}
+    }
+}

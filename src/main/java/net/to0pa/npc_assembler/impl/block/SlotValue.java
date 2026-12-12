@@ -1,11 +1,9 @@
 package net.to0pa.npc_assembler.impl.block;
 
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.ValueBlock;
 import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 // A value block with an item slot (Item, Block): it holds an item, shown in its slot on the canvas.
 @ApiStatus.Internal
@@ -23,7 +21,7 @@ public abstract class SlotValue extends ValueBlock<ItemSpec> {
     }
 
     @Override
-    public ItemSpec value(@Nullable BlockContext context) {
+    public ItemSpec preview() {
         return item;
     }
 

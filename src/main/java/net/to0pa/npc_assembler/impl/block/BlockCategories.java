@@ -3,6 +3,7 @@ package net.to0pa.npc_assembler.impl.block;
 import net.minecraft.core.Registry;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.BlockCategory;
+import net.to0pa.npc_assembler.api.BlockSubcategory;
 import net.to0pa.npc_assembler.api.NpcAssemblerRegistries;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -11,8 +12,22 @@ import org.jetbrains.annotations.ApiStatus;
 public final class BlockCategories {
     public static final BlockCategory BASIC = Registry.register(NpcAssemblerRegistries.BLOCK_CATEGORIES, NpcAssembler.id("basic"), new BlockCategory(10));
     public static final BlockCategory ADVANCED = Registry.register(NpcAssemblerRegistries.BLOCK_CATEGORIES, NpcAssembler.id("advanced"), new BlockCategory(10));
-    public static final BlockCategory WORLD = Registry.register(NpcAssemblerRegistries.BLOCK_CATEGORIES, NpcAssembler.id("world"), new BlockCategory(10));
     public static final BlockCategory DATA = Registry.register(NpcAssemblerRegistries.BLOCK_CATEGORIES, NpcAssembler.id("data"), new BlockCategory(10));
+
+    // Advanced's and Data's titled groups, in palette order.
+    public static final BlockSubcategory CHAT = sub("advanced.chat", 30);
+    public static final BlockSubcategory EFFECT = sub("advanced.effect", 20);
+    public static final BlockSubcategory WORLD = sub("advanced.world", 10);
+    public static final BlockSubcategory LOGIC = sub("data.logic", 60);
+    public static final BlockSubcategory ENTITY_DATA = sub("data.entity_data", 50);
+    public static final BlockSubcategory SCOREBOARD = sub("data.scoreboard", 40);
+    public static final BlockSubcategory NUMBERS = sub("data.numbers", 30);
+    public static final BlockSubcategory TEXT = sub("data.text", 20);
+    public static final BlockSubcategory BLOCKS_ITEMS = sub("data.blocks_items", 10);
+
+    private static BlockSubcategory sub(String path, int weight) {
+        return new BlockSubcategory("npc_assembler.editor.palette." + path, weight);
+    }
 
     private BlockCategories() {}
 }

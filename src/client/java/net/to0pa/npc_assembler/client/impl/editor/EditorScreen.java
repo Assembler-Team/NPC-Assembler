@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.BlockCategory;
 import net.to0pa.npc_assembler.api.BlockKind;
+import net.to0pa.npc_assembler.api.BlockSubcategory;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.NpcProgram;
 import net.to0pa.npc_assembler.api.Program;
@@ -61,10 +62,19 @@ import java.time.Duration;
 @ApiStatus.Internal
 public class EditorScreen extends Screen implements EditorSkinScreen {
     private static final int TOP_H = 24;
-    private static final int PALETTE_W = 104;
-    // Where a palette block's name starts and how wide it may be before it scrolls.
+    // The side bar: a thin strip on its left (the category menu icon, hovering it opens the category panel), then the
+    // blocks of the shown category (PALETTE_CONTENT_W wide).
+    private static final int PALETTE_STRIP_W = 11;
+    private static final int PALETTE_CONTENT_W = 104;
+    private static final int PALETTE_W = PALETTE_STRIP_W + PALETTE_CONTENT_W;
+    // The category panel that slides out of the strip, pushing the side bar right.
+    private static final int CATEGORY_PANEL_W = 100;
+    private static final int CATEGORY_ROW_H = 14;
+    // The darker right border of the side bar texture (side_bar.png: 2 grey + 1 black columns).
+    private static final int CATEGORY_PANEL_EDGE = 3;
+    // Where a palette block's name starts and how wide it may be before it scrolls (inside the content).
     private static final int PALETTE_NAME_X = 14;
-    private static final int PALETTE_NAME_W = PALETTE_W - 8 - 5 - PALETTE_NAME_X;
+    private static final int PALETTE_NAME_W = PALETTE_CONTENT_W - 8 - 5 - PALETTE_NAME_X;
     private static final int STATUS_H = 15;
     private static final int OPEN_ANIMATION_MS = 450;
     private static final int SNAP_DISTANCE = 22;
@@ -105,6 +115,11 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     private double paletteTarget;
     private double paletteShown;
     private long paletteFrame;
+    // How far the category panel is out (0 closed, 1 open), whether it should be, and a lock after a category was
+    // picked: the panel doesn't open again until the mouse has left the strip.
+    private float categoriesShown;
+    private boolean categoriesOpen;
+    private boolean categoriesLocked;
     private final List<Inspector> leaving = new ArrayList<>();
     private final Deque<String> undo = new ArrayDeque<>();
     private final Deque<String> redo = new ArrayDeque<>();
@@ -599,7 +614,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         float hidden = 1.0F - opening; // how far the bars still are from their place
         graphics.pose().pushPose();
         graphics.pose().translate(-hidden * PALETTE_W, 0, 0);
-        drawPalette(graphics, theme);
+        drawPalette(graphics, theme, mouseX, mouseY);
         graphics.flush();
         graphics.pose().popPose();
         leaving.removeIf(Inspector::closed);
@@ -756,17 +771,40 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 offset -> graphics.drawString(font, name, nameX - offset, textY, color, shadow));
     }
 
-    private void drawPalette(GuiGraphics graphics, Theme theme) {
+    private void drawPalette(GuiGraphics graphics, Theme theme, int mouseX, int mouseY) {
         long now = System.nanoTime();
-        paletteShown = ease(paletteShown, paletteTarget, paletteFrame == 0 ? 0 : Math.min(0.1, (now - paletteFrame) / 1.0E9));
+        double seconds = paletteFrame == 0 ? 0 : Math.min(0.1, (now - paletteFrame) / 1.0E9);
+        paletteShown = ease(paletteShown, paletteTarget, seconds);
         paletteFrame = now;
+        updateCategoryPanel(mouseX, mouseY);
+        categoriesShown = easeTo(categoriesShown, categoriesOpen ? 1.0F : 0.0F, (float) seconds, 16);
+        int shift = categoryShift();
+        graphics.pose().pushPose();
+        graphics.pose().translate(shift, 0, 0);
         GuiUtil.slicedShadowed(graphics, EditorSkin.SIDE_BAR, 0, TOP_H, PALETTE_W, height - STATUS_H - TOP_H);
+        drawCategoryStrip(graphics, theme);
+        graphics.pose().translate(PALETTE_STRIP_W, 0, 0);
+        drawPaletteContent(graphics, theme, shift + PALETTE_STRIP_W);
+        graphics.flush();
+        graphics.pose().popPose();
+        if (categoryPanelRight() > 0) {
+            // on top of the side bar: it goes further than the side bar and stops on the strip's line (parallax)
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 10);
+            drawCategoryPanel(graphics, theme, categoryPanelRight() - CATEGORY_PANEL_W, mouseX, mouseY);
+            graphics.flush();
+            graphics.pose().popPose();
+        }
+    }
+
+    // The side bar's own blocks list, drawn from x 0 (left is where it starts on screen, for the scissor).
+    private void drawPaletteContent(GuiGraphics graphics, Theme theme, int left) {
         EditorSkin.drawTitle(graphics, font, Component.translatable("npc_assembler.editor.palette"),
                 8, TOP_H + 5, theme.sidebarText);
         int listTop = TOP_H + 20;
         int listBottom = height - STATUS_H;
         clampPaletteScroll();
-        graphics.enableScissor(0, listTop, PALETTE_W, listBottom);
+        graphics.enableScissor(left, listTop, left + PALETTE_CONTENT_W, listBottom);
         int y = TOP_H + 24 - paletteScroll;
         for (PaletteSection section : paletteSections()) {
             y += PALETTE_CATEGORY_MARGIN;
@@ -783,7 +821,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             }
             graphics.drawString(font, title, titleX, y, theme.sidebarText, false);
             int lineX = titleX + font.width(title) + 4;
-            graphics.fill(lineX, y + 4, PALETTE_W - 8, y + 5, theme.sidebarText);
+            graphics.fill(lineX, y + 4, PALETTE_CONTENT_W - 8, y + 5, theme.sidebarText);
             y += PALETTE_CATEGORY_H;
             for (BlockKind kind : shownKinds(section)) {
                 Program preview = preview(kind);
@@ -794,7 +832,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                     graphics.pose().pushPose();
                     graphics.pose().translate(8, y, 0);
                     graphics.pose().scale(scale, scale, 1);
-                    BlockPainter.drawPreview(graphics, font, preview, 0, 0, PALETTE_W - 16);
+                    BlockPainter.drawPreview(graphics, font, preview, 0, 0, PALETTE_CONTENT_W - 16);
                     graphics.flush();
                     graphics.pose().popPose();
                     graphics.flush();
@@ -813,14 +851,14 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                     // value blocks are thinner and have no bump: centred in the row
                     int top = y;
                     int entryH = valueEntryH(kind);
-                    GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), 8, top, PALETTE_W - 16, entryH);
+                    GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), 8, top, PALETTE_CONTENT_W - 16, entryH);
                     // (Check entity data value: after the coloured strip on its left)
                     int inset = kind == BlockKinds.DATA_VALUE || kind == BlockKinds.SCOREBOARD_VALUE ? EditorLayout.DATA_VALUE_TEXT_X - EditorLayout.VALUE_TEXT_X : 0;
                     drawPaletteName(graphics, theme, kind, top + (entryH - 8) / 2, PALETTE_NAME_X + 2 + inset, PALETTE_NAME_W - 8 - inset);
                     y += entryStep(kind);
                     continue;
                 }
-                GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), 8, y, PALETTE_W - 16, PALETTE_ENTRY_H + EditorLayout.OVERLAP);
+                GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), 8, y, PALETTE_CONTENT_W - 16, PALETTE_ENTRY_H + EditorLayout.OVERLAP);
                 drawPaletteName(graphics, theme, kind, y + EditorLayout.TEXT_Y);
                 y += PALETTE_ENTRY_H + 6;
             }
@@ -831,7 +869,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         if (content > shown) {
             int barH = Math.max(12, shown * shown / content);
             int barY = listTop + (int) ((shown - barH) * (double) paletteScroll / (content - shown));
-            graphics.fill(PALETTE_W - 5, barY, PALETTE_W - 3, barY + barH, (theme.sidebarText & 0xFFFFFF) | 0xC0000000);
+            graphics.fill(PALETTE_CONTENT_W - 5, barY, PALETTE_CONTENT_W - 3, barY + barH, (theme.sidebarText & 0xFFFFFF) | 0xC0000000);
         }
     }
 
@@ -1069,6 +1107,16 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         pressX = mouseX;
         pressY = mouseY;
         moved = false;
+        if (categoryShift() > 0 && mouseX < categoryShift() + PALETTE_W) {
+            // the category panel is out: a click picks a category, the moved side bar ignores clicks meanwhile
+            if (button == 0 && mouseX < categoryPanelRight()) {
+                categoryAt(mouseX, mouseY).ifPresent(this::showCategory);
+            }
+            return true;
+        }
+        if (mouseX < PALETTE_STRIP_W) {
+            return true;
+        }
         if (mouseX < PALETTE_W) {
             Optional<String> folding = button == 0 ? paletteTitleAt(mouseX, mouseY) : Optional.empty();
             if (folding.isPresent()) {
@@ -1093,7 +1141,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 dragStack = stack;
                 dragOrigin = null;
                 dragLeftPalette = false;
-                dragOffX = (mouseX - 8) * zoom;
+                dragOffX = (mouseX - PALETTE_STRIP_W - 8) * zoom;
                 int top = hit.get().y();
                 dragOffY = (mouseY - top) * zoom;
                 closeInspector();
@@ -1258,6 +1306,9 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     // The wheel over the settings panel scrolls the panel, not the buttons under the mouse.
     private boolean scrollPanel(double mouseX, double mouseY, double delta) {
+        if (categoryShift() > 0 && mouseX < categoryShift() + PALETTE_W) {
+            return true;
+        }
         if (mouseX < PALETTE_W && mouseY >= TOP_H && mouseY < height - STATUS_H) {
             paletteTarget -= delta * 20;
             clampPaletteScroll();
@@ -1323,7 +1374,8 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     // The palette section whose title row is under the mouse, if any (by its translation key).
     private Optional<String> paletteTitleAt(double mouseX, double mouseY) {
-        if (mouseY < TOP_H + 20 || mouseY >= height - STATUS_H || mouseX < 4 || mouseX >= PALETTE_W - 4) {
+        mouseX -= PALETTE_STRIP_W;
+        if (mouseY < TOP_H + 20 || mouseY >= height - STATUS_H || mouseX < 4 || mouseX >= PALETTE_CONTENT_W - 4) {
             return Optional.empty();
         }
         int y = TOP_H + 24 - paletteScroll;
@@ -1337,20 +1389,165 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         return Optional.empty();
     }
 
-    // The "Pinned" section on top, only while a block is pinned, then every category that has blocks.
+    // The "Pinned" section on top, only while a block is pinned, then the category picked in the category panel.
     private static List<PaletteSection> paletteSections() {
         List<PaletteSection> shown = new ArrayList<>();
         List<BlockKind> pinned = PinnedBlocks.kinds();
         if (!pinned.isEmpty()) {
             shown.add(new PaletteSection(PINNED_KEY, pinned, true));
         }
-        for (BlockCategory category : BlockCategory.all()) {
-            List<BlockKind> kinds = category.kinds();
-            if (!kinds.isEmpty()) {
-                shown.add(new PaletteSection(category.translationKey(), kinds, false));
+        BlockCategory category = shownCategory();
+        if (category == null) {
+            return shown;
+        }
+        // blocks without a subcategory under the category's own title, then one titled section per subcategory
+        List<BlockKind> loose = new ArrayList<>();
+        Map<BlockSubcategory, List<BlockKind>> groups = new LinkedHashMap<>();
+        for (BlockKind kind : category.kinds()) {
+            if (kind.subcategory == null) {
+                loose.add(kind);
+            } else {
+                groups.computeIfAbsent(kind.subcategory, sub -> new ArrayList<>()).add(kind);
             }
         }
+        if (!loose.isEmpty() || groups.isEmpty()) {
+            shown.add(new PaletteSection(category.translationKey(), loose, false));
+        }
+        List<BlockSubcategory> subs = new ArrayList<>(groups.keySet());
+        subs.sort(Comparator.comparingInt(BlockSubcategory::weight).reversed()); // stable: equal weights keep their order
+        for (BlockSubcategory sub : subs) {
+            shown.add(new PaletteSection(sub.translationKey(), groups.get(sub), false));
+        }
         return shown;
+    }
+
+    // The category the side bar shows (by translation key, see FOLDED_PALETTE), kept while the game runs.
+    private static String shownCategoryKey;
+
+    // Every category that has blocks, in palette order (what the category panel lists).
+    private static List<BlockCategory> paletteCategories() {
+        List<BlockCategory> categories = new ArrayList<>();
+        for (BlockCategory category : BlockCategory.all()) {
+            if (!category.kinds().isEmpty()) {
+                categories.add(category);
+            }
+        }
+        return categories;
+    }
+
+    // The picked category, or the first one when none was picked yet (or it is gone).
+    private static BlockCategory shownCategory() {
+        List<BlockCategory> categories = paletteCategories();
+        for (BlockCategory category : categories) {
+            if (category.translationKey().equals(shownCategoryKey)) {
+                return category;
+            }
+        }
+        return categories.isEmpty() ? null : categories.get(0);
+    }
+
+    private void showCategory(BlockCategory category) {
+        shownCategoryKey = category.translationKey();
+        FOLDED_PALETTE.remove(shownCategoryKey); // a folded category would show nothing
+        paletteTarget = 0;
+        paletteShown = 0;
+        clampPaletteScroll();
+        categoriesOpen = false;
+        categoriesLocked = true;
+    }
+
+    // How far right the side bar is pushed by the category panel: a bit less than the panel moves, so open, the panel
+    // covers the strip and its right edge sits on the strip's line.
+    private int categoryShift() {
+        return Math.round(categoriesShown * (CATEGORY_PANEL_W - PALETTE_STRIP_W));
+    }
+
+    // The category panel's right edge on screen (0 closed, CATEGORY_PANEL_W open).
+    private int categoryPanelRight() {
+        return Math.round(categoriesShown * CATEGORY_PANEL_W);
+    }
+
+    // Opens the category panel while the mouse is on the strip, keeps it open while the mouse is on the panel.
+    private void updateCategoryPanel(int mouseX, int mouseY) {
+        int shift = categoryShift();
+        boolean inBar = mouseY >= TOP_H && mouseY < height - STATUS_H;
+        boolean onStrip = inBar && mouseX >= shift && mouseX < shift + PALETTE_STRIP_W;
+        boolean onPanel = inBar && mouseX >= 0 && mouseX < categoryPanelRight();
+        if (!onStrip && categoryPanelRight() == 0) {
+            // only once the panel is fully back in: while it closes, the strip slides under the mouse
+            categoriesLocked = false;
+        }
+        if (dragStack != null || menuOpen || popup != null || !blockMenuButtons.isEmpty()) {
+            categoriesOpen = false;
+        } else if (onStrip && !categoriesLocked) {
+            categoriesOpen = true;
+        } else if (!onStrip && !onPanel) {
+            categoriesOpen = false;
+        }
+    }
+
+    // The strip on the side bar's left: an arrow in its middle (pointing left while the panel is out) and a line
+    // between it and the blocks.
+    private void drawCategoryStrip(GuiGraphics graphics, Theme theme) {
+        int color = theme.sidebarText;
+        int x = (PALETTE_STRIP_W - 1 - EditorSkin.CATEGORY_ARROW_W) / 2;
+        int y = TOP_H + (height - STATUS_H - TOP_H - EditorSkin.CATEGORY_ARROW_H) / 2;
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        if (categoriesOpen) {
+            graphics.pose().translate(EditorSkin.CATEGORY_ARROW_W, 0, 0);
+            graphics.pose().scale(-1, 1, 1);
+        }
+        RenderSystem.enableBlend();
+        graphics.blit(EditorSkin.CATEGORY_ARROW, 0, 0, 0, 0, EditorSkin.CATEGORY_ARROW_W, EditorSkin.CATEGORY_ARROW_H,
+                EditorSkin.CATEGORY_ARROW_W, EditorSkin.CATEGORY_ARROW_H);
+        RenderSystem.disableBlend();
+        graphics.pose().popPose();
+        graphics.fill(PALETTE_STRIP_W - 1, TOP_H + 4, PALETTE_STRIP_W, height - STATUS_H - 4, (color & 0xFFFFFF) | 0x50000000);
+    }
+
+    // The category list, its left edge at x (it slides in from off screen).
+    private void drawCategoryPanel(GuiGraphics graphics, Theme theme, int x, int mouseX, int mouseY) {
+        GuiUtil.slicedShadowed(graphics, EditorSkin.SIDE_BAR, x, TOP_H, CATEGORY_PANEL_W, height - STATUS_H - TOP_H);
+        // centred in the light part of the texture (its right edge is CATEGORY_PANEL_EDGE px of darker border)
+        Component panelTitle = Component.translatable("npc_assembler.editor.palette.categories");
+        int titleW = Math.round(font.width(EditorSkin.title(panelTitle)) * EditorSkin.TITLE_SCALE);
+        EditorSkin.drawTitle(graphics, font, panelTitle,
+                x + (CATEGORY_PANEL_W - CATEGORY_PANEL_EDGE - titleW) / 2, TOP_H + 5, theme.sidebarText);
+        graphics.enableScissor(Math.max(0, x), TOP_H, x + CATEGORY_PANEL_W, height - STATUS_H);
+        BlockCategory shown = shownCategory();
+        Optional<BlockCategory> hovered = categoryAt(mouseX, mouseY);
+        int y = TOP_H + 22;
+        for (BlockCategory category : paletteCategories()) {
+            boolean picked = category == shown;
+            if (picked || hovered.isPresent() && hovered.get() == category) {
+                graphics.fill(x + 4, y, x + CATEGORY_PANEL_W - 6, y + CATEGORY_ROW_H,
+                        (theme.sidebarText & 0xFFFFFF) | (picked ? 0x30000000 : 0x18000000));
+            }
+            Component name = Component.translatable(category.translationKey());
+            if (picked) {
+                name = name.copy().withStyle(ChatFormatting.BOLD);
+            }
+            graphics.drawString(font, name, x + 8, y + (CATEGORY_ROW_H - 8) / 2, theme.sidebarText, false);
+            y += CATEGORY_ROW_H;
+        }
+        graphics.disableScissor();
+    }
+
+    // The category row of the panel under the mouse (only while the panel is out).
+    private Optional<BlockCategory> categoryAt(double mouseX, double mouseY) {
+        int x = categoryPanelRight() - CATEGORY_PANEL_W;
+        if (categoryPanelRight() <= 0 || mouseX < x + 4 || mouseX >= x + CATEGORY_PANEL_W - 6) {
+            return Optional.empty();
+        }
+        int y = TOP_H + 22;
+        for (BlockCategory category : paletteCategories()) {
+            if (mouseY >= y && mouseY < y + CATEGORY_ROW_H) {
+                return Optional.of(category);
+            }
+            y += CATEGORY_ROW_H;
+        }
+        return Optional.empty();
     }
 
     private int paletteHeight() {
@@ -1370,6 +1567,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     }
 
     private Optional<PaletteHit> paletteAt(double mouseX, double mouseY) {
+        mouseX -= PALETTE_STRIP_W;
         if (mouseY < TOP_H + 20 || mouseY >= height - STATUS_H) {
             return Optional.empty();
         }
@@ -1379,7 +1577,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             for (BlockKind kind : shownKinds(section)) {
                 int entryH = preview(kind) != null ? previewEntryH(preview(kind))
                         : isSlotKind(kind) ? EditorLayout.SLOT_VALUE_H : isValueKind(kind) ? valueEntryH(kind) : PALETTE_ENTRY_H;
-                if (mouseX >= 8 && mouseX < PALETTE_W - 8 && mouseY >= y && mouseY < y + entryH) {
+                if (mouseX >= 8 && mouseX < PALETTE_CONTENT_W - 8 && mouseY >= y && mouseY < y + entryH) {
                     return Optional.of(new PaletteHit(kind, y));
                 }
                 y += entryStep(kind);
@@ -1869,7 +2067,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     // type shown as a bar with its name.
     // A palette preview wider than the palette is drawn smaller.
     private static float previewScale(Program preview) {
-        return preview instanceof ValueBlock<?> value ? Math.min(1.0F, (PALETTE_W - 16) / (float) EditorLayout.valueWidth(value)) : 1.0F;
+        return preview instanceof ValueBlock<?> value ? Math.min(1.0F, (PALETTE_CONTENT_W - 16) / (float) EditorLayout.valueWidth(value)) : 1.0F;
     }
 
     private static int previewEntryH(Program preview) {

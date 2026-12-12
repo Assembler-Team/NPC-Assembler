@@ -65,6 +65,10 @@ public final class EditorSkin {
     public static final ResourceLocation PIN = tex("pin");
     public static final int PIN_W = 5;
     public static final int PIN_H = 9;
+    // the arrow in the middle of the palette's left strip (hover it for the category panel)
+    public static final ResourceLocation CATEGORY_ARROW = tex("category_arrow");
+    public static final int CATEGORY_ARROW_W = 4;
+    public static final int CATEGORY_ARROW_H = 8;
     /**
      * The font of the palette and settings panel titles: assets/npc_assembler/font/title.json (Minecraft Ten
      * from font/minecraft_ten.ttf, falling back to the normal font while that file is missing).

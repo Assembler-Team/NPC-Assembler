@@ -40,6 +40,11 @@ public final class BlockKind {
      * The palette category, or null for a block not shown in the palette.
      */
     public final BlockCategory category;
+    /**
+     * The titled group inside {@link #category} the palette shows it in, or null for none (shown first, under the
+     * category's own title).
+     */
+    public final @Nullable BlockSubcategory subcategory;
     private final boolean unknown;
     private final @Nullable ResourceLocation fixedId;
     private final BiFunction<String, ValueInput, ? extends Program> reader;
@@ -48,6 +53,7 @@ public final class BlockKind {
     private BlockKind(Builder builder, @Nullable ResourceLocation fixedId) {
         this.cap = builder.cap;
         this.category = builder.category;
+        this.subcategory = builder.subcategory;
         this.unknown = builder.unknown;
         this.fixedId = fixedId;
         this.reader = builder.reader;
@@ -143,6 +149,7 @@ public final class BlockKind {
         private final Supplier<? extends Program> factory;
         private boolean cap;
         private BlockCategory category = BlockCategories.ADVANCED;
+        private @Nullable BlockSubcategory subcategory;
         private boolean unknown;
 
         private Builder(BiFunction<String, ValueInput, ? extends Program> reader,
@@ -164,6 +171,14 @@ public final class BlockKind {
          */
         public Builder category(BlockCategory category) {
             this.category = category;
+            return this;
+        }
+
+        /**
+         * The titled group of its category the palette shows it in (none by default).
+         */
+        public Builder subcategory(@Nullable BlockSubcategory subcategory) {
+            this.subcategory = subcategory;
             return this;
         }
 

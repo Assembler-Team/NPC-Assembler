@@ -14,16 +14,19 @@ public abstract class ValueBlock<T> extends Program {
     public abstract ValueType<T> valueType();
 
     /**
-     * The value, read when the block holding it runs. {@code context} is null outside a running program.
+     * Writes how the value is computed when the block holding it runs, usually a {@link BlockCompiler#call}. Null
+     * (the default) when there is none: the setting then keeps its own value.
      */
-    public abstract T value(@Nullable BlockContext context);
+    public @Nullable ProgramValue compileValue(BlockCompiler compiler) {
+        return null;
+    }
 
     /**
-     * The value given to the hole of {@code setting} (null when it is read some other way). By default the same as
-     * {@link #value(BlockContext)}; a block can use the hole, e.g. to give the coordinate of its {@link ExternalSetting#axis()}.
+     * The value as far as it is known without running the program, or null. The editor puts it back into the setting
+     * when the value block is taken out. A constant value block returns its constant here.
      */
-    public T value(@Nullable BlockContext context, @Nullable ExternalSetting<?> setting) {
-        return value(context);
+    public @Nullable T preview() {
+        return null;
     }
 
     @Override

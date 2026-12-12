@@ -4,7 +4,6 @@ import net.minecraft.network.chat.Component;
 import net.to0pa.npc_assembler.api.*;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
-import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundItemPopup;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
@@ -91,23 +90,6 @@ public final class Reward extends Program {
         }
     }
 
-    // The item while the block runs: an Item value block in its hole replaces it, a Number value block its amount.
-    static ItemSpec itemOf(Program block, ExternalSetting<ItemSpec> itemSetting, ExternalSetting<Double> countSetting,
-                           ItemSpec own, BlockContext context) {
-        if (!block.hasExternal()) {
-            return own;
-        }
-        ItemSpec item = block.valueOf(itemSetting, own, context);
-        double count = block.valueOf(countSetting, (double) own.count, context);
-        return new ItemSpec(item.id, Double.isNaN(count) ? own.count : (int) Math.round(Math.min(count, ItemSpec.MAX_COUNT)),
-                item.data == null ? null : item.data.copy());
-    }
-
-    // The use limit while the block runs: its maximum may come from a Number value block.
-    static UseLimit limitOf(Program block, ExternalSetting<Double> limitSetting, UseLimit own, BlockContext context) {
-        return block.isExternal(limitSetting.key()) ? own.withMax(block.valueOf(limitSetting, (double) own.max, context)) : own;
-    }
-
     @Override
     public BlockKind kind() {
         return BlockKinds.REWARD;
@@ -143,20 +125,6 @@ public final class Reward extends Program {
     @Override
     public Component branchLabel(int index) {
         return Component.translatable("npc_assembler.editor.branch." + LABELS[index]);
-    }
-
-    @Override
-    public BlockResult run(BlockContext context) {
-        if (limitOf(this, LIMIT_SETTING, limit, context).reached(context, id)) {
-            return BlockResult.branch(Output.CLAIMED);
-        }
-        ItemSpec item = itemOf(this, ITEM_SETTING, COUNT_SETTING, this.item, context);
-        // the gift popup only when the items were really given (never on the limit-reached path above)
-        if (item.giveTo(context.player())) {
-            ClientboundItemPopup.send(context.player(), ClientboundItemPopup.Kind.GIFT, item);
-        }
-        context.addUse(id);
-        return BlockResult.branch(Output.GIVEN);
     }
 
     @Override

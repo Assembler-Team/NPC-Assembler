@@ -6,7 +6,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -16,6 +15,9 @@ import net.to0pa.npc_assembler.impl.server.NpcWalks;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.Optional;
+import net.minecraft.server.level.ServerPlayer;
 
 @ApiStatus.Internal
 public final class Walk extends Program {
@@ -175,11 +177,22 @@ public final class Walk extends Program {
         boolean teleport;
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
+    /**
+     * Where and how to walk. The position is as a program gives it.
+     */
+    public record Order(double x, double y, double z, double speed, boolean followPlayer, boolean teleport,
+                        boolean waitArrival, boolean returnAfter) {}
+
+    /**
+     * Sends the NPC to a position (relative to its home when the program uses relative positions). Does nothing
+     * without an NPC.
+     *
+     * @return tells when it arrived, empty when there is nothing to wait for
+     */
+    public static Optional<BooleanSupplier> walk(BlockContext context, Order order) {
         Entity npc = context.npc();
         if (npc == null) {
-            return BlockResult.next(); // testing without an NPC
+            return Optional.empty(); // testing without an NPC
         }
         WalkBack back = context.data("npc_assembler:walk_back", () -> {
             WalkBack created = new WalkBack();
@@ -194,34 +207,24 @@ public final class Walk extends Program {
             });
             return created;
         });
-        boolean followPlayer = valueOf(FOLLOW_SETTING, this.followPlayer, context);
-        boolean teleport = valueOf(TELEPORT_SETTING, this.teleport, context);
-        double speed = clampSpeed(valueOf(SPEED_SETTING, this.speed, context));
-        int x = toCoordinate(valueOf(X_SETTING, (double) this.x, context));
-        int y = toCoordinate(valueOf(Y_SETTING, (double) this.y, context));
-        int z = toCoordinate(valueOf(Z_SETTING, (double) this.z, context));
+        double speed = clampSpeed(order.speed());
         if (back.start == null) {
             back.start = npc.blockPosition();
         }
-        if (valueOf(RETURN_SETTING, returnAfter, context)) {
+        if (order.returnAfter()) {
             back.origin = back.start;
             back.speed = speed;
-            back.teleport = teleport;
+            back.teleport = order.teleport();
         }
-        BlockPos target = context.program().info.resolve(x, y, z, back.start);
-        if (teleport) {
-            NpcWalks.teleport(npc, target,
-                    followPlayer ? context.player() : null);
-            return BlockResult.next();
+        BlockPos target = context.program().info.resolve(toCoordinate(order.x()), toCoordinate(order.y()),
+                toCoordinate(order.z()), back.start);
+        ServerPlayer followed = order.followPlayer() ? context.player() : null;
+        if (order.teleport()) {
+            NpcWalks.teleport(npc, target, followed);
+            return Optional.empty();
         }
-        NpcWalks.start(npc, target,
-                followPlayer ? context.player() : null, speed);
-        if (!valueOf(WAIT_SETTING, waitArrival, context)) {
-            return BlockResult.next();
-        }
-        // following: the player has to move, so the dialog pauses. Otherwise only the box is hidden,
-        // like a cinematic: the player stays frozen and looking at the NPC (when those are on)
-        return BlockResult.waitUntil(() -> !NpcWalks.isWalking(npc), !followPlayer);
+        NpcWalks.start(npc, target, followed, speed);
+        return order.waitArrival() ? Optional.of(() -> !NpcWalks.isWalking(npc)) : Optional.empty();
     }
 
 }

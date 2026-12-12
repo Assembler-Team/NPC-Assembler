@@ -22,6 +22,7 @@ import net.to0pa.npc_assembler.impl.network.NpcPacket;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
@@ -58,6 +59,11 @@ public interface Platform {
      * Whether the game runs from a development workspace rather than an installed one.
      */
     boolean isDevelopmentEnvironment();
+
+    /**
+     * The folder config files are in.
+     */
+    Path configDir();
 
     <R, T extends R> Supplier<T> register(Registry<R> registry, String name, Supplier<T> factory);
 

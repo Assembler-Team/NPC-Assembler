@@ -1,4 +1,4 @@
-package net.to0pa.npc_assembler.impl.block;
+package net.to0pa.npc_assembler.api;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -8,13 +8,16 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.ApiStatus;
+import net.to0pa.npc_assembler.impl.block.ItemData;
+import net.to0pa.npc_assembler.impl.block.Trade;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
-// An item and amount picked in the editor, optionally the exact item. The amount can exceed a stack.
-@ApiStatus.Internal
+/**
+ * An item and an amount, as a block's setting holds it: what {@link ValueType#ITEM} and {@link ValueType#BLOCK}
+ * settings are. With {@link #data} it is that exact item, else any item with the id. The amount can exceed a stack.
+ */
 public final class ItemSpec {
     public static final int MAX_COUNT = 9999;
 
@@ -26,6 +29,14 @@ public final class ItemSpec {
         this.id = id == null ? "" : id;
         this.count = clampCount(count);
         this.data = data;
+    }
+
+    /**
+     * That exact item and amount; a plain item keeps only its id.
+     */
+    public static ItemSpec of(ItemStack stack, HolderLookup.Provider registries) {
+        CompoundTag data = ItemData.isCustom(stack) ? ItemData.save(stack.copyWithCount(1), registries).orElse(null) : null;
+        return new ItemSpec(ItemData.itemId(stack), stack.getCount(), data);
     }
 
     public static int clampCount(int count) {

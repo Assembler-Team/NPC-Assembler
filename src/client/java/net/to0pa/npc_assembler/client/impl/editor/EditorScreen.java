@@ -2,6 +2,7 @@ package net.to0pa.npc_assembler.client.impl.editor;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
@@ -39,6 +40,8 @@ import net.to0pa.npc_assembler.client.impl.Slice;
 import net.to0pa.npc_assembler.client.impl.dialog.DialogHud;
 import net.to0pa.npc_assembler.impl.block.Equipment;
 import net.to0pa.npc_assembler.impl.block.Goto;
+import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundProgramError;
+import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundSaveResult;
 import net.to0pa.npc_assembler.impl.network.serverbound.ServerboundRemoveNpc;
 import net.to0pa.npc_assembler.impl.registry.NpcAssemblerContent;
 import net.to0pa.npc_assembler.impl.server.NpcTemplates;
@@ -124,6 +127,8 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     private final Deque<String> undo = new ArrayDeque<>();
     private final Deque<String> redo = new ArrayDeque<>();
     private boolean dirty;
+    // a save was sent and the server has not answered
+    private boolean saving;
     private Popup popup;
     private Component status;
     private long statusTime;
@@ -162,6 +167,66 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         this.program = program;
         this.layout = EditorLayout.of(program);
         this.shadow = program.toJson();
+    }
+
+    // the block the program stopped at, outlined until something changes
+    private @Nullable Program failed;
+
+    public void warnNotBlocks() {
+        setStatus(Component.translatable("npc_assembler.editor.not_blocks"), true);
+    }
+
+    // the answer to Save, or why Test could not start
+    public void showSaveResult(ClientboundSaveResult result) {
+        if (result.entityId() != entityId) {
+            return;
+        }
+        if (result.problem().isEmpty()) {
+            setStatus(Component.translatable("npc_assembler.editor.saved"), false);
+        } else {
+            // closing must still warn that the changes were not kept
+            dirty |= saving;
+            setStatus(Component.translatable(result.problem(), result.detail()), true);
+        }
+        saving = false;
+    }
+
+    public void showError(ClientboundProgramError error) {
+        if (error.entityId() != entityId) {
+            return;
+        }
+        blockAt(error.path()).ifPresent(block -> {
+            failed = block;
+            setStatus(Component.translatable("npc_assembler.editor.program_stopped", error.message()), true);
+        });
+    }
+
+    // see DebugMarks: an index in the script, then pairs of output and index in it
+    private Optional<Program> blockAt(List<Integer> path) {
+        List<Program> blocks = program.script;
+        for (int i = 0; i < path.size(); i += 2) {
+            if (path.get(i) >= blocks.size()) {
+                return Optional.empty();
+            }
+            Program block = blocks.get(path.get(i));
+            if (i + 1 >= path.size()) {
+                return Optional.of(block);
+            }
+            if (path.get(i + 1) >= block.branchCount()) {
+                return Optional.empty();
+            }
+            blocks = block.branch(path.get(i + 1));
+        }
+        return Optional.empty();
+    }
+
+    private void outlineFailed(GuiGraphics graphics, EditorLayout view) {
+        for (EditorLayout.BlockNode node : view.blocks) {
+            if (node.block() == failed) {
+                graphics.renderOutline(node.x() - 1, node.y() - 1, EditorLayout.width(node.block()) + 2,
+                        EditorLayout.height(node.block()) + 2, Theme.get().colorWarning);
+            }
+        }
     }
 
     public NpcProgram program() {
@@ -292,6 +357,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     // After a settings change: typing in one field is one undo step, moving to another starts a new one.
     void markEdited() {
+        failed = null;
         dirty = true;
         unsnapMismatched();
         String now = program.toJson();
@@ -544,6 +610,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             BlockPainter.drawBlock(graphics, font, selectedNode.block(), selectedNode.x(), selectedNode.y(), program, true);
             graphics.flush();
         }
+        outlineFailed(graphics, view);
         if (hatSelected) {
             BlockPainter.drawHat(graphics, font, program, view.hatX, view.hatY, true);
             graphics.flush();
@@ -2244,7 +2311,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 }
             } else {
                 ValueBlock<?> value = block.setExternal(setting.key(), false);
-                Object held = value != null && value.valueType() == setting.type() ? value.value(null) : null;
+                Object held = value != null && value.valueType() == setting.type() ? value.preview() : null;
                 if (held != null) {
                     block.setOwnValue(setting, held);
                 }
@@ -2295,7 +2362,8 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         program.info.boxHeight = DialogHud.measure(program);
         ClientPacketDistributor.sendProgram(false, entityId, program.save());
         dirty = false;
-        setStatus(Component.translatable("npc_assembler.editor.saved"), false);
+        saving = true;
+        setStatus(Component.translatable("npc_assembler.editor.saving"), false);
     }
 
     private void test() {

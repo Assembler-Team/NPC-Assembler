@@ -14,7 +14,7 @@ import net.to0pa.npc_assembler.client.api.EditorSkinScreen;
 import net.to0pa.npc_assembler.client.impl.GuiUtil;
 import net.to0pa.npc_assembler.impl.block.Equipment;
 import net.to0pa.npc_assembler.impl.block.ItemData;
-import net.to0pa.npc_assembler.impl.block.ItemSpec;
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;

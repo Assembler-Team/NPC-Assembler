@@ -1,11 +1,10 @@
 package net.to0pa.npc_assembler.impl.block;
 
-import net.minecraft.world.entity.Entity;
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -99,36 +98,28 @@ public final class EditEquipment extends Program {
         }
     }
 
-    // The equipment worn when the block runs: the slots set by Item value blocks replaced.
-    public Equipment equipment(BlockContext context) {
-        if (!hasExternal()) {
-            return equipment;
+    /**
+     * Dresses the NPC. A test always gives back what it wore once the dialog ends.
+     */
+    public static void equip(BlockContext context, LivingEntity npc, Equipment equipment) {
+        if (context.isTest()) {
+            equipUntilEnd(context, npc, equipment);
+        } else {
+            equipment.applyTo(npc);
         }
-        Equipment worn = equipment.copy();
-        for (EquipmentSlot slot : Equipment.SLOTS) {
-            ItemSpec own = equipment.get(slot);
-            ItemSpec item = valueOf(slotSetting(slot), own, context);
-            int count = ItemSpec.clampCount((int) Math.round(valueOf(countSetting(slot), (double) own.count, context)));
-            worn.set(slot, new ItemSpec(item.id, count, item.data == null ? null : item.data.copy()));
-        }
-        return worn;
+    }
+
+    /**
+     * Dresses the NPC until the dialog ends.
+     */
+    public static void equipUntilEnd(BlockContext context, LivingEntity npc, Equipment equipment) {
+        context.data(ORIGINAL_KEY, () -> restoreWhenChatEnds(context, npc));
+        equipment.applyTo(npc);
     }
 
     @Override
     public BlockKind kind() {
         return BlockKinds.EDIT_EQUIPMENT;
-    }
-
-    @Override
-    public BlockResult run(BlockContext context) {
-        Entity npc = context.npc();
-        if (npc instanceof LivingEntity living) {
-            if (valueOf(RESTORE_SETTING, restoreAtEnd, context) || context.isTest()) {
-                context.data(ORIGINAL_KEY, () -> restoreWhenChatEnds(context, living));
-            }
-            equipment(context).applyTo(living);
-        }
-        return BlockResult.next();
     }
 
     private static Equipment restoreWhenChatEnds(BlockContext context, LivingEntity npc) {

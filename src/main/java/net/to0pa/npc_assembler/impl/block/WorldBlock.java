@@ -40,7 +40,7 @@ import java.util.UUID;
  * Base of the World blocks (World interaction, Place block, Destroy block): the NPC acts on the block at
  * {@link #x} {@link #y} {@link #z} (relative to the NPC's home when the program uses relative positions).
  * <p>
- * With {@link #lookAndSwing} the NPC turns to the block and swings its arm. With {@link #restore},
+ * With {@link #lookAndSwing} on the NPC turns to the block and swings its arm. With {@link #restore},
  * everything the block changed (blocks, the NPC's hand and where it looks) goes back to how it was before,
  * {@link #restoreDelay} seconds or ticks after the chat ends. Tests from the editor always restore.
  * The clicks, placing and breaking go through the loader's fake player, holding the NPC's item.
@@ -89,6 +89,25 @@ public abstract class WorldBlock extends Program {
     public int restoreDelayTicks() {
         return restoreDelay * restoreUnit.ticks;
     }
+
+    /**
+     * A position as a program gives it: relative to the NPC's home when the program uses relative positions.
+     */
+    public record Position(double x, double y, double z) {
+        public BlockPos resolve(BlockContext context) {
+            return context.program().info.resolve(toCoordinate(x), toCoordinate(y), toCoordinate(z),
+                    context.source().blockPosition());
+        }
+    }
+
+    /**
+     * @param lookAndSwing whether the NPC turns to the block and swings its arm
+     * @param restore      whether it is all undone once the dialog ends
+     * @param restoreDelay how many ticks after that
+     */
+    public record Options(boolean lookAndSwing, boolean restore, int restoreDelay) {}
+
+    private record Undo(int delayTicks, Runnable action) {}
 
     /**
      * The block's own settings that can be turned external, then the shared ones (position first).
@@ -143,18 +162,8 @@ public abstract class WorldBlock extends Program {
         }
     }
 
-    protected static int toCoordinate(double number) {
+    public static int toCoordinate(double number) {
         return Double.isNaN(number) ? 0 : (int) Math.round(Mth.clamp(number, -30_000_000, 30_000_000));
-    }
-
-    // The shared settings while the block runs: a value block in the setting's hole wins over the menu value.
-    protected final boolean looksAndSwings(BlockContext context) {
-        return valueOf(LOOK_SETTING, lookAndSwing, context);
-    }
-
-    private int restoreDelayTicks(BlockContext context) {
-        return Wait.clampAmount(valueOf(DELAY_SETTING, (double) restoreDelay, context))
-                * valueOf(UNIT_SETTING, restoreUnit, context).ticks;
     }
 
     protected final void writeCommon(ValueOutput output) {
@@ -192,35 +201,6 @@ public abstract class WorldBlock extends Program {
         copy.restoreDelay = restoreDelay;
         copy.restoreUnit = restoreUnit;
         return copyExternals(copy);
-    }
-
-    protected final BlockPos target(BlockContext context) {
-        int x = toCoordinate(valueOf(X_SETTING, (double) this.x, context));
-        int y = toCoordinate(valueOf(Y_SETTING, (double) this.y, context));
-        int z = toCoordinate(valueOf(Z_SETTING, (double) this.z, context));
-        return context.program().info.resolve(x, y, z, context.source().blockPosition());
-    }
-
-    protected final boolean restores(BlockContext context) {
-        return valueOf(RESTORE_SETTING, restore, context) || context.isTest();
-    }
-
-    /**
-     * Turns the NPC to the block and swings its arm (when {@link #lookAndSwing} is on), keeping it looking
-     * there for {@code lookTicks} ticks. Remembers where it looked first when restoring.
-     */
-    protected final void lookAndSwing(BlockContext context, BlockPos pos, int lookTicks) {
-        Entity npc = context.npc();
-        if (!looksAndSwings(context) || npc == null) {
-            return;
-        }
-
-        if (restores(context)) {
-            rememberRotation(context, npc);
-        }
-
-        NpcBehavior.lookAt(npc, Vec3.atCenterOf(pos), lookTicks);
-        swing(npc);
     }
 
     protected static void swing(@Nullable Entity npc) {
@@ -277,15 +257,6 @@ public abstract class WorldBlock extends Program {
         actor.getInventory().clearContent();
     }
 
-    // Remembers the block at pos (and its block entity data) to put it back when restoring.
-    protected final void rememberBlock(BlockContext context, BlockPos pos) {
-        ServerLevel level = context.level();
-        BlockPos at = pos.immutable();
-        BlockState state = level.getBlockState(at);
-        CompoundTag data = blockEntityData(level, at);
-        onRestore(context, () -> restoreBlock(level, at, state, data));
-    }
-
     private static void restoreBlock(ServerLevel level, BlockPos pos, BlockState state, @Nullable CompoundTag data) {
         if (!level.isLoaded(pos)) {
             // wait for the chunk instead of forcing it to load
@@ -315,60 +286,6 @@ public abstract class WorldBlock extends Program {
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
     }
 
-    protected final void rememberHeldItem(BlockContext context) {
-        if (context.npc() instanceof LivingEntity living) {
-            ItemStack held = living.getMainHandItem().copy();
-            onRestore(context, () -> {
-                if (!living.isRemoved()) {
-                    living.setItemSlot(EquipmentSlot.MAINHAND, held.copy());
-                }
-            });
-        }
-    }
-
-    private void rememberRotation(BlockContext context, Entity npc) {
-        float yRot = npc.getYRot();
-        float xRot = npc.getXRot();
-        float headRot = npc.getYHeadRot();
-        float bodyRot = npc instanceof LivingEntity living ? living.yBodyRot : yRot;
-        Rotations headPose = npc instanceof ArmorStand stand ? stand.getHeadPose() : null;
-        onRestore(context, () -> {
-            if (npc.isRemoved()) {
-                return;
-            }
-
-            NpcBehavior.stopLookingAt(npc);
-            npc.setYRot(yRot);
-            npc.setXRot(xRot);
-            npc.setYHeadRot(headRot);
-            if (npc instanceof LivingEntity living) {
-                living.setYBodyRot(bodyRot);
-            }
-
-            if (npc instanceof ArmorStand stand && headPose != null) {
-                stand.setHeadPose(headPose);
-            }
-        });
-    }
-
-    private record Undo(int delayTicks, Runnable action) {}
-
-    // Undo actions run in reverse order once the chat ended, so a spot changed twice ends up as it was first.
-    private void onRestore(BlockContext context, Runnable action) {
-        List<Undo> undos = context.data(RESTORE_KEY, () -> {
-            List<Undo> created = new ArrayList<>();
-            context.onEnd(() -> {
-                for (int i = created.size() - 1; i >= 0; i--) {
-                    WorldRestores.schedule(created.get(i).delayTicks(), created.get(i).action());
-                }
-            });
-
-            return created;
-        });
-
-        undos.add(new Undo(restoreDelayTicks(context), action));
-    }
-
     private static CompoundTag saveBlockEntity(BlockEntity blockEntity, ServerLevel level) {
         //? if >=1.21 {
         return blockEntity.saveWithFullMetadata(level.registryAccess());
@@ -383,5 +300,100 @@ public abstract class WorldBlock extends Program {
         //?} else {
         /*blockEntity.load(data);
          *///?}
+    }
+
+    /**
+     * One use of a World block while the program runs.
+     */
+    protected static final class Action {
+        final BlockContext context;
+        final ServerLevel level;
+        final BlockPos pos;
+        final boolean looksAndSwings;
+        // tests from the editor always restore
+        final boolean restores;
+        private final int restoreDelay;
+
+        Action(BlockContext context, Position position, Options options) {
+            this.context = context;
+            this.level = context.level();
+            this.pos = position.resolve(context);
+            this.looksAndSwings = options.lookAndSwing();
+            this.restores = options.restore() || context.isTest();
+            this.restoreDelay = options.restoreDelay();
+        }
+
+        /**
+         * Turns the NPC to the block and swings its arm, keeping it looking there for {@code lookTicks} ticks.
+         * Remembers where it looked first when restoring.
+         */
+        void lookAndSwing(int lookTicks) {
+            Entity npc = context.npc();
+            if (!looksAndSwings || npc == null) {
+                return;
+            }
+            if (restores) {
+                rememberRotation(npc);
+            }
+            NpcBehavior.lookAt(npc, Vec3.atCenterOf(pos), lookTicks);
+            swing(npc);
+        }
+
+        // Remembers the block at a position (and its block entity data) to put it back when restoring.
+        void rememberBlock(BlockPos position) {
+            ServerLevel level = this.level;
+            BlockPos at = position.immutable();
+            BlockState state = level.getBlockState(at);
+            CompoundTag data = blockEntityData(level, at);
+            onRestore(() -> restoreBlock(level, at, state, data));
+        }
+
+        void rememberHeldItem() {
+            if (context.npc() instanceof LivingEntity living) {
+                ItemStack held = living.getMainHandItem().copy();
+                onRestore(() -> {
+                    if (!living.isRemoved()) {
+                        living.setItemSlot(EquipmentSlot.MAINHAND, held.copy());
+                    }
+                });
+            }
+        }
+
+        private void rememberRotation(Entity npc) {
+            float yRot = npc.getYRot();
+            float xRot = npc.getXRot();
+            float headRot = npc.getYHeadRot();
+            float bodyRot = npc instanceof LivingEntity living ? living.yBodyRot : yRot;
+            Rotations headPose = npc instanceof ArmorStand stand ? stand.getHeadPose() : null;
+            onRestore(() -> {
+                if (npc.isRemoved()) {
+                    return;
+                }
+                NpcBehavior.stopLookingAt(npc);
+                npc.setYRot(yRot);
+                npc.setXRot(xRot);
+                npc.setYHeadRot(headRot);
+                if (npc instanceof LivingEntity living) {
+                    living.setYBodyRot(bodyRot);
+                }
+                if (npc instanceof ArmorStand stand && headPose != null) {
+                    stand.setHeadPose(headPose);
+                }
+            });
+        }
+
+        // Undo actions run in reverse order once the chat ended, so a spot changed twice ends up as it was first.
+        private void onRestore(Runnable action) {
+            List<Undo> undos = context.data(RESTORE_KEY, () -> {
+                List<Undo> created = new ArrayList<>();
+                context.onEnd(() -> {
+                    for (int i = created.size() - 1; i >= 0; i--) {
+                        WorldRestores.schedule(created.get(i).delayTicks(), created.get(i).action());
+                    }
+                });
+                return created;
+            });
+            undos.add(new Undo(restoreDelay, action));
+        }
     }
 }

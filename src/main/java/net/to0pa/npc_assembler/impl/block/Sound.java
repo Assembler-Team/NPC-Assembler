@@ -10,7 +10,6 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -135,14 +134,12 @@ public final class Sound extends Program {
         return copyExternals(new Sound(id, sound, volume, pitch, target));
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
-        String sound = valueOf(SOUND_SETTING, this.sound, context);
-        float volume = clampVolume(valueOf(VOLUME_SETTING, (double) this.volume, context).floatValue());
-        float pitch = clampPitch(valueOf(PITCH_SETTING, (double) this.pitch, context).floatValue());
+    public static void play(BlockContext context, String sound, float volumeGiven, float pitchGiven, Target target) {
+        float volume = clampVolume(volumeGiven);
+        float pitch = clampPitch(pitchGiven);
         ResourceLocation key = sound == null ? null : ResourceLocation.tryParse(sound.trim().toLowerCase(Locale.ROOT));
         if (key == null) {
-            return BlockResult.next();
+            return;
         }
         // sounds only listed in a sounds.json have no registered event: make one for the id
         SoundEvent event;
@@ -158,7 +155,6 @@ public final class Sound extends Program {
         } else {
             context.player().playNotifySound(event, SoundSource.NEUTRAL, volume, pitch);
         }
-        return BlockResult.next();
     }
 
 }

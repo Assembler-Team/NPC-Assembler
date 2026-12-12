@@ -19,7 +19,7 @@ public abstract class LivingEntityMixin {
         if (self.level().isClientSide) {
             NpcBehavior.tickClient(self);
         } else if (NpcHolder.isNpc(self)) {
-            NpcHolder.get(self).ifPresent(program -> NpcBehavior.tick(self, program.info));
+            NpcHolder.get(self).ifPresent(program -> NpcBehavior.tick(self, program.info()));
         }
     }
 

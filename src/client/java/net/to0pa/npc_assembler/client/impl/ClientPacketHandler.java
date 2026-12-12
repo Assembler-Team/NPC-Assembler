@@ -1,6 +1,9 @@
 package net.to0pa.npc_assembler.client.impl;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundProgramError;
+import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundSaveResult;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -22,6 +25,8 @@ import org.jetbrains.annotations.ApiStatus;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import net.to0pa.npc_assembler.api.NpcProgram;
+import java.util.Optional;
 
 @ApiStatus.Internal
 public final class ClientPacketHandler {
@@ -38,6 +43,8 @@ public final class ClientPacketHandler {
         register(ClientboundItemPopup.TYPE, packet -> ItemPopup.show(packet.kind(), packet.item()));
         register(ClientboundLargePart.TYPE, LargePayloads::onClientboundPart);
         register(ClientboundNpcLook.TYPE, ClientPacketHandler::npcLook);
+        register(ClientboundProgramError.TYPE, ClientPacketHandler::programError);
+        register(ClientboundSaveResult.TYPE, ClientPacketHandler::saveResult);
         register(ClientboundSyncSoundPacks.TYPE, packet -> SoundPacks.reload(packet.soundPacks()));
         register(ClientboundSyncThemes.TYPE, packet -> Themes.reload(packet.themes()));
     }
@@ -48,12 +55,16 @@ public final class ClientPacketHandler {
     }
 
     public static void openEditor(ClientboundOpenEditor packet) {
-        EditorScreen screen = new EditorScreen(packet.entityId(), packet.program());
+        NpcProgram program = packet.npc().program();
+        EditorScreen screen = new EditorScreen(packet.entityId(), program);
         screen.setTemplates(packet.templates());
+        if (!packet.npc().hasBlocks()) {
+            screen.warnNotBlocks();
+        }
         Minecraft.getInstance().setScreen(screen);
         // unknown blocks the server knows but this client doesn't would fail to decode loudly, so warn on the action bar instead
         Set<String> missingOnClient = new TreeSet<>();
-        packet.program().forEachBlock(block -> {
+        program.forEachBlock(block -> {
             if (block instanceof Unknown unknown && !packet.unknownOnServer().contains(unknown.type())) {
                 missingOnClient.add(unknown.type());
             }
@@ -62,6 +73,23 @@ public final class ClientPacketHandler {
             Minecraft.getInstance().player.displayClientMessage(
                     Component.translatable("npc_assembler.message.unknown_blocks", String.join(", ", missingOnClient)), true);
         }
+    }
+
+    public static void programError(ClientboundProgramError packet) {
+        openEditor().ifPresent(editor -> editor.showError(packet));
+    }
+
+    public static void saveResult(ClientboundSaveResult packet) {
+        openEditor().ifPresent(editor -> editor.showSaveResult(packet));
+    }
+
+    // the editor is open, or waits behind the chat its Test button started
+    private static Optional<EditorScreen> openEditor() {
+        Screen screen = Minecraft.getInstance().screen;
+        if (screen == null) {
+            screen = ClientDialog.screenBehind().orElse(null);
+        }
+        return screen instanceof EditorScreen editor ? Optional.of(editor) : Optional.empty();
     }
 
     public static void npcLook(ClientboundNpcLook packet) {

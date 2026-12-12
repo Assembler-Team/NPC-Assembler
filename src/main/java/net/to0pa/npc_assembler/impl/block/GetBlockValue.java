@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 // Block value block "Get block at": the block at x y z (relative to the NPC's home when the program uses relative
 // positions, like the World blocks). Its x, y and z share one coin: turned external, the block shows three Number
@@ -87,21 +89,15 @@ public final class GetBlockValue extends InlineValue<ItemSpec> {
         }
     }
 
-    @Override
-    public @Nullable ItemSpec value(@Nullable BlockContext context) {
-        if (context == null) {
-            return null; // no world to look at outside a running program
-        }
-        int bx = WorldBlock.toCoordinate(valueOf(X_SETTING, (double) x, context));
-        int by = WorldBlock.toCoordinate(valueOf(Y_SETTING, (double) y, context));
-        int bz = WorldBlock.toCoordinate(valueOf(Z_SETTING, (double) z, context));
-        BlockPos pos = context.program().info.resolve(bx, by, bz, context.source().blockPosition());
+    /**
+     * The id of the block there, empty when it is not loaded: looking does not load chunks.
+     */
+    public static Optional<String> blockAt(BlockContext context, WorldBlock.Position position) {
+        BlockPos pos = position.resolve(context);
         ServerLevel level = context.level();
-        if (!level.isLoaded(pos)) {
-            return null; // don't load chunks just to look
-        }
-        String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
-        return new ItemSpec(id, 1, null);
+        return level.isLoaded(pos)
+                ? Optional.of(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString())
+                : Optional.empty();
     }
 
     @Override

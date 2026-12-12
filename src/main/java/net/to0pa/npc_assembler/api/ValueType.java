@@ -1,26 +1,74 @@
 package net.to0pa.npc_assembler.api;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
  * The kind of value an external setting takes and a {@link ValueBlock} gives (a number, true/false, ...).
  * A value block fits in a setting's hole only when both use the same type (compared by identity).
- * Addons make their own with {@code new ValueType<>("mymod:color")}.
+ * Addons make their own with {@code new ValueType<>("mymod:color")}, or with {@link #saved} when a setting should
+ * be able to hold one.
  */
 public final class ValueType<T> {
     public static final ValueType<Double> NUMBER = new ValueType<>("number");
     public static final ValueType<Boolean> BOOLEAN = new ValueType<>("boolean");
     public static final ValueType<String> TEXT = new ValueType<>("text");
 
+    /**
+     * An item and an amount. A function gets it as an {@link net.minecraft.world.item.ItemStack}.
+     */
+    public static final ValueType<ItemSpec> ITEM = new ValueType<>("item");
+    /**
+     * A block, picked as its item.
+     */
+    public static final ValueType<ItemSpec> BLOCK = new ValueType<>("block");
+    /**
+     * An entity. It exists only while a program runs, so no setting can hold one.
+     */
+    public static final ValueType<Entity> ENTITY = new ValueType<>("entity");
+
     private final String name;
+    private @Nullable Codec<T> codec;
     private @Nullable Function<T, ? extends ValueBlock<T>> blockMaker;
     private @Nullable BlockKind blockKind;
 
     public ValueType(String name) {
         this.name = name;
+    }
+
+    /**
+     * A type of an addon whose values can be saved in a program, so a block's setting can hold one. Make it once,
+     * during mod setup, and keep the name and what the codec reads as they are once programs use them. The codec
+     * gets no registries.
+     *
+     * <pre>{@code
+     * public static final ValueType<Region> REGION = ValueType.saved("mymod:region", Region.CODEC);
+     * }</pre>
+     *
+     * @param name namespaced, like {@code mymod:region}
+     * @throws IllegalArgumentException when the name is taken or has no namespace
+     */
+    public static <T> ValueType<T> saved(String name, Codec<T> codec) {
+        if (name.indexOf(':') < 0) {
+            throw new IllegalArgumentException("A saved value type needs a namespaced name, not " + name);
+        }
+        ValueType<T> type = new ValueType<>(name);
+        type.codec = codec;
+        AddonFunctions.register(type);
+        return type;
+    }
+
+    /**
+     * How values of this type are saved in a program, for types made with {@link #saved}.
+     */
+    public Optional<Codec<T>> codec() {
+        return Optional.ofNullable(codec);
     }
 
     /**

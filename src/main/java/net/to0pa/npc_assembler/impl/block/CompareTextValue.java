@@ -2,7 +2,6 @@ package net.to0pa.npc_assembler.impl.block;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.util.StringRepresentable;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -10,7 +9,6 @@ import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import net.to0pa.npc_assembler.impl.util.RichText;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -78,8 +76,8 @@ public final class CompareTextValue extends InlineValue<Boolean> {
     }
 
     @Override
-    public Boolean value(@Nullable BlockContext context) {
-        return comparison.test(RichText.plain(valueOf(FIRST, "", context)), RichText.plain(valueOf(SECOND, "", context)));
+    public Boolean preview() {
+        return comparison.test(RichText.plain(previewOf(FIRST, "")), RichText.plain(previewOf(SECOND, "")));
     }
 
     @Override

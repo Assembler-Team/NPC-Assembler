@@ -5,9 +5,10 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
+import net.to0pa.npc_assembler.impl.server.Authoring;
 import net.to0pa.npc_assembler.impl.util.KeyText;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -23,12 +24,12 @@ public final class CopyProgramTool {
     private CopyProgramTool() {}
 
     public static Optional<CompoundTag> pick(ServerPlayer player, Entity source) {
-        Optional<NpcProgram> program = NpcHolder.get(source);
+        Optional<CompiledNpc> program = NpcHolder.get(source);
         if (program.isEmpty()) {
             player.displayClientMessage(Component.translatable("npc_assembler.message.not_npc"), true);
             return Optional.empty();
         }
-        String name = nameOf(source, program.get());
+        String name = nameOf(source, program.get().info());
         CompoundTag data = new CompoundTag();
         data.putString(NpcTool.NAME_KEY, name);
         data.put(PROGRAM_KEY, program.get().save());
@@ -41,32 +42,30 @@ public final class CopyProgramTool {
             player.displayClientMessage(Component.translatable("npc_assembler.message.pick_npc_first", KeyText.icon("mouse_right")), true);
             return;
         }
-        NpcProgram copied = NpcProgram.load(data.getCompound(PROGRAM_KEY));
-        NpcProgram program = NpcHolder.get(target).map(NpcProgram::copy).orElseGet(() -> fresh(target));
-        program.script = copied.script;
-        program.loose = copied.loose;
-        program.baseX = copied.baseX;
-        program.baseY = copied.baseY;
-        // how Walk positions are read belongs with the blocks, so they keep working around the new home
-        program.info.relative = copied.info.relative;
-        if (!program.info.hasHome) {
-            program.info.setHome(target.getBlockX(), target.getBlockY(), target.getBlockZ());
+        CompiledNpc copied = CompiledNpc.load(data.getCompound(PROGRAM_KEY));
+        if (!Authoring.allows(player, copied)) {
+            return;
         }
-        NpcHolder.set(target, program);
+        NpcInfo info = NpcHolder.get(target).map(npc -> npc.copy().info()).orElseGet(() -> fresh(target));
+        // how Walk positions are read belongs with the blocks, so they keep working around the new home
+        info.relative = copied.info().relative;
+        if (!info.hasHome) {
+            info.setHome(target.getBlockX(), target.getBlockY(), target.getBlockZ());
+        }
+        NpcHolder.set(target, copied.withInfo(info));
         // use counters are keyed on block ids, which came along with the copy
-        NpcHolder.resetUses(target);
-        player.displayClientMessage(Component.translatable(KEY + ".done", data.getString(NpcTool.NAME_KEY), nameOf(target, program)), true);
+        NpcHolder.resetMemory(target);
+        player.displayClientMessage(Component.translatable(KEY + ".done", data.getString(NpcTool.NAME_KEY), nameOf(target, info)), true);
     }
 
     // Info for an entity that was not an NPC yet, like the editor makes when it first opens one.
-    private static NpcProgram fresh(Entity target) {
-        NpcProgram program = new NpcProgram();
-        program.info = new NpcInfo();
-        program.info.name = target.getName().getString();
-        return program;
+    private static NpcInfo fresh(Entity target) {
+        NpcInfo info = new NpcInfo();
+        info.name = target.getName().getString();
+        return info;
     }
 
-    private static String nameOf(Entity entity, NpcProgram program) {
-        return program.info.name.isBlank() ? entity.getName().getString() : program.info.name;
+    private static String nameOf(Entity entity, NpcInfo info) {
+        return info.name.isBlank() ? entity.getName().getString() : info.name;
     }
 }

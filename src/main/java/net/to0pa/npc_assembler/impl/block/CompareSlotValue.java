@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
@@ -61,14 +62,24 @@ public final class CompareSlotValue extends InlineValue<Boolean> {
 
     @SuppressWarnings("unchecked")
     @Override
-    public Boolean value(@Nullable BlockContext context) {
+    public Boolean preview() {
         List<ExternalSetting<?>> settings = externalSettings();
-        ItemSpec a = valueOf((ExternalSetting<ItemSpec>) settings.get(0), null, context);
-        ItemSpec b = valueOf((ExternalSetting<ItemSpec>) settings.get(1), null, context);
-        if (a == null || b == null || !Trade.sameId(a.id, b.id)) {
+        ItemSpec a = previewOf((ExternalSetting<ItemSpec>) settings.get(0), null);
+        ItemSpec b = previewOf((ExternalSetting<ItemSpec>) settings.get(1), null);
+        if (a == null || b == null) {
             return false;
         }
-        if (!items || !checkData || (a.data == null && b.data == null)) {
+        return items && checkData ? sameItemAndData(a, b, null) : Trade.sameId(a.id, b.id);
+    }
+
+    /**
+     * Whether two items are the same one with the same data.
+     */
+    public static boolean sameItemAndData(ItemSpec a, ItemSpec b, @Nullable BlockContext context) {
+        if (!Trade.sameId(a.id, b.id)) {
+            return false;
+        }
+        if (a.data == null && b.data == null) {
             return true;
         }
         if (context == null) {

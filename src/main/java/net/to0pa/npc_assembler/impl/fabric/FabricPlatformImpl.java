@@ -42,6 +42,7 @@ import org.jspecify.annotations.Nullable;
 import com.mojang.serialization.Codec;
 import java.util.Locale;
 import java.util.Optional;
+import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -54,6 +55,11 @@ import net.to0pa.npc_assembler.impl.attachment.Attachment;
 
 @ApiStatus.Internal
 public class FabricPlatformImpl implements Platform {
+    @Override
+    public Path configDir() {
+        return FabricLoader.getInstance().getConfigDir();
+    }
+
     @Override
     public boolean isDevelopmentEnvironment() {
         return FabricLoader.getInstance().isDevelopmentEnvironment();

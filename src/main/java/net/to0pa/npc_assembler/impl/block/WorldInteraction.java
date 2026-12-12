@@ -9,7 +9,6 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
@@ -61,34 +60,32 @@ public final class WorldInteraction extends WorldBlock {
         return BlockKinds.WORLD_INTERACTION;
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
-        ServerLevel level = context.level();
-        BlockPos pos = target(context);
+    /**
+     * Right or left clicks a block, holding what the NPC holds.
+     */
+    public static void interact(BlockContext context, Position position, Options options, Click click) {
+        Action action = new Action(context, position, options);
+        ServerLevel level = action.level;
+        BlockPos pos = action.pos;
         if (!level.isLoaded(pos)) {
-            return BlockResult.next();
+            return;
         }
-
         Direction side = sideFacing(context, pos);
-        if (restores(context)) {
-            rememberBlock(context, pos);
+        if (action.restores) {
+            action.rememberBlock(pos);
             if (click == Click.RIGHT) {
-                rememberBlock(context, pos.relative(side)); // where a held block would be placed
+                action.rememberBlock(pos.relative(side)); // where a held block would be placed
             }
-
-            rememberHeldItem(context);
+            action.rememberHeldItem();
         }
-
-        lookAndSwing(context, pos, LOOK_TICKS);
+        action.lookAndSwing(LOOK_TICKS);
         ServerPlayer actor = actor(context, pos);
-        if (click == Click.RIGHT) {
-            actor.gameMode.useItemOn(actor, level, actor.getMainHandItem(), InteractionHand.MAIN_HAND, hitOn(pos, side));
-        } else {
+        if (click == Click.LEFT) {
             level.getBlockState(pos).attack(level, pos, actor);
+        } else {
+            actor.gameMode.useItemOn(actor, level, actor.getMainHandItem(), InteractionHand.MAIN_HAND, hitOn(pos, side));
         }
-
         giveBack(context, actor);
-        return BlockResult.next();
     }
 
     @Override

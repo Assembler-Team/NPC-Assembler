@@ -3,11 +3,9 @@ package net.to0pa.npc_assembler.impl.block;
 import com.mojang.serialization.Codec;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -100,21 +98,16 @@ public final class Command extends Program {
         return new Command(null, new ArrayList<>(List.of("say Hello ${player}")), RunAs.SERVER);
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
+    /**
+     * Runs commands, one per line, with full permissions. Stops when one of them ends the dialog.
+     */
+    public static void perform(BlockContext context, String commands, RunAs runAs) {
         MinecraftServer server = context.server();
-        ServerPlayer player = context.player();
-        CommandSourceStack source;
-        if (runAs == RunAs.PLAYER) {
-            source = player.createCommandSourceStack();
-        } else {
-            source = server.createCommandSourceStack().withPosition(context.source().position()).withLevel(context.level());
-        }
+        CommandSourceStack source = runAs == RunAs.PLAYER
+                ? context.player().createCommandSourceStack()
+                : server.createCommandSourceStack().withPosition(context.source().position()).withLevel(context.level());
         source = source.withPermission(4).withSuppressedOutput();
-        List<String> commands = isExternal(COMMANDS_SETTING.key())
-                ? lines(valueOf(COMMANDS_SETTING, String.join("\n", this.commands), context))
-                : this.commands;
-        for (String raw : commands) {
+        for (String raw : lines(commands)) {
             String command = raw.trim();
             if (command.isEmpty()) {
                 continue;
@@ -127,7 +120,6 @@ public final class Command extends Program {
                 break; // a command ended the dialog (for example /dialog end)
             }
         }
-        return BlockResult.next();
     }
 
 }

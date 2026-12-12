@@ -4,12 +4,10 @@ import net.minecraft.network.chat.Component;
 import net.to0pa.npc_assembler.api.*;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
-import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundItemPopup;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 // Checks the player carries items (and can take them). Outputs: OK (given), not OK, already done.
 @ApiStatus.Internal
@@ -139,39 +137,6 @@ public final class ItemRequest extends Program {
     @Override
     public Component branchLabel(int index) {
         return Component.translatable("npc_assembler.editor.branch." + LABELS[index]);
-    }
-
-    @Override
-    public BlockResult run(BlockContext context) {
-        if (Reward.limitOf(this, LIMIT_SETTING, limit, context).reached(context, id)) {
-            return BlockResult.branch(Output.DONE);
-        }
-        ItemSpec item = Reward.itemOf(this, ITEM_SETTING, COUNT_SETTING, this.item, context);
-        if (item.countIn(context.player()) < item.count) {
-            ClientboundItemPopup.send(context.player(), ClientboundItemPopup.Kind.MISSING, item);
-            return BlockResult.branch(Output.NOT_OK);
-        }
-        ClientboundItemPopup.send(context.player(), ClientboundItemPopup.Kind.HAS_ITEMS, item);
-        if (!valueOf(CONSUME_SETTING, consume, context)) {
-            context.addUse(id);
-            return BlockResult.branch(Output.OK);
-        }
-        String name = item.name(context.level().registryAccess());
-        String question = context.fillText(valueOf(CONFIRM_SETTING, confirmText, context),
-                Map.of("amount", Integer.toString(item.count), "item", name));
-        List<String> answers = List.of(context.fillText(valueOf(YES_SETTING, confirmYes, context)),
-                context.fillText(valueOf(NO_SETTING, confirmNo, context)));
-        return BlockResult.ask(question, answers, answer -> {
-            // checked again: the items may have moved since the question was asked
-            if (answer == 0 && !context.isFinished() && item.takeFrom(context.player())) {
-                context.addUse(id);
-                return BlockResult.branch(Output.OK);
-            }
-            if (answer == 0 && !context.isFinished()) {
-                ClientboundItemPopup.send(context.player(), ClientboundItemPopup.Kind.MISSING, item);
-            }
-            return BlockResult.branch(Output.NOT_OK);
-        });
     }
 
     @Override

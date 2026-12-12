@@ -1,9 +1,7 @@
 package net.to0pa.npc_assembler.impl.block;
 
 import net.minecraft.util.Mth;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.Program;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
@@ -70,11 +68,6 @@ public final class RandomOutput extends Program {
         if (canRemoveOutput()) {
             branches.remove(branches.size() - 1);
         }
-    }
-
-    @Override
-    public BlockResult run(BlockContext context) {
-        return BlockResult.branch(context.level().getRandom().nextInt(branches.size()));
     }
 
     @Override

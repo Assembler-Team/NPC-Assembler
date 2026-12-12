@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderLookup;
@@ -10,7 +11,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.Program;
@@ -306,32 +306,6 @@ public final class Trade extends Program {
 
     private static int clampUses(double uses) {
         return Mth.clamp((int) Math.round(uses), 1, MAX_USES);
-    }
-
-    // The trades as offered when the block runs: items and uses set by value blocks replaced.
-    public List<Offer> offers(@Nullable BlockContext context) {
-        if (!hasExternal()) {
-            return trades;
-        }
-        List<Offer> offers = new ArrayList<>();
-        for (int i = 0; i < trades.size(); i++) {
-            Offer trade = trades.get(i).copy();
-            if (i < MAX_TRADES) {
-                trade.maxUses = clampUses(valueOf(usesSetting(i), (double) trade.maxUses, context));
-                for (Slot slot : Slot.values()) {
-                    ExternalSetting<ItemSpec> setting = itemSetting(i, slot);
-                    ItemSpec item = valueOf(setting, null, context);
-                    if (item != null) {
-                        trade.setId(slot, item.id);
-                        trade.data[slot.ordinal()] = item.data == null ? null : item.data.copy();
-                    }
-                    double count = valueOf(countSetting(i, slot), (double) trade.count(slot), context);
-                    trade.setCount(slot, (int) Math.round(Math.max(1, Math.min(MAX_COUNT, count))));
-                }
-            }
-            offers.add(trade);
-        }
-        return offers;
     }
 
     // Before trade index is removed: its value blocks go, the next trades' move up with them.

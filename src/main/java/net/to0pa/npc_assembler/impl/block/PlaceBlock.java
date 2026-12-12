@@ -1,5 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.to0pa.npc_assembler.api.ItemSpec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -18,7 +19,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.BlockResult;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
@@ -93,24 +93,33 @@ public final class PlaceBlock extends WorldBlock {
         return BlockKinds.PLACE_BLOCK;
     }
 
-    @Override
-    public BlockResult run(BlockContext context) {
-        ServerLevel level = context.level();
-        BlockPos pos = target(context);
-        if (!level.isLoaded(pos)) {
-            return BlockResult.next();
-        }
+    /**
+     * @param what       an item, or a block without one
+     * @param useHeldItem place what the NPC holds instead
+     * @param replace     whether a block already there is taken out
+     */
+    public record Placement(ItemSpec what, boolean useHeldItem, boolean replace) {}
 
+    /**
+     * Places a block, with what the NPC holds or with {@code what}: an item, or a block without one.
+     */
+    public static void place(BlockContext context, Position position, Options options, Placement placement) {
+        ItemSpec what = placement.what();
+        Action action = new Action(context, position, options);
+        ServerLevel level = action.level;
+        BlockPos pos = action.pos;
+        if (!level.isLoaded(pos)) {
+            return;
+        }
         ItemStack stack;
         BlockState withoutItem = null;
-        if (valueOf(HELD_SETTING, useHeldItem, context)) {
+        if (placement.useHeldItem()) {
             stack = heldItem(context).copyWithCount(1);
         } else {
-            ItemSpec chosen = valueOf(BLOCK_SETTING, block, context);
-            stack = chosen.stack(level.registryAccess()).copyWithCount(1);
+            stack = what.stack(level.registryAccess()).copyWithCount(1);
             if (!(stack.getItem() instanceof BlockItem)) {
                 // a block id from a Block value block: its item (wall torch -> torch), or the block itself
-                Block named = namedBlock(chosen.id);
+                Block named = namedBlock(what.id);
                 if (named != null && named.asItem() instanceof BlockItem) {
                     stack = new ItemStack(named.asItem());
                 } else if (named != null && !named.defaultBlockState().isAir()) {
@@ -119,37 +128,35 @@ public final class PlaceBlock extends WorldBlock {
             }
         }
         if (withoutItem == null && !(stack.getItem() instanceof BlockItem)) {
-            return BlockResult.next();
+            return;
         }
-
         boolean occupied = !level.getBlockState(pos).canBeReplaced();
-        if (occupied && !valueOf(REPLACE_SETTING, replace, context)) {
-            return BlockResult.next();
+        if (occupied && !placement.replace()) {
+            return;
         }
-
-        boolean restoring = restores(context);
-        if (restoring) {
-            rememberBlock(context, pos);
+        if (action.restores) {
+            action.rememberBlock(pos);
         }
-
-        lookAndSwing(context, pos, LOOK_TICKS);
+        action.lookAndSwing(LOOK_TICKS);
         if (withoutItem != null) {
             level.setBlock(pos, withoutItem, Block.UPDATE_ALL); // no item to place it with (water, fire...)
-            return BlockResult.next();
+            return;
         }
-
         ServerPlayer actor = actor(context, pos);
         actor.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockPlaceContext placing = new BlockPlaceContext(actor, InteractionHand.MAIN_HAND, stack,
                 hitOn(pos, sideFacing(context, pos)));
         if (occupied) {
-            replaceWith(level, pos, stack, placing, restoring);
+            replaceWith(level, pos, stack, placing, action.restores);
         } else {
             stack.useOn(placing); // through the stack, so the loader's block place event fires
         }
-
         actor.getInventory().clearContent();
-        return BlockResult.next();
+    }
+
+    // What a block id stands for, to be given to place().
+    public static ItemSpec named(String blockId) {
+        return new ItemSpec(blockId, 1, null);
     }
 
     // Takes the old block out without updating its neighbors, and puts it back if the new one can't be placed.

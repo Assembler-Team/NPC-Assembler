@@ -16,6 +16,9 @@ import java.util.zip.GZIPOutputStream;
 
 @ApiStatus.Internal
 public final class Packets {
+    // the biggest program the editor can send, counted as the memory it takes: some 75000 blocks
+    private static final long MAX_PROGRAM_NBT_BYTES = 32L << 20;
+
     private Packets() {}
 
     public static byte[] compress(CompoundTag tag) {
@@ -32,9 +35,9 @@ public final class Packets {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(
                 new GZIPInputStream(new ByteArrayInputStream(data))))) {
             //? if >=1.21 {
-            return NbtIo.read(in, NbtAccounter.create(8L << 20));
+            return NbtIo.read(in, NbtAccounter.create(MAX_PROGRAM_NBT_BYTES));
             //?} else {
-            /*return NbtIo.read(in, new NbtAccounter(8L << 20));
+            /*return NbtIo.read(in, new NbtAccounter(MAX_PROGRAM_NBT_BYTES));
              *///?}
         }
     }
@@ -44,6 +47,8 @@ public final class Packets {
         List<CustomPacketPayload.Type<?>> types = List.of(ClientboundOpenEditor.TYPE, ClientboundShowDialog.TYPE,
                 ClientboundCloseDialog.TYPE, ClientboundSpawnParticles.TYPE, ClientboundItemPopup.TYPE,
                 ClientboundLargePart.TYPE, ClientboundNpcLook.TYPE, ClientboundSyncSoundPacks.TYPE, ClientboundSyncThemes.TYPE,
+                ClientboundProgramError.TYPE,
+                ClientboundSaveResult.TYPE,
                 ServerboundProgram.TYPE, ServerboundRemoveNpc.TYPE, ServerboundChooseAnswer.TYPE,
                 ServerboundExitDialog.TYPE, ServerboundLargePart.TYPE, ServerboundSetWandMode.TYPE);
         NpcAssembler.LOGGER.debug("Registered {} packets", types.size());

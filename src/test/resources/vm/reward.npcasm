@@ -1,0 +1,29 @@
+; A greeting with the answers Gift (once per player) and Bye, using the mod's host functions.
+.entry interact main
+
+.func main
+    LOADK r2, "Hey, ${player}"
+    PACK r1, r2, 1                              ; the pages
+    LOADK r3, "Gift"
+    LOADK r4, "Bye"
+    PACK r2, r3, 2                              ; the answers
+    HOST r0, npc_assembler:dialog.show/2        ; suspends; a call reads its arguments from r1 on
+    SWITCH r0, [gift, bye]
+    HALT
+gift:
+    LOADK r1, "reward#7"                        ; the block's id names the key
+    HOST r0, npc_assembler:memory.get/1
+    JMPIF r0, done                              ; already claimed
+    LOADK r1, host(npc:item, "{id:\"minecraft:diamond\",count:3}")
+    HOST r0, npc_assembler:inv.give/1
+    LOADK r1, "reward#7"
+    HOST r0, npc_assembler:memory.add/1
+    HALT
+bye:
+    LOADI r1, 3
+    HOST r0, npc_assembler:wait.ticks/1         ; suspends
+    LOADK r2, "See you"
+    PACK r1, r2, 1
+    HOST r0, npc_assembler:dialog.show/1        ; no answers: gives nil once read
+done:
+    HALT

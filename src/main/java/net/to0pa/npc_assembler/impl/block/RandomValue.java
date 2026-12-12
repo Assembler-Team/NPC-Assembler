@@ -1,7 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
 import net.minecraft.network.chat.Component;
-import net.to0pa.npc_assembler.api.BlockContext;
 import net.to0pa.npc_assembler.api.BlockKind;
 import net.to0pa.npc_assembler.api.ExternalSetting;
 import net.to0pa.npc_assembler.api.ValueType;
@@ -84,9 +83,9 @@ public final class RandomValue extends InlineValue<Double> {
     }
 
     @Override
-    public Double value(@Nullable BlockContext context) {
-        long a = clamp(valueOf(MIN, (double) min, context));
-        long b = clamp(valueOf(MAX, (double) max, context));
+    public Double preview() {
+        long a = clamp(previewOf(MIN, (double) min));
+        long b = clamp(previewOf(MAX, (double) max));
         long low = Math.min(a, b);
         long high = Math.max(a, b);
         // nextLong's bound is exclusive: + 1 includes the max

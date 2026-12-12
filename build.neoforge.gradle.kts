@@ -25,6 +25,9 @@ val compatibleVersions: List<String> = sc.properties.rawOrNull("mod", "mc_releas
 
 dependencies {
     compileOnly("org.jspecify:jspecify:1.0.0")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
 }
 
 // Adds the `client` source set used by Fabric to the main sources.
@@ -74,6 +77,10 @@ fletchingTable {
         accessTransformer = "META-INF/neoforge.cfg"
         validateWith(":${sc.current.parsed}-fabric:validateAccessWidener")
     }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 
 java {

@@ -13,6 +13,7 @@ import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.impl.block.SetVariable;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
@@ -24,6 +25,7 @@ import net.to0pa.npc_assembler.client.api.BlockEditor;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.impl.GuiUtil;
 import net.to0pa.npc_assembler.client.impl.Slice;
+import net.to0pa.npc_assembler.client.impl.SelectedTextures;
 import net.to0pa.npc_assembler.impl.block.Dialog;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
@@ -74,7 +76,6 @@ public final class BlockPainter {
     static HoleShape holeShape(ValueType<?> type) {
         return EditorLayout.pointy(type) ? POINTY_HOLE : ROUND_HOLE;
     }
-    private static final Map<ResourceLocation, ResourceLocation> SELECTED = new HashMap<>();
 
     private BlockPainter() {}
 
@@ -214,6 +215,19 @@ public final class BlockPainter {
         }
     }
 
+    // while true, the selected look is the multi-selection's blue outline instead of the white one
+    private static boolean blue;
+
+    // A block of the multi-selection (Shift / Ctrl + click): drawn with a blue outline.
+    static void drawBlockBlue(GuiGraphics graphics, Font font, Program block, int x, int y, NpcProgram program) {
+        blue = true;
+        try {
+            drawBlock(graphics, font, block, x, y, program, true);
+        } finally {
+            blue = false;
+        }
+    }
+
     static void drawBlock(GuiGraphics graphics, Font font, Program block, int x, int y, NpcProgram program, boolean selected) {
         Theme theme = Theme.get();
         if (block instanceof ValueBlock<?> value) {
@@ -265,7 +279,9 @@ public final class BlockPainter {
         BlockEditor<Program> editor = BlockEditors.of(block);
         graphics.drawString(font, title, x + 6, y + EditorLayout.TEXT_Y, editor.textColor(theme), theme.blockTextShadow != 0);
         // the summary repeats the settings, so it is hidden once a setting is external (its value is on the block)
-        String summary = block.hasExternal() ? "" : summary(block, program);
+        // (Set variable: its value hole is always there, so its name shows unless the name is external too)
+        boolean hidden = block instanceof SetVariable set ? set.hasExternalName() : block.hasExternal();
+        String summary = hidden ? "" : summary(block, program);
         boolean warn;
         try {
             warn = BlockEditors.of(block).warning(block, program);
@@ -307,7 +323,7 @@ public final class BlockPainter {
 
     // A setting's hole at (x, y), and the value block in it if any.
     private static void drawFilledHole(GuiGraphics graphics, Font font, Program block, ExternalSetting<?> setting, int x, int y, int w) {
-        drawHole(graphics, block, setting.type(), x, y, w, EditorLayout.holeHeight(block, setting), false, false);
+        drawHole(graphics, block, EditorLayout.holeType(block, setting), x, y, w, EditorLayout.holeHeight(block, setting), false, false);
         ValueBlock<?> value = block.input(setting.key());
         if (value != null) {
             // no drop shadow in a hole: it would cover the hole's shading
@@ -440,7 +456,7 @@ public final class BlockPainter {
         int texH = shape.texH();
         int left = shape.left();
         int right = shape.right();
-        RenderSystem.setShaderColor((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F, 1.0F);
+        GuiUtil.shaderColor((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F, 1.0F);
         for (int[] part : rows) {
             int py = y + part[0];
             graphics.blit(tex, x, py, left, part[3], 0, part[1], left, part[2], texW, texH);
@@ -450,7 +466,7 @@ public final class BlockPainter {
             graphics.blit(tex, x + w - right, py, right, part[3], texW - right, part[1], right, part[2], texW, texH);
         }
         graphics.flush();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        GuiUtil.resetShaderColor();
     }
 
     private static final Map<ResourceLocation, int[]> SHADING = new HashMap<>();
@@ -568,14 +584,15 @@ public final class BlockPainter {
             }
             BlockEditor<Program> editor = BlockEditors.of(value);
             int textY = y + EditorLayout.valueTextY(value);
-            if (calc.prefixKey() != null) {
-                graphics.drawString(font, Component.translatable(calc.prefixKey()), x + EditorLayout.padLeft(calc), textY,
+            Component prefix = calc.prefix();
+            if (prefix != null) {
+                graphics.drawString(font, prefix, x + EditorLayout.padLeft(calc), textY,
                         editor.textColor(theme), theme.blockTextShadow != 0);
             }
             // the symbol between each two holes
             for (int i = 1; i < holes.size(); i++) {
-                int symbolX = x + EditorLayout.calcHoleX(calc, i) - EditorLayout.CALC_GAP - EditorLayout.operatorWidth(calc);
-                graphics.drawString(font, calc.symbolText(), symbolX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
+                int symbolX = x + EditorLayout.calcHoleX(calc, i) - EditorLayout.CALC_GAP - EditorLayout.operatorWidth(calc, i);
+                graphics.drawString(font, calc.symbolText(i), symbolX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
             }
             return;
         }
@@ -691,8 +708,8 @@ public final class BlockPainter {
         return Optional.ofNullable(DIALOGS.get(id));
     }
 
+    // The selected look (white outline) is made in game from the normal texture, see SelectedTextures.
     private static ResourceLocation look(ResourceLocation tex, boolean selected) {
-        return selected ? SELECTED.computeIfAbsent(tex, texture -> ResourceLocation.tryParse(
-                texture.getNamespace() + ":" + texture.getPath().replace(".png", "_selected.png"))) : tex;
+        return !selected ? tex : blue ? SelectedTextures.blue(tex) : SelectedTextures.of(tex);
     }
 }

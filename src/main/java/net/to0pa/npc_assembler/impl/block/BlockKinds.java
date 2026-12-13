@@ -24,20 +24,26 @@ public final class BlockKinds {
     public static final BlockKind ITEM_REQUEST = builtin("item_request", ItemRequest::read, ItemRequest::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
     public static final BlockKind REWARD = builtin("reward", Reward::read, Reward::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
     public static final BlockKind COMMAND = builtin("command", Command::read, Command::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
-    public static final BlockKind WALK = builtin("walk", Walk::read, Walk::createDefault, BlockCategories.BASIC);
+    public static final BlockKind WALK = builtin("walk", Walk::read, Walk::createDefault, BlockCategories.BASIC, BlockKind.Builder::needsEntity);
     public static final BlockKind WAIT = builtin("wait", Wait::read, Wait::createDefault, BlockCategories.BASIC);
     public static final BlockKind SOUND = builtin("sound", Sound::read, Sound::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.EFFECT));
     public static final BlockKind PARTICLE = builtin("particle", Particle::read, Particle::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.EFFECT));
-    public static final BlockKind EDIT_EQUIPMENT = builtin("edit_equipment", EditEquipment::read, EditEquipment::createDefault, BlockCategories.BASIC);
+    public static final BlockKind EDIT_EQUIPMENT = builtin("edit_equipment", EditEquipment::read, EditEquipment::createDefault, BlockCategories.BASIC, BlockKind.Builder::needsEntity);
     public static final BlockKind EDIT_DATA = builtin("edit_data", EditData::read, EditData::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
-    public static final BlockKind DATA_CONDITION = builtin("data_condition", DataCondition::read, DataCondition::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
+    public static final BlockKind DATA_CONDITION = builtin("data_condition", DataCondition::read, DataCondition::createDefault, BlockCategories.LEGACY);
     public static final BlockKind DATA_VALUE = builtin("data_value", DataValue::read, DataValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
     public static final BlockKind SCOREBOARD_MODIFY = builtin("scoreboard_modify", ScoreboardModify::read, ScoreboardModify::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.SCOREBOARD));
     public static final BlockKind SCOREBOARD_VALUE = builtin("scoreboard_value", ScoreboardValue::read, ScoreboardValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.SCOREBOARD));
     public static final BlockKind ENTITY_POSITION_VALUE = builtin("entity_position_value", EntityPositionValue::read, EntityPositionValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
+    public static final BlockKind NPC_UUID_VALUE = builtin("npc_uuid_value", EntityUuidValue::readNpc, EntityUuidValue::createNpc, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA).needsEntity());
+    public static final BlockKind PLAYER_UUID_VALUE = builtin("player_uuid_value", EntityUuidValue::readPlayer, EntityUuidValue::createPlayer, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
     public static final BlockKind IF_CONDITION = builtin("if_condition", IfCondition::read, IfCondition::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind BOOLEAN_VALUE = builtin("boolean_value", BooleanValue::read, BooleanValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind NOT_VALUE = builtin("not_value", NotValue::read, NotValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
+    public static final BlockKind SET_VARIABLE = builtin("set_variable", SetVariable::read, SetVariable::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
+    public static final BlockKind GET_VARIABLE = builtin("get_variable", GetVariable::read, GetVariable::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
+    public static final BlockKind SET_GLOBAL_VARIABLE = builtin("set_global_variable", SetVariable::readGlobal, SetVariable::createGlobal, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
+    public static final BlockKind GET_GLOBAL_VARIABLE = builtin("get_global_variable", GetVariable::readGlobal, GetVariable::createGlobal, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
     public static final BlockKind RANDOM_OUTPUT = builtin("random_output", RandomOutput::read, RandomOutput::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
     public static final BlockKind WORLD_INTERACTION = builtin("world_interaction", WorldInteraction::read, WorldInteraction::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));
     public static final BlockKind PLACE_BLOCK = builtin("place_block", PlaceBlock::read, PlaceBlock::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));
@@ -50,11 +56,16 @@ public final class BlockKinds {
     public static final BlockKind TEXT_VALUE = builtin("text_value", TextValue::read, TextValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.TEXT));
     public static final BlockKind MERGE_TEXT_VALUE = builtin("merge_text_value", MergeTextValue::read, MergeTextValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.TEXT));
     public static final BlockKind COMPARE_TEXT_VALUE = builtin("compare_text_value", CompareTextValue::read, CompareTextValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.TEXT));
-    public static final BlockKind BLOCK_VALUE = builtin("block_value", BlockValue::read, BlockValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS_ITEMS));
-    public static final BlockKind GET_BLOCK_VALUE = builtin("get_block_value", GetBlockValue::read, GetBlockValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS_ITEMS));
-    public static final BlockKind COMPARE_BLOCK_VALUE = builtin("compare_block_value", CompareSlotValue::readBlocks, CompareSlotValue::createBlocks, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS_ITEMS));
-    public static final BlockKind ITEM_VALUE = builtin("item_value", ItemValue::read, ItemValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS_ITEMS));
-    public static final BlockKind COMPARE_ITEM_VALUE = builtin("compare_item_value", CompareSlotValue::readItems, CompareSlotValue::createItems, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS_ITEMS));
+    public static final BlockKind CONVERT_TEXT_VALUE = builtin("convert_text_value", ConvertTextValue::read, ConvertTextValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.TEXT));
+    public static final BlockKind BLOCK_VALUE = builtin("block_value", BlockValue::read, BlockValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS));
+    public static final BlockKind GET_BLOCK_VALUE = builtin("get_block_value", GetBlockValue::read, GetBlockValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS));
+    public static final BlockKind COMPARE_BLOCK_VALUE = builtin("compare_block_value", CompareSlotValue::readBlocks, CompareSlotValue::createBlocks, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS));
+    public static final BlockKind BLOCK_NAME_VALUE = builtin("block_name_value", SlotNameValue::readBlock, SlotNameValue::createBlock, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS));
+    public static final BlockKind ID_TO_BLOCK_VALUE = builtin("id_to_block_value", IdToSlotValue::readBlock, IdToSlotValue::createBlock, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.BLOCKS));
+    public static final BlockKind ITEM_VALUE = builtin("item_value", ItemValue::read, ItemValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ITEMS));
+    public static final BlockKind COMPARE_ITEM_VALUE = builtin("compare_item_value", CompareSlotValue::readItems, CompareSlotValue::createItems, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ITEMS));
+    public static final BlockKind ITEM_NAME_VALUE = builtin("item_name_value", SlotNameValue::readItem, SlotNameValue::createItem, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ITEMS));
+    public static final BlockKind ID_TO_ITEM_VALUE = builtin("id_to_item_value", IdToSlotValue::readItem, IdToSlotValue::createItem, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ITEMS));
 
     static {
         // what a setting turned external starts with in its hole: a value block holding the setting's value

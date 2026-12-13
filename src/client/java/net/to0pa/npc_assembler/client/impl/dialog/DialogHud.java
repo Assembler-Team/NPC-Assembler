@@ -11,6 +11,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,7 +57,12 @@ public final class DialogHud {
         float alpha = Math.min(1.0F, (dialog.age() + partialTick) / 4.0F);
 
         int boxW = Math.min(theme.dialogWidth, screenW - 16);
-        int contentW = boxW - theme.dialogContentLeft - theme.dialogContentRight;
+        // a narrator has no entity: its box has no portrait frame, so the text starts further left
+        boolean narrator = dialog.entityId() < 0;
+        ResourceLocation boxTexture = narrator ? theme.narratorBox : theme.dialogBox;
+        int contentLeft = narrator ? theme.narratorContentLeft : theme.dialogContentLeft;
+        int nameX = narrator ? theme.narratorNameX : theme.dialogNameX;
+        int contentW = boxW - contentLeft - theme.dialogContentRight;
         int textW = (int) (contentW / scale);
         int lineH = Mth.ceil(theme.dialogLineHeight * scale);
 
@@ -76,17 +82,17 @@ public final class DialogHud {
         // (measured by the editor), and at least the tallest page of this dialog with its answers.
         int contentH = Math.max(info.boxHeight, cachedContentHeight(font, info, dialog.pages(), answerList.size(), contentW, theme));
         // never smaller than the texture itself, so short pages show the box texture at its real size
-        int boxH = Math.max(Slice.of(theme.dialogBox).height, theme.dialogContentTop + contentH + theme.dialogContentBottom);
+        int boxH = Math.max(Slice.of(boxTexture).height, theme.dialogContentTop + contentH + theme.dialogContentBottom);
 
         int x = (screenW - boxW) / 2;
         boolean anchorTop = "top".equals(theme.dialogAnchor);
         int y = anchorTop ? theme.dialogTopMargin : screenH - boxH - theme.dialogBottomMargin;
-        int cx = x + theme.dialogContentLeft;
+        int cx = x + contentLeft;
         int cy = y + theme.dialogContentTop;
 
         RenderSystem.enableBlend();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
-        GuiUtil.sliced(graphics, theme.dialogBox, x, y, boxW, boxH);
+        GuiUtil.sliced(graphics, boxTexture, x, y, boxW, boxH);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         drawPortrait(graphics, dialog, theme, x, y, boxH);
         ItemPopup.render(graphics, theme, x, y, partialTick, alpha);
@@ -97,8 +103,8 @@ public final class DialogHud {
         int nameColor = GuiUtil.withAlpha(0xFF000000 | info.nameColor, alpha);
         if (!name.isEmpty() && theme.dialogNameInBox != 0) {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            String fitted = font.plainSubstrByWidth(name, (int) ((boxW - theme.dialogNameX - theme.dialogContentRight) / scale));
-            drawScaled(graphics, font, Component.literal(fitted).withStyle(nameStyle), x + theme.dialogNameX, y + theme.dialogNameY, scale, nameColor, false);
+            String fitted = font.plainSubstrByWidth(name, (int) ((boxW - nameX - theme.dialogContentRight) / scale));
+            drawScaled(graphics, font, Component.literal(fitted).withStyle(nameStyle), x + nameX, y + theme.dialogNameY, scale, nameColor, false);
         } else if (!name.isEmpty()) {
             int tabW = (int) (font.width(name) * scale) + 14;
             int tabH = (int) (10 * scale) + 8;
@@ -256,8 +262,14 @@ public final class DialogHud {
     }
 
     public static int measure(NpcProgram program) {
+        return measure(program, false);
+    }
+
+    // a narrator's box is wider inside (no portrait frame)
+    public static int measure(NpcProgram program, boolean narrator) {
         Theme theme = Themes.of(program.info);
-        int contentW = theme.dialogWidth - theme.dialogContentLeft - theme.dialogContentRight;
+        int contentLeft = narrator ? theme.narratorContentLeft : theme.dialogContentLeft;
+        int contentW = theme.dialogWidth - contentLeft - theme.dialogContentRight;
         return measure(Minecraft.getInstance().font, program.info, program.script, contentW, theme);
     }
 

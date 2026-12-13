@@ -136,6 +136,11 @@ public final class Inspector implements BlockPanel {
         return width;
     }
 
+    @Override
+    public boolean narrator() {
+        return screen.isNarrator();
+    }
+
     // A popup's content needs this much width to show its text (ignored for the docked panel).
     private void need(int w) {
         needed = Math.max(needed, w);
@@ -371,7 +376,7 @@ public final class Inspector implements BlockPanel {
         return switch (baseMenu) {
             case CHAT -> "npc_assembler.editor.chat_settings";
             case ENTITY -> "npc_assembler.editor.entity_settings";
-            case MAIN -> "npc_assembler.editor.base";
+            case MAIN -> narrator() ? "npc_assembler.editor.base_narrator" : "npc_assembler.editor.base";
         };
     }
 
@@ -384,7 +389,12 @@ public final class Inspector implements BlockPanel {
     }
 
     private void buildBaseMenu() {
-        menuButton("menu_chat", "npc_assembler.editor.chat_settings_open", "npc_assembler.editor.chat_settings_hint", BaseMenu.CHAT);
+        menuButton("menu_chat", "npc_assembler.editor.chat_settings_open",
+                narrator() ? "npc_assembler.editor.chat_settings_hint_narrator" : "npc_assembler.editor.chat_settings_hint", BaseMenu.CHAT);
+        if (narrator()) {
+            // no entity: no entity settings, and narrators are deleted from the Narrators screen
+            return;
+        }
         menuButton("menu_entity", "npc_assembler.editor.entity_settings_open", "npc_assembler.editor.entity_settings_hint", BaseMenu.ENTITY);
 
         category("npc_assembler.editor.category.remove");
@@ -445,6 +455,17 @@ public final class Inspector implements BlockPanel {
         }))));
         cursorY += FIELD_H + GAP;
 
+        if (!narrator()) {
+            buildModelOffset(info, font);
+        }
+        buildVoiceAndConversation(info, font);
+        if (!narrator()) {
+            buildHome(info, font);
+        }
+    }
+
+    // where the NPC stands in the dialog box's portrait frame, and its size there
+    private void buildModelOffset(NpcInfo info, Font font) {
         caption("npc_assembler.editor.model_offset");
         int third = (width - PAD * 4) / 3;
         EditBox ox = new EditorSkin.Field(font, x + PAD, cursorY, third, FIELD_H, Component.empty());
@@ -460,7 +481,9 @@ public final class Inspector implements BlockPanel {
         add(oy);
         add(size);
         cursorY += FIELD_H + GAP;
+    }
 
+    private void buildVoiceAndConversation(NpcInfo info, Font font) {
         category("npc_assembler.editor.category.voice");
         caption("npc_assembler.editor.typing_speed");
         EditBox speed = new EditorSkin.Field(font, x + PAD, cursorY, width - PAD * 2, FIELD_H, Component.empty());
@@ -512,12 +535,20 @@ public final class Inspector implements BlockPanel {
                         }))));
         cursorY += FIELD_H + 2 + GAP;
 
-        number("npc_assembler.editor.cooldown", info.cooldownSeconds, value -> info.cooldownSeconds = Math.max(0, value));
+        if (!narrator()) {
+            // the cooldown is per NPC entity
+            number("npc_assembler.editor.cooldown", info.cooldownSeconds, value -> info.cooldownSeconds = Math.max(0, value));
+        }
         category("npc_assembler.editor.category.conversation");
         toggle("npc_assembler.editor.freeze", info.freezePlayer, value -> info.freezePlayer = value);
-        toggle("npc_assembler.editor.lock_camera", info.lockCamera, value -> info.lockCamera = value);
+        if (!narrator()) {
+            toggle("npc_assembler.editor.lock_camera", info.lockCamera, value -> info.lockCamera = value);
+        }
         toggle("npc_assembler.editor.allow_exit", info.allowExit, value -> info.allowExit = value);
         cursorY += GAP;
+        if (narrator()) {
+            return; // looking at the player and the name tag are the entity's
+        }
         add(new EditorSkin.Choice<>(x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.look"),
                 List.of(LookMode.values()), info.lookMode, mode -> Component.translatable(mode.translationKey()), newValue -> {
             info.lookMode = newValue;
@@ -530,7 +561,9 @@ public final class Inspector implements BlockPanel {
             screen.markEdited();
         }));
         cursorY += FIELD_H + 2 + GAP;
+    }
 
+    private void buildHome(NpcInfo info, Font font) {
         category("npc_assembler.editor.category.home");
         caption("npc_assembler.editor.home_position");
         int homeW = (width - PAD * 4) / 3;

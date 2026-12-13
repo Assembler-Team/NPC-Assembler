@@ -77,9 +77,10 @@ public final class Slice {
 
     private Slice() {}
 
-    // Cached per texture. Cleared on client resource reloads (ClientHooks#init).
+    // Cached per texture. Cleared on client resource reloads (ClientHooks#init). A generated selected texture
+    // (see SelectedTextures) is cut like the texture it was made from.
     public static Slice of(ResourceLocation texture) {
-        return CACHE.computeIfAbsent(texture, Slice::load);
+        return CACHE.computeIfAbsent(texture, tex -> load(SelectedTextures.source(tex)));
     }
 
     public static void reload(ResourceManager resourceManager) {

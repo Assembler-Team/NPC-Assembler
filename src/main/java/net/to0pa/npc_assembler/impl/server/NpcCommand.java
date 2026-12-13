@@ -1,12 +1,15 @@
 package net.to0pa.npc_assembler.impl.server;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.Platform;
@@ -19,13 +22,18 @@ import org.jetbrains.annotations.ApiStatus;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
-// /npc, for people who look into programs: what an NPC's module does, and what a program may call.
+// /npc, for people who look into programs: what an NPC's module does, and what a program may call. Also starts
+// narrators (/npc narrator <id>).
 @ApiStatus.Internal
 public final class NpcCommand {
     // longer listings are only written to the file
     private static final int MAX_CHAT_LINES = 40;
+    // /npc narrator <id>
+    public static final String NARRATOR_LITERAL = "narrator";
 
     private NpcCommand() {}
 
@@ -34,7 +42,29 @@ public final class NpcCommand {
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("dump")
                         .then(Commands.argument("npc", EntityArgument.entity()).executes(NpcCommand::dump)))
-                .then(Commands.literal("host-api").executes(NpcCommand::hostApi)));
+                .then(Commands.literal("host-api").executes(NpcCommand::hostApi))
+                .then(Commands.literal(NARRATOR_LITERAL)
+                        .then(Commands.argument("id", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Narrators.ids(ctx.getSource().getServer()), builder))
+                                .executes(ctx -> narrate(ctx, List.of(ctx.getSource().getPlayerOrException())))
+                                .then(Commands.argument("players", EntityArgument.players())
+                                        .executes(ctx -> narrate(ctx, EntityArgument.getPlayers(ctx, "players")))))));
+    }
+
+    // /npc narrator <id> [players]: starts a narrator's dialog for the players (the one running it by default)
+    private static int narrate(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> players) {
+        String id = StringArgumentType.getString(ctx, "id");
+        if (!Narrators.exists(ctx.getSource().getServer(), id)) {
+            ctx.getSource().sendFailure(Component.translatable("npc_assembler.command.no_narrator", id));
+            return 0;
+        }
+        int started = 0;
+        for (ServerPlayer player : players) {
+            if (DialogManager.startNarrator(player, id)) {
+                started++;
+            }
+        }
+        return started;
     }
 
     private static int dump(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

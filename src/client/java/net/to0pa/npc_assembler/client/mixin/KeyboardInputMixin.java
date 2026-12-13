@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// While a dialog is open, jump/sneak are swallowed and movement stops when the NPC freezes the player.
+// While a dialog is open, sneak is swallowed; jump and movement stop only when the NPC freezes the player.
 @ApiStatus.Internal
 @MixinEnvironment(type = MixinEnvironment.Env.CLIENT)
 @Mixin(KeyboardInput.class)
@@ -24,9 +24,9 @@ public abstract class KeyboardInputMixin {
             return;
         }
         Input input = (Input) (Object) this;
-        input.jumping = false;
         input.shiftKeyDown = false;
         if (picking || ClientDialog.shouldFreeze()) {
+            input.jumping = false;
             input.up = false;
             input.down = false;
             input.left = false;

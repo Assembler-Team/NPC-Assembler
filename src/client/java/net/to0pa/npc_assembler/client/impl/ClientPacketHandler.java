@@ -11,7 +11,9 @@ import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.client.PlatformClient;
 import net.to0pa.npc_assembler.client.impl.dialog.ClientDialog;
 import net.to0pa.npc_assembler.client.impl.dialog.ItemPopup;
+import net.to0pa.npc_assembler.client.impl.editor.BundleBlocks;
 import net.to0pa.npc_assembler.client.impl.editor.EditorScreen;
+import net.to0pa.npc_assembler.client.impl.editor.NarratorListScreen;
 import net.to0pa.npc_assembler.impl.block.Unknown;
 import net.to0pa.npc_assembler.impl.network.LargePayloads;
 import net.to0pa.npc_assembler.impl.network.NpcPacket;
@@ -45,8 +47,10 @@ public final class ClientPacketHandler {
         register(ClientboundNpcLook.TYPE, ClientPacketHandler::npcLook);
         register(ClientboundProgramError.TYPE, ClientPacketHandler::programError);
         register(ClientboundSaveResult.TYPE, ClientPacketHandler::saveResult);
+        register(ClientboundNarratorList.TYPE, ClientPacketHandler::narratorList);
         register(ClientboundSyncSoundPacks.TYPE, packet -> SoundPacks.reload(packet.soundPacks()));
         register(ClientboundSyncThemes.TYPE, packet -> Themes.reload(packet.themes()));
+        register(ClientboundSyncBundle.TYPE, packet -> BundleBlocks.reload(packet.entries()));
     }
 
     private static <T extends NpcPacket> void register(CustomPacketPayload.Type<T> type, Consumer<T> handler) {
@@ -56,7 +60,7 @@ public final class ClientPacketHandler {
 
     public static void openEditor(ClientboundOpenEditor packet) {
         NpcProgram program = packet.npc().program();
-        EditorScreen screen = new EditorScreen(packet.entityId(), program);
+        EditorScreen screen = new EditorScreen(packet.entityId(), packet.narrator(), program);
         screen.setTemplates(packet.templates());
         if (!packet.npc().hasBlocks()) {
             screen.warnNotBlocks();
@@ -72,6 +76,16 @@ public final class ClientPacketHandler {
         if (!missingOnClient.isEmpty() && Minecraft.getInstance().player != null) {
             Minecraft.getInstance().player.displayClientMessage(
                     Component.translatable("npc_assembler.message.unknown_blocks", String.join(", ", missingOnClient)), true);
+        }
+    }
+
+    // the Narrators screen: refreshed when open, else opened
+    public static void narratorList(ClientboundNarratorList packet) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof NarratorListScreen open) {
+            open.update(packet.ids(), packet.problem());
+        } else {
+            mc.setScreen(new NarratorListScreen(packet.ids(), packet.problem()));
         }
     }
 

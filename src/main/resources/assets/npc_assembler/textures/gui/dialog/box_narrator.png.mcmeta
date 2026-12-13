@@ -1,0 +1,6 @@
+{
+  "npc_assembler": {
+    "scaling": "tile",
+    "border": { "left": 17, "top": 19, "right": 18, "bottom": 19 }
+  }
+}

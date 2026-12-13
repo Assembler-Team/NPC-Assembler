@@ -22,7 +22,7 @@ import java.util.Locale;
 // set / add / remove / reset. Set, add and remove make the objective (dummy) when it doesn't exist yet; objectives
 // with a read-only criteria (health, ...) are left alone. The amount and the objective can be external.
 @ApiStatus.Internal
-public final class ScoreboardModify extends Program {
+public final class ScoreboardModify extends Program implements TargetHolder {
     public enum Operation implements StringRepresentable {
         SET, ADD, REMOVE, RESET;
 
@@ -46,9 +46,11 @@ public final class ScoreboardModify extends Program {
             new ExternalSetting<>("objective", "npc_assembler.editor.scoreboard_objective", ValueType.TEXT);
     public static final ExternalSetting<Double> AMOUNT_SETTING =
             new ExternalSetting<>("amount", "npc_assembler.editor.scoreboard_amount", ValueType.NUMBER);
-    private static final List<ExternalSetting<?>> EXTERNAL_SETTINGS = List.of(OBJECTIVE_SETTING, AMOUNT_SETTING);
+    private static final List<ExternalSetting<?>> EXTERNAL_SETTINGS = List.of(DataCondition.ENTITY_SETTING, OBJECTIVE_SETTING, AMOUNT_SETTING);
 
     public DataCondition.Target target;
+    // the entity's UUID when target is UUID
+    public String uuid = "";
     public String objective;
     public Operation operation;
     public int amount;
@@ -70,6 +72,26 @@ public final class ScoreboardModify extends Program {
         return Double.isNaN(value) ? 0 : (int) Math.round(Mth.clamp(value, Integer.MIN_VALUE, Integer.MAX_VALUE));
     }
 
+    @Override
+    public DataCondition.Target target() {
+        return target;
+    }
+
+    @Override
+    public void setTarget(DataCondition.Target target) {
+        this.target = target;
+    }
+
+    @Override
+    public String uuid() {
+        return uuid;
+    }
+
+    @Override
+    public void setUuid(String uuid) {
+        this.uuid = DataCondition.clampUuid(uuid);
+    }
+
     public boolean isValid() {
         return isExternal(OBJECTIVE_SETTING.key()) || !objective.isBlank();
     }
@@ -81,6 +103,9 @@ public final class ScoreboardModify extends Program {
 
     @Override
     public @Nullable Object ownValue(ExternalSetting<?> setting) {
+        if (setting == DataCondition.ENTITY_SETTING) {
+            return TargetHolder.ownValue(this, setting);
+        }
         if (setting == OBJECTIVE_SETTING) {
             return objective;
         }
@@ -89,7 +114,9 @@ public final class ScoreboardModify extends Program {
 
     @Override
     public void setOwnValue(ExternalSetting<?> setting, Object value) {
-        if (setting == OBJECTIVE_SETTING && value instanceof String text) {
+        if (setting == DataCondition.ENTITY_SETTING) {
+            TargetHolder.setOwnValue(this, setting, value);
+        } else if (setting == OBJECTIVE_SETTING && value instanceof String text) {
             objective = text.length() > Scoreboards.MAX_OBJECTIVE_LENGTH ? text.substring(0, Scoreboards.MAX_OBJECTIVE_LENGTH) : text;
         } else if (setting == AMOUNT_SETTING && value instanceof Double number) {
             amount = toScore(number);
@@ -125,6 +152,9 @@ public final class ScoreboardModify extends Program {
     @Override
     protected void write(ValueOutput output) {
         output.store("target", DataCondition.Target.CODEC, target);
+        if (target == DataCondition.Target.UUID && !uuid.isEmpty()) {
+            output.putString("uuid", uuid);
+        }
         output.putString("objective", objective);
         output.store("operation", Operation.CODEC, operation);
         if (operation.needsAmount()) {
@@ -133,15 +163,19 @@ public final class ScoreboardModify extends Program {
     }
 
     static ScoreboardModify read(String id, ValueInput input) {
-        return new ScoreboardModify(id,
-                input.read("target", DataCondition.Target.CODEC).orElse(DataCondition.Target.PLAYER),
+        ScoreboardModify block = new ScoreboardModify(id,
+                DataCondition.readTarget(input, DataCondition.Target.PLAYER),
                 input.getStringOr("objective", ""),
                 input.read("operation", Operation.CODEC).orElse(Operation.ADD),
                 input.getIntOr("amount", 0));
+        block.uuid = DataCondition.readUuid(input);
+        return block;
     }
 
     @Override
     public ScoreboardModify copy() {
-        return copyExternals(new ScoreboardModify(id, target, objective, operation, amount));
+        ScoreboardModify copy = copyExternals(new ScoreboardModify(id, target, objective, operation, amount));
+        copy.uuid = uuid;
+        return copy;
     }
 }

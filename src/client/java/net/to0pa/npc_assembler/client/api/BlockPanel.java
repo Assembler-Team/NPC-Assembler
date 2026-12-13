@@ -25,6 +25,13 @@ import java.util.function.IntConsumer;
 public interface BlockPanel {
     Font font();
 
+    /**
+     * True in a narrator's editor: a dialog with no entity. Leave out the options that are about the NPC's entity.
+     */
+    default boolean narrator() {
+        return false;
+    }
+
     int left();
 
     int contentWidth();

@@ -10,6 +10,7 @@ import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.block.IfCondition;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
 import net.to0pa.npc_assembler.impl.block.DataValue;
+import net.to0pa.npc_assembler.impl.block.GetVariable;
 import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.client.api.BlockEditor;
@@ -99,7 +100,7 @@ final class EditorLayout {
     record HoleNode(Program owner, ExternalSetting<?> setting, int x, int y, int w, int h) {
         // whether the value is of the type the hole takes (a filled hole takes it too: it replaces the one in it)
         boolean accepts(ValueBlock<?> value) {
-            return value.valueType() == setting.type();
+            return setting.type().accepts(value.valueType());
         }
 
         boolean contains(double px, double py) {
@@ -289,8 +290,15 @@ final class EditorLayout {
         if (SlotValue.isSlotType(setting.type()) && (value == null || value instanceof SlotValue)) {
             return HOLE_H + SLOT_EXTRA_H;
         }
-        int min = pointy(setting.type()) ? LOGIC_HOLE_H : HOLE_H;
+        int min = pointy(holeType(block, setting)) ? LOGIC_HOLE_H : HOLE_H;
         return value != null ? Math.max(min, valueHeight(value) + 2) : min;
+    }
+
+    // The type a hole is drawn for: its setting's, or for a hole that takes any value (Convert to text, Set
+    // variable not locked yet) the type of the value in it, so it turns pointy around a Logic value.
+    static ValueType<?> holeType(Program block, ExternalSetting<?> setting) {
+        ValueBlock<?> value = block.input(setting.key());
+        return setting.type() == ValueType.ANY && value != null ? value.valueType() : setting.type();
     }
 
     // Logic values and their holes have the pointy shape.
@@ -322,17 +330,20 @@ final class EditorLayout {
     // block's left: [prefix] [hole 0] symbol [hole 1] (symbol [hole 2])
     static int calcHoleX(InlineValue<?> calc, int index) {
         int x = padLeft(calc);
-        if (calc.prefixKey() != null) {
+        if (calc.prefix() != null) {
             x += prefixWidth(calc) + CALC_GAP;
         }
         List<ExternalSetting<?>> holes = calc.holes();
         for (int i = 0; i < index; i++) {
-            x += slotWidth(calc, holes.get(i)) + CALC_GAP + operatorWidth(calc) + CALC_GAP;
+            x += slotWidth(calc, holes.get(i)) + CALC_GAP + operatorWidth(calc, i + 1) + CALC_GAP;
         }
         return x;
     }
 
     static int padLeft(InlineValue<?> calc) {
+        if (calc instanceof DataValue || calc instanceof ScoreboardValue || calc instanceof GetVariable) {
+            return DATA_VALUE_TEXT_X; // after the strip in the colour of the type they give
+        }
         return pointy(calc.valueType()) ? POINTY_PAD_LEFT : CALC_PAD_LEFT;
     }
 
@@ -341,8 +352,9 @@ final class EditorLayout {
         return (valueHeight(calc) - holeHeight(calc, setting)) / 2;
     }
 
-    static int operatorWidth(InlineValue<?> calc) {
-        return Minecraft.getInstance().font.width(calc.symbolText());
+    // the width of the text before hole `index`
+    static int operatorWidth(InlineValue<?> calc, int index) {
+        return Minecraft.getInstance().font.width(calc.symbolText(index));
     }
 
     // Not: the word "not" in a pointy block whose point fits the notch of the Logic block placed after it.
@@ -360,7 +372,8 @@ final class EditorLayout {
     }
 
     static int prefixWidth(InlineValue<?> calc) {
-        return calc.prefixKey() == null ? 0 : Minecraft.getInstance().font.width(Component.translatable(calc.prefixKey()));
+        Component prefix = calc.prefix();
+        return prefix == null ? 0 : Minecraft.getInstance().font.width(prefix);
     }
 
     // Where the holes on an output's bar start, from the block's left.
@@ -378,7 +391,7 @@ final class EditorLayout {
             return SLOT_VALUE_W; // the item slot value blocks have one size
         }
         // a value block's hole is exactly as wide as it (the outlines overlap); an empty one has a set width
-        return value != null ? valueWidth(value) : pointy(setting.type()) ? LOGIC_VALUE_MIN_W : HOLE_W;
+        return value != null ? valueWidth(value) : pointy(holeType(block, setting)) ? LOGIC_VALUE_MIN_W : HOLE_W;
     }
 
     // The width of a whole line of holes.
@@ -470,7 +483,7 @@ final class EditorLayout {
 
     // Where a value block's text starts, from its left.
     static int valueTextX(ValueBlock<?> value) {
-        return value instanceof DataValue || value instanceof ScoreboardValue ? DATA_VALUE_TEXT_X : VALUE_TEXT_X;
+        return value instanceof DataValue || value instanceof ScoreboardValue || value instanceof GetVariable ? DATA_VALUE_TEXT_X : VALUE_TEXT_X;
     }
 
     static int valueHeight(ValueBlock<?> value) {

@@ -3,6 +3,7 @@ package net.to0pa.npc_assembler.client.impl.editor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.to0pa.npc_assembler.client.impl.GuiUtil;
@@ -13,7 +14,8 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 
-// A message box over a dark layer. Any button (or Esc) closes it and runs its action.
+// A message box over a dark layer. Any button (or Esc) closes it and runs its action. With input(...) it also has a
+// text field under the message (focused; Enter picks the first button), read with text().
 @ApiStatus.Internal
 public final class Popup {
     private static final int WIDTH = 220;
@@ -21,6 +23,7 @@ public final class Popup {
     private static final int BUTTON_H = 16;
     private static final int BUTTON_GAP = 4;
     private static final int LINE_H = 10;
+    private static final int FIELD_H = 16;
 
     private record Option(Component label, boolean danger, Runnable action) {
     }
@@ -34,6 +37,10 @@ public final class Popup {
     private int height;
     private Runnable onClose = () -> {
     };
+    private boolean hasInput;
+    private String text = "";
+    private int maxLength;
+    private EditBox field;
 
     private Popup(Component message) {
         this.message = message;
@@ -48,6 +55,19 @@ public final class Popup {
         return this;
     }
 
+    // a text field under the message, starting with initial
+    public Popup input(String initial, int maxLength) {
+        this.hasInput = true;
+        this.text = initial;
+        this.maxLength = maxLength;
+        return this;
+    }
+
+    // what the text field holds
+    public String text() {
+        return field != null ? field.getValue() : text;
+    }
+
     public Popup danger(Component label, Runnable action) {
         options.add(new Option(label, true, action));
         return this;
@@ -59,9 +79,18 @@ public final class Popup {
 
     void layout(Font font, int screenW, int screenH) {
         lines = font.split(message, WIDTH - PAD * 2);
-        height = PAD + lines.size() * LINE_H + PAD + BUTTON_H + PAD;
+        int fieldSpace = hasInput ? FIELD_H + PAD : 0;
+        height = PAD + lines.size() * LINE_H + PAD + fieldSpace + BUTTON_H + PAD;
         x = (screenW - WIDTH) / 2;
         y = (screenH - height) / 2;
+        if (hasInput) {
+            text = text(); // keep what was typed when the screen is resized
+            // the mod's text field (text_field.png, theme fieldText color), like the settings panel's fields
+            field = new EditorSkin.Field(font, x + PAD, y + PAD + lines.size() * LINE_H + PAD, WIDTH - PAD * 2, FIELD_H, Component.empty());
+            field.setMaxLength(maxLength);
+            field.setValue(text);
+            field.setFocused(true);
+        }
         buttons.clear();
         int count = Math.max(1, options.size());
         int bw = (WIDTH - PAD * 2 - BUTTON_GAP * (count - 1)) / count;
@@ -94,6 +123,9 @@ public final class Popup {
             graphics.drawString(font, line, x + (WIDTH - font.width(line)) / 2, ty, theme.popupText, false);
             ty += LINE_H;
         }
+        if (field != null) {
+            field.render(graphics, mouseX, mouseY, partialTick);
+        }
         for (Button b : buttons) {
             b.render(graphics, mouseX, mouseY, partialTick);
         }
@@ -105,12 +137,27 @@ public final class Popup {
                 return true;
             }
         }
+        if (field != null) {
+            field.mouseClicked(mouseX, mouseY, button);
+            field.setFocused(true);
+        }
         return true; // clicks outside do nothing, but never reach the screen under it
     }
 
-    boolean keyPressed(int keyCode) {
+    boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && !options.isEmpty()) {
             choose(options.get(options.size() - 1));
+        } else if (field != null && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && !options.isEmpty()) {
+            choose(options.get(0));
+        } else if (field != null) {
+            field.keyPressed(keyCode, scanCode, modifiers);
+        }
+        return true;
+    }
+
+    boolean charTyped(char codePoint, int modifiers) {
+        if (field != null) {
+            field.charTyped(codePoint, modifiers);
         }
         return true;
     }

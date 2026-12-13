@@ -41,6 +41,12 @@ public abstract class InlineValue<T> extends ValueBlock<T> {
         return null;
     }
 
+    // the text before the first hole (default: the text of prefixKey()), or null for none
+    public @Nullable Component prefix() {
+        String key = prefixKey();
+        return key == null ? null : Component.translatable(key);
+    }
+
     // what is shown between the holes
     public String symbol() {
         return "";
@@ -49,5 +55,11 @@ public abstract class InlineValue<T> extends ValueBlock<T> {
     // what is drawn between the holes (Random number: a translated "to")
     public Component symbolText() {
         return Component.literal(symbol());
+    }
+
+    // what is drawn before hole `index` (1 and up): symbolText() unless a block says otherwise (Entity data: "of" then
+    // its check)
+    public Component symbolText(int index) {
+        return symbolText();
     }
 }

@@ -8,6 +8,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
+import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.impl.block.NarratorRules;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.item.NpcWandItem;
@@ -48,10 +50,95 @@ public final class ServerPacketHandler {
             report(player, packet.entityId(), SAVE_FAILED, String.valueOf(e.getMessage()));
             return;
         }
-        if (packet.test()) {
+        if (!packet.narrator().isEmpty()) {
+            narratorProgram(player, packet.narrator(), packet.test(), tag);
+        } else if (packet.test()) {
             testProgram(player, packet.entityId(), tag);
         } else {
             saveProgram(player, packet.entityId(), tag);
+        }
+    }
+
+    // a narrator's program: saved under its id, or tested (a dialog with no entity)
+    private static void narratorProgram(ServerPlayer player, String id, boolean test, CompoundTag tag) {
+        Optional<CompiledNpc> compiled = prepareNarrator(player, tag);
+        if (compiled.isEmpty()) {
+            return;
+        }
+        if (test) {
+            DialogManager.startNarratorTest(player, compiled.get(), id);
+        } else if (Narrators.set(player.server, id, compiled.get())) {
+            player.displayClientMessage(Component.translatable("npc_assembler.message.saved"), true);
+            PacketDistributor.sendToPlayer(player, ClientboundSaveResult.saved(-1));
+        } else {
+            report(player, -1, "npc_assembler.narrators.missing", "");
+        }
+    }
+
+    private static Optional<CompiledNpc> prepareNarrator(ServerPlayer player, CompoundTag tag) {
+        NpcProgram program;
+        try {
+            program = NpcProgram.load(tag);
+        } catch (RuntimeException e) {
+            NpcAssembler.LOGGER.warn("Invalid narrator program from {}", player.getName().getString(), e);
+            report(player, -1, SAVE_FAILED, String.valueOf(e.getMessage()));
+            return Optional.empty();
+        }
+        Optional<Program> incompatible = NarratorRules.firstIncompatible(program);
+        if (incompatible.isPresent()) {
+            // the detail is the block's name key: the client translates it
+            report(player, -1, NarratorRules.INCOMPATIBLE_PROBLEM, incompatible.get().kind().translationKey());
+            return Optional.empty();
+        }
+        CompiledNpc compiled;
+        try {
+            compiled = CompiledNpc.compile(program);
+        } catch (RuntimeException e) {
+            NpcAssembler.LOGGER.warn("Could not compile the narrator program from {}", player.getName().getString(), e);
+            report(player, -1, SAVE_FAILED, String.valueOf(e.getMessage()));
+            return Optional.empty();
+        }
+        if (!Authoring.allows(player, compiled)) {
+            report(player, -1, "npc_assembler.message.privileged", String.valueOf(NpcConfig.get().commandPermissionLevel));
+            return Optional.empty();
+        }
+        return Optional.of(compiled);
+    }
+
+    // the Narrators screen: list, add, delete or edit a narrator
+    public static void narrator(ServerboundNarrator packet, ServerPlayer player) {
+        if (!player.canUseGameMasterBlocks()) {
+            player.displayClientMessage(Component.translatable(NO_PERMISSION), true);
+            return;
+        }
+        String id = packet.id().trim();
+        switch (packet.action()) {
+            case LIST -> DialogManager.openNarrators(player, "");
+            case CREATE -> DialogManager.openNarrators(player, Narrators.create(player.server, id).orElse(""));
+            case DELETE -> {
+                Narrators.delete(player.server, id);
+                DialogManager.openNarrators(player, "");
+            }
+            case EDIT -> DialogManager.openNarratorEditor(player, id);
+            case RENAME -> DialogManager.openNarrators(player, Narrators.rename(player.server, id, packet.newId().trim()).orElse(""));
+        }
+    }
+
+    // a change to the server-wide Bundle from an editor; every editor gets the new bundle
+    public static void bundle(ServerboundBundle packet, ServerPlayer player) {
+        if (!player.canUseGameMasterBlocks()) {
+            player.displayClientMessage(Component.translatable(NO_PERMISSION), true);
+            return;
+        }
+        boolean changed = switch (packet.action()) {
+            case ADD -> Bundle.add(player.server, packet.entry());
+            case REMOVE -> Bundle.remove(player.server, packet.entry());
+            case REPLACE -> Bundle.replace(player.server, packet.entry(), packet.replacement());
+        };
+        if (changed) {
+            Bundle.syncAll(player.server);
+        } else {
+            Bundle.sync(player); // this editor's copy was out of date
         }
     }
 

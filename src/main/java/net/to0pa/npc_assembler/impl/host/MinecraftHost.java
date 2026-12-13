@@ -6,6 +6,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.impl.host.game.DataFunctions;
+import net.to0pa.npc_assembler.impl.host.game.VariableFunctions;
 import net.to0pa.npc_assembler.impl.host.game.EffectFunctions;
 import net.to0pa.npc_assembler.impl.host.game.ItemFunctions;
 import net.to0pa.npc_assembler.impl.host.game.NpcFunctions;
@@ -31,6 +32,7 @@ public final class MinecraftHost {
         NpcFunctions.register(registry);
         WorldFunctions.register(registry);
         DataFunctions.register(registry);
+        VariableFunctions.register(registry);
         return registry;
     }
 

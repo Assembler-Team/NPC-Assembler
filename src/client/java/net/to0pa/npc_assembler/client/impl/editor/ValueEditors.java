@@ -19,7 +19,11 @@ import net.to0pa.npc_assembler.impl.block.CompareValue;
 import net.to0pa.npc_assembler.impl.block.CompareSlotValue;
 import net.to0pa.npc_assembler.impl.block.CompareTextValue;
 import net.to0pa.npc_assembler.impl.block.DataCondition;
+import net.to0pa.npc_assembler.impl.block.ConvertTextValue;
 import net.to0pa.npc_assembler.impl.block.DataValue;
+import net.to0pa.npc_assembler.impl.block.IdToSlotValue;
+import net.to0pa.npc_assembler.impl.block.SlotNameValue;
+import net.to0pa.npc_assembler.impl.block.EntityUuidValue;
 import net.to0pa.npc_assembler.impl.block.EditData;
 import net.to0pa.npc_assembler.impl.block.EntityPositionValue;
 import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
@@ -158,6 +162,60 @@ final class ValueEditors {
                 panel.label(Component.translatable("npc_assembler.editor.merge_text_value_help"));
             }
         });
+        // "Convert to text": text [any value]. Skin: a copy of the Text value's green texture.
+        BlockEditors.register(BlockKinds.CONVERT_TEXT_VALUE, new BlockEditor<ConvertTextValue>() {
+            @Override
+            public String summary(ConvertTextValue block, NpcProgram program) {
+                return ""; // its text and hole are drawn inside it
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, ConvertTextValue block) {
+                panel.label(Component.translatable("npc_assembler.editor.convert_text_value_help"));
+            }
+        });
+        // "NPC UUID" / "Player UUID". Skin: copies of the Text value's green texture.
+        BlockEditor<EntityUuidValue> uuidEditor = new BlockEditor<>() {
+            @Override
+            public String summary(EntityUuidValue block, NpcProgram program) {
+                return Component.translatable(block.player ? "npc_assembler.editor.player_uuid_value" : "npc_assembler.editor.npc_uuid_value").getString();
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, EntityUuidValue block) {
+                panel.label(Component.translatable(block.player ? "npc_assembler.editor.player_uuid_value_help" : "npc_assembler.editor.npc_uuid_value_help"));
+            }
+        };
+        BlockEditors.register(BlockKinds.NPC_UUID_VALUE, uuidEditor);
+        BlockEditors.register(BlockKinds.PLAYER_UUID_VALUE, uuidEditor);
+        // "Get block name" / "Get item name": name of [block|item]. Skin: copies of the Text value's green texture.
+        BlockEditor<SlotNameValue> nameEditor = new BlockEditor<>() {
+            @Override
+            public String summary(SlotNameValue block, NpcProgram program) {
+                return ""; // its text and hole are drawn inside it
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, SlotNameValue block) {
+                panel.label(Component.translatable("npc_assembler.editor.slot_name_value_help"));
+            }
+        };
+        BlockEditors.register(BlockKinds.BLOCK_NAME_VALUE, nameEditor);
+        BlockEditors.register(BlockKinds.ITEM_NAME_VALUE, nameEditor);
+        // "ID to block" / "ID to item": block|item from id [text]. Skins: Get block at's yellow, recoloured to Item's orange.
+        BlockEditor<IdToSlotValue> idEditor = new BlockEditor<>() {
+            @Override
+            public String summary(IdToSlotValue block, NpcProgram program) {
+                return "";
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, IdToSlotValue block) {
+                panel.label(Component.translatable(block.items ? "npc_assembler.editor.id_to_item_value_help" : "npc_assembler.editor.id_to_block_value_help"));
+            }
+        };
+        BlockEditors.register(BlockKinds.ID_TO_BLOCK_VALUE, idEditor);
+        BlockEditors.register(BlockKinds.ID_TO_ITEM_VALUE, idEditor);
         BlockEditors.register(BlockKinds.COMPARE_VALUE, new BlockEditor<CompareValue>() {
             @Override
             public String summary(CompareValue block, NpcProgram program) {
@@ -267,8 +325,8 @@ final class ValueEditors {
                             block.returns = value;
                             panel.rebuild();
                         });
-                panel.choice("npc_assembler.editor.data_condition_target", List.of(DataCondition.Target.values()), block.target,
-                        value -> Component.translatable(value.translationKey()), value -> block.target = value);
+                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
+                panel.external(DataValue.PATH_SETTING.key());
                 panel.textField("npc_assembler.editor.edit_data_path", block.path, EditData.MAX_PATH_LENGTH, value -> block.path = value);
                 if (block.returns == DataValue.Returns.LOGIC) {
                     panel.choice("npc_assembler.editor.data_condition_check", List.of(DataCondition.Check.values()), block.check,
@@ -277,6 +335,7 @@ final class ValueEditors {
                                 panel.rebuild();
                             });
                     if (block.check.needsValue()) {
+                        panel.external(DataValue.VALUE_SETTING.key());
                         panel.textField("npc_assembler.editor.edit_data_value", block.value, EditData.MAX_LENGTH, value -> block.value = value);
                     }
                 }
@@ -295,8 +354,7 @@ final class ValueEditors {
 
             @Override
             public String summary(EntityPositionValue block, NpcProgram program) {
-                String who = Component.translatable(block.target == net.to0pa.npc_assembler.impl.block.DataCondition.Target.PLAYER
-                        ? "npc_assembler.editor.entity_position_player" : "npc_assembler.editor.entity_position_npc").getString();
+                String who = Component.translatable(TargetChoice.whoKey(block.target)).getString();
                 EntityPositionValue.Coordinate shown = block.coordinate;
                 if (shown == EntityPositionValue.Coordinate.AUTO) {
                     // in a position hole: the coordinate it gives there
@@ -313,8 +371,7 @@ final class ValueEditors {
 
             @Override
             public void buildPanel(BlockPanel panel, EntityPositionValue block) {
-                panel.choice("npc_assembler.editor.data_condition_target", List.of(net.to0pa.npc_assembler.impl.block.DataCondition.Target.values()),
-                        block.target, value -> Component.translatable(value.translationKey()), value -> block.target = value);
+                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
                 // Auto only where it has a coordinate to give: loose, or in an x / y / z hole of a position
                 EntityPositionValue.Hole hole = Minecraft.getInstance().screen instanceof EditorScreen editor
                         ? EntityPositionValue.holeOf(editor.program(), block) : null;
@@ -351,8 +408,8 @@ final class ValueEditors {
 
             @Override
             public void buildPanel(BlockPanel panel, ScoreboardValue block) {
-                panel.choice("npc_assembler.editor.data_condition_target", List.of(net.to0pa.npc_assembler.impl.block.DataCondition.Target.values()),
-                        block.target, value -> Component.translatable(value.translationKey()), value -> block.target = value);
+                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
+                panel.external(ScoreboardValue.OBJECTIVE_SETTING.key());
                 panel.textField("npc_assembler.editor.scoreboard_objective", block.objective, Scoreboards.MAX_OBJECTIVE_LENGTH,
                         value -> block.objective = value);
                 panel.label(Component.translatable("npc_assembler.editor.scoreboard_value_help"));

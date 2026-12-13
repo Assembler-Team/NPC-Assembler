@@ -10,6 +10,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
@@ -23,6 +24,9 @@ import java.util.Optional;
 @ApiStatus.Internal
 public abstract class MinecraftHostContext implements HostContext {
     private final BlockContext context;
+    // the variables of this chat session whose name is only known while the program runs (Set / Get variable with
+    // an external name); the others are VM session variables
+    private final Map<String, Object> variables = new HashMap<>();
 
     protected MinecraftHostContext(BlockContext context) {
         this.context = context;
@@ -30,6 +34,13 @@ public abstract class MinecraftHostContext implements HostContext {
 
     public BlockContext blockContext() {
         return context;
+    }
+
+    /**
+     * The variables of this chat session set by a name only known while the program runs (see VariableFunctions).
+     */
+    public Map<String, Object> variables() {
+        return variables;
     }
 
     /**

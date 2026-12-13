@@ -40,6 +40,8 @@ final class DialogSession {
     private final CompiledNpc compiled;
     private final NpcInfo info;
     private final Entity npc;
+    // the narrator's id for a narrator's dialog (then npc is null), else null
+    private final String narrator;
     private final boolean test;
     private final Level level;
     private ProgramRun<MinecraftHostContext> running;
@@ -51,11 +53,12 @@ final class DialogSession {
     private int sequence;
     private boolean finished;
 
-    DialogSession(ServerPlayer player, CompiledNpc compiled, Entity npc, boolean test) {
+    DialogSession(ServerPlayer player, CompiledNpc compiled, Entity npc, String narrator, boolean test) {
         this.player = player;
         this.compiled = compiled;
         this.info = compiled.info();
         this.npc = npc;
+        this.narrator = narrator;
         this.test = test;
         this.level = player.level();
     }
@@ -139,8 +142,8 @@ final class DialogSession {
     private void report(VmError error) {
         compiled.blockAt(error.pc()).ifPresent(block -> {
             compiled.recordFailure(new CompiledNpc.Failure(block, error.message()));
-            if (test && npc != null) {
-                PacketDistributor.sendToPlayer(player, new ClientboundProgramError(npc.getId(), block, error.message()));
+            if (test && (npc != null || narrator != null)) {
+                PacketDistributor.sendToPlayer(player, new ClientboundProgramError(npc != null ? npc.getId() : -1, block, error.message()));
             }
         });
     }
@@ -264,11 +267,16 @@ final class DialogSession {
         }
 
         private MemoryStore store() {
+            if (!test && narrator != null) {
+                return Narrators.memory(player.server, narrator);
+            }
             return test || npc == null ? testMemory : NpcHolder.memory(npc);
         }
 
         private void save(MemoryStore store) {
-            if (!test && npc != null) {
+            if (!test && narrator != null) {
+                Narrators.setMemory(player.server, narrator, store);
+            } else if (!test && npc != null) {
                 // the memory is an attachment: re-attach it so the change is saved
                 NpcHolder.setMemory(npc, store);
             }

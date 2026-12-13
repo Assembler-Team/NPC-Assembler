@@ -14,6 +14,8 @@ import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
+import net.minecraft.network.chat.Component;
+import java.util.List;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -29,7 +31,7 @@ import java.util.Map;
 // In a position hole of a program that uses relative positions, the coordinate is given relative to the NPC's home
 // (like the positions typed in the menu), so the block lands on the entity. Everywhere else it is the world coordinate.
 @ApiStatus.Internal
-public final class EntityPositionValue extends ValueBlock<Double> {
+public final class EntityPositionValue extends InlineValue<Double> implements TargetHolder {
     public enum Coordinate implements StringRepresentable {
         AUTO(null), X(Direction.Axis.X), Y(Direction.Axis.Y), Z(Direction.Axis.Z);
 
@@ -52,6 +54,8 @@ public final class EntityPositionValue extends ValueBlock<Double> {
     }
 
     public DataCondition.Target target;
+    // the entity's UUID when target is UUID
+    public String uuid = "";
     public Coordinate coordinate;
 
     public EntityPositionValue(String id, DataCondition.Target target, Coordinate coordinate) {
@@ -134,28 +138,77 @@ public final class EntityPositionValue extends ValueBlock<Double> {
     }
 
     @Override
+    public List<ExternalSetting<?>> externalSettings() {
+        return DataCondition.TARGET_SETTINGS;
+    }
+
+    // the Entity hole, while the Entity choice is external (otherwise it is drawn as a plain value block)
+    @Override
+    public List<ExternalSetting<?>> holes() {
+        return DataCondition.targetHoles(this);
+    }
+
+    @Override
+    public DataCondition.Target target() {
+        return target;
+    }
+
+    @Override
+    public void setTarget(DataCondition.Target target) {
+        this.target = target;
+    }
+
+    @Override
+    public String uuid() {
+        return uuid;
+    }
+
+    @Override
+    public void setUuid(String uuid) {
+        this.uuid = DataCondition.clampUuid(uuid);
+    }
+
+    @Override
+    public @Nullable Object ownValue(ExternalSetting<?> setting) {
+        return TargetHolder.ownValue(this, setting);
+    }
+
+    @Override
+    public void setOwnValue(ExternalSetting<?> setting, Object value) {
+        TargetHolder.setOwnValue(this, setting, value);
+    }
+
+    @Override
+    public Component prefix() {
+        return DataCondition.targetPrefix(Component.translatable(
+                "npc_assembler.editor.entity_position_of." + coordinate.getSerializedName()));
+    }
+
+    @Override
     public BlockKind kind() {
         return BlockKinds.ENTITY_POSITION_VALUE;
     }
 
     @Override
     protected void write(ValueOutput output) {
-        if (target != DataCondition.Target.NPC) {
-            output.store("target", DataCondition.Target.CODEC, target);
-        }
+        DataCondition.writeTarget(output, target, DataCondition.Target.NPC, uuid);
         if (coordinate != Coordinate.AUTO) {
             output.store("coordinate", Coordinate.CODEC, coordinate);
         }
     }
 
     static EntityPositionValue read(String id, ValueInput input) {
-        return new EntityPositionValue(id,
-                input.read("target", DataCondition.Target.CODEC).orElse(DataCondition.Target.NPC),
+        EntityPositionValue block = new EntityPositionValue(id,
+                DataCondition.readTarget(input, DataCondition.Target.NPC),
                 input.read("coordinate", Coordinate.CODEC).orElse(Coordinate.AUTO));
+        block.uuid = DataCondition.readUuid(input);
+        return block;
     }
 
     @Override
     public EntityPositionValue copy() {
-        return new EntityPositionValue(id, target, coordinate);
+        EntityPositionValue copy = copyExternals(new EntityPositionValue(id, target, coordinate));
+        copy.uuid = uuid;
+        return copy;
     }
 }

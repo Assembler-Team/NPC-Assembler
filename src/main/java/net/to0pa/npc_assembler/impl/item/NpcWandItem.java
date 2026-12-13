@@ -19,6 +19,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.to0pa.npc_assembler.impl.backport.mannequin.Mannequin;
+import net.to0pa.npc_assembler.impl.server.DialogManager;
 import net.to0pa.npc_assembler.impl.util.KeyText;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -135,6 +136,12 @@ public class NpcWandItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         WandMode mode = mode(context.getItemInHand());
+        if (mode == WandMode.NARRATORS) {
+            if (!context.getLevel().isClientSide && context.getPlayer() instanceof ServerPlayer player) {
+                DialogManager.openNarrators(player, "");
+            }
+            return context.getLevel().isClientSide ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+        }
         if (mode == WandMode.COPY_PROGRAM) {
             // blocks do nothing here. Consume the click so it does not fall through to use() and clear the program
             if (!context.getLevel().isClientSide && context.getPlayer() instanceof ServerPlayer player) {
@@ -204,6 +211,12 @@ public class NpcWandItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (mode(stack) == WandMode.NARRATORS) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                DialogManager.openNarrators(serverPlayer, "");
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
         if (picked(stack).isEmpty()) {
             return InteractionResultHolder.pass(stack);
         }

@@ -65,10 +65,45 @@ public final class EditorSkin {
     public static final ResourceLocation PIN = tex("pin");
     public static final int PIN_W = 5;
     public static final int PIN_H = 9;
+    /**
+     * The icon of the palette's Bundle category (8x8), in the category panel, its title and its entries.
+     */
+    public static final ResourceLocation BUNDLE = tex("category_bundle");
+    public static final int BUNDLE_SIZE = 8;
     // the arrow in the middle of the palette's left strip (hover it for the category panel)
     public static final ResourceLocation CATEGORY_ARROW = tex("category_arrow");
     public static final int CATEGORY_ARROW_W = 4;
     public static final int CATEGORY_ARROW_H = 8;
+    /**
+     * A category's icon in the category panel (9x9): {@code <namespace>:textures/gui/editor/ui/category_<path>.png},
+     * so addons can give their own categories one. Null when the category has no such texture.
+     */
+    public static final int CATEGORY_ICON_SIZE = 9;
+    /**
+     * The Discord logo at the bottom of the category panel (16x16).
+     */
+    public static final ResourceLocation DISCORD = tex("discord");
+    public static final int DISCORD_SIZE = 16;
+    private static final java.util.Map<ResourceLocation, Optional<ResourceLocation>> CATEGORY_ICONS = new java.util.HashMap<>();
+
+    public static @org.jspecify.annotations.Nullable ResourceLocation categoryIcon(ResourceLocation categoryId) {
+        return CATEGORY_ICONS.computeIfAbsent(categoryId, id -> {
+            String path = "textures/gui/editor/ui/category_" + id.getPath() + ".png";
+            //? if >=1.21 {
+            ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path);
+            //?} else {
+            /*ResourceLocation texture = new ResourceLocation(id.getNamespace(), path);
+             *///?}
+            return Minecraft.getInstance().getResourceManager().getResource(texture).map(resource -> texture);
+        }).orElse(null);
+    }
+
+    /**
+     * Forgets which categories have an icon (resource packs may have changed).
+     */
+    public static void clearCategoryIcons() {
+        CATEGORY_ICONS.clear();
+    }
     /**
      * The font of the palette and settings panel titles: assets/npc_assembler/font/title.json (Minecraft Ten
      * from font/minecraft_ten.ttf, falling back to the normal font while that file is missing).

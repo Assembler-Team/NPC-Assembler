@@ -185,7 +185,7 @@ final class ActionCompiler {
     private static Expr score(ScoreboardModify block) {
         Expr objective = Expr.host("std:fill",
                 setting(block, ScoreboardModify.OBJECTIVE_SETTING, Expr.constant(block.objective)));
-        return Expr.host("npc_assembler:score.change", ValueCompiler.entity(block.target), objective,
+        return Expr.host("npc_assembler:score.change", ValueCompiler.entity(block, block.target, block.uuid), objective,
                 Expr.constant(block.operation.getSerializedName()),
                 setting(block, ScoreboardModify.AMOUNT_SETTING, Expr.number(block.amount)));
     }

@@ -38,6 +38,10 @@ public final class ProgramCompiler {
 
     public static BytecodeModule compile(NpcProgram program) {
         ProgramCompiler compiler = new ProgramCompiler();
+        // the names written in variable blocks first: a name from a hole is checked against all of them
+        for (String name : Variables.fixedNames(program.script)) {
+            compiler.code.declareVariable(name);
+        }
         compiler.place(program.script, List.of());
         compiler.blocks(program.script, false);
         return compiler.finish();
@@ -122,9 +126,20 @@ public final class ProgramCompiler {
             int picked = emit(Expr.host("std:random_int", Expr.integer(0), Expr.integer(random.branchCount() - 1L)));
             outputs(picked, random, visibleAfter);
         } else if (block instanceof DataCondition data) {
-            int found = emit(Expr.host("npc_assembler:data.test", ValueCompiler.entity(data.target),
+            int found = emit(Expr.host("npc_assembler:data.test", ValueCompiler.entity(data, data.target, data.uuid),
                     Expr.constant(data.path), Expr.constant(data.check.getSerializedName()), Expr.constant(data.value)));
             either(found, data, DataCondition.Output.TRUE, DataCondition.Output.FALSE, visibleAfter);
+        } else if (block instanceof SetVariable set) {
+            // an empty hole (or a value block that finds nothing) empties the variable
+            int value = emit(setting(set, set.valueSetting(), Expr.constant(null)));
+            if (set.global) {
+                call(Expr.host("npc_assembler:global.set", ValueCompiler.variableName(set), Expr.register(value)));
+            } else if (set.hasExternalName()) {
+                ValueCompiler.setNamedVariable(code, ValueCompiler.variableName(set), value);
+            } else {
+                code.setVariable(set.name, value);
+            }
+            code.release(value);
         } else if (block instanceof Reward reward) {
             reward(reward, visibleAfter);
         } else if (block instanceof ItemRequest request) {

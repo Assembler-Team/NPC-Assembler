@@ -37,7 +37,7 @@ final class ValueCompiler {
      */
     static Expr setting(Program block, ExternalSetting<?> setting, @Nullable ExternalSetting<?> outer, Expr own) {
         ValueBlock<?> value = block.input(setting.key());
-        if (value == null || value.valueType() != setting.type()) {
+        if (value == null || !setting.type().accepts(value.valueType())) {
             return own;
         }
         // like Program.valueOf: a value block in a value block in a position's x / y / z hole is read as in that hole
@@ -51,7 +51,7 @@ final class ValueCompiler {
                 || value instanceof ItemValue || value instanceof BlockValue || value instanceof TimeUnitValue
                 || value instanceof RandomValue || value instanceof CalculationValue || value instanceof CompareValue
                 || value instanceof NotValue || value instanceof MergeTextValue || value instanceof CompareTextValue
-                || value instanceof CompareSlotValue);
+                || value instanceof CompareSlotValue || value instanceof ConvertTextValue);
     }
 
     private static Expr value(ValueBlock<?> block, ExternalSetting<?> hole) {
@@ -91,6 +91,34 @@ final class ValueCompiler {
         if (block instanceof NotValue not) {
             return Expr.unary(Op.NOT, setting(not, NotValue.INPUT, position, Expr.constant(false)));
         }
+        if (block instanceof ConvertTextValue convert) {
+            // an empty hole, or a value block that finds nothing, gives an empty text
+            return Expr.host("npc_assembler:text.of", setting(convert, ConvertTextValue.INPUT, position, Expr.constant(null)));
+        }
+        if (block instanceof SlotNameValue name) {
+            return Expr.host(name.items ? "npc_assembler:item.translated_name" : "npc_assembler:block.translated_name",
+                    setting(name, name.input(), position, Expr.constant(null)));
+        }
+        if (block instanceof IdToSlotValue convert) {
+            return Expr.host(convert.items ? "npc_assembler:item.by_id" : "npc_assembler:block.by_id",
+                    setting(convert, IdToSlotValue.INPUT, position, Expr.constant(null)));
+        }
+        if (block instanceof GetVariable variable) {
+            if (variable.global) {
+                // anyone can store anything under a global name: only a value of its type
+                return Expr.host("npc_assembler:value.of_type", Expr.host("npc_assembler:global.get", variableName(variable)),
+                        Expr.constant(variable.valueType().name()));
+            }
+            if (variable.hasExternalName()) {
+                // only a value of the type it says it gives
+                return Expr.host("npc_assembler:value.of_type", namedVariable(variableName(variable)),
+                        Expr.constant(variable.returns.type.name()));
+            }
+            return (code, register) -> code.getVariable(register, variable.name);
+        }
+        if (block instanceof EntityUuidValue uuid) {
+            return Expr.host("npc_assembler:entity.uuid", uuid.player ? player() : self());
+        }
         if (block instanceof MergeTextValue merge) {
             Expr merged = Expr.concat(
                     setting(merge, MergeTextValue.FIRST, position, Expr.constant("")),
@@ -104,8 +132,9 @@ final class ValueCompiler {
             return compareSlots(compare, position);
         }
         if (block instanceof ScoreboardValue score) {
-            return score.isValid() ? Expr.host("npc_assembler:score.get", entity(score.target),
-                    Expr.host("std:fill", Expr.constant(score.objective))) : Expr.constant(null);
+            return score.isValid() ? Expr.host("npc_assembler:score.get", entity(score, score.target, score.uuid),
+                    Expr.host("std:fill", setting(score, ScoreboardValue.OBJECTIVE_SETTING, Expr.constant(score.objective))))
+                    : Expr.constant(null);
         }
         if (block instanceof DataValue data) {
             return data(data);
@@ -115,7 +144,7 @@ final class ValueCompiler {
             if (axis == null) {
                 return Expr.constant(null);
             }
-            return Expr.host("npc_assembler:entity.coordinate", entity(at.target),
+            return Expr.host("npc_assembler:entity.coordinate", entity(at, at.target, at.uuid),
                     Expr.constant(axis.getName()), Expr.constant(hole.axis() == axis));
         }
         if (block instanceof GetBlockValue get) {
@@ -141,6 +170,56 @@ final class ValueCompiler {
             }
             code.release(free);
         };
+    }
+
+    // the name of a Set / Get variable block whose name is external: the Text in its hole, else the name typed in it
+    static Expr variableName(Program block) {
+        String own = block instanceof SetVariable set ? set.name : ((GetVariable) block).name;
+        return setting(block, SetVariable.NAME_SETTING, Expr.constant(own));
+    }
+
+    // The variable whose name is only known while the program runs: the session variable of that name when a block
+    // writes it, else one kept by the host (npc_assembler:var.get).
+    private static Expr namedVariable(Expr name) {
+        return (code, register) -> {
+            int named = code.allocate();
+            name.into(code, named);
+            Code.Label done = code.label();
+            for (String variable : code.variableNames()) {
+                Code.Label next = code.label();
+                int same = code.allocate();
+                Expr.binary(Op.EQ, Expr.register(named), Expr.constant(variable)).into(code, same);
+                code.jumpUnless(same, next);
+                code.release(same);
+                code.getVariable(register, variable);
+                code.jump(done);
+                code.bind(next);
+            }
+            Expr.host("npc_assembler:var.get", Expr.register(named)).into(code, register);
+            code.bind(done);
+            code.release(named);
+        };
+    }
+
+    // Sets the variable whose name is in a register (see namedVariable) to the value in another.
+    static void setNamedVariable(Code code, Expr name, int value) {
+        int named = code.allocate();
+        name.into(code, named);
+        Code.Label done = code.label();
+        for (String variable : code.variableNames()) {
+            Code.Label next = code.label();
+            int same = code.allocate();
+            Expr.binary(Op.EQ, Expr.register(named), Expr.constant(variable)).into(code, same);
+            code.jumpUnless(same, next);
+            code.release(same);
+            code.setVariable(variable, value);
+            code.jump(done);
+            code.bind(next);
+        }
+        int result = code.allocate();
+        Expr.host("npc_assembler:var.set", Expr.register(named), Expr.register(value)).into(code, result);
+        code.bind(done);
+        code.release(named);
     }
 
     private static Expr calculation(CalculationValue block, @Nullable ExternalSetting<?> position) {
@@ -184,21 +263,36 @@ final class ValueCompiler {
     }
 
     private static Expr data(DataValue block) {
-        Expr entity = entity(block.target);
-        Expr path = Expr.constant(block.path);
+        Expr entity = entity(block, block.target, block.uuid);
+        Expr path = setting(block, DataValue.PATH_SETTING, Expr.constant(block.path));
         return switch (block.returns) {
             case LOGIC -> Expr.host("npc_assembler:data.test", entity, path,
-                    Expr.constant(block.check.getSerializedName()), Expr.constant(block.value));
+                    Expr.constant(block.check.getSerializedName()), setting(block, DataValue.VALUE_SETTING, Expr.constant(block.value)));
             case NUMBER -> Expr.host("npc_assembler:data.number", entity, path);
             case TEXT -> Expr.host("npc_assembler:data.text", entity, path);
         };
     }
 
     /**
-     * The NPC (nil when a program is tested without one) or the player.
+     * The entity a block with an Entity choice works on: the NPC (nil when a program is tested without one), the
+     * player, or the entity with the custom UUID (nil when none is loaded). When the choice is external, the value
+     * block in its hole decides: NPC UUID / Player UUID give the NPC / the player, any other Text value is a UUID.
      */
-    static Expr entity(DataCondition.Target target) {
-        return target == DataCondition.Target.PLAYER ? player() : self();
+    static Expr entity(Program block, DataCondition.Target target, String uuid) {
+        ValueBlock<?> value = block.input(DataCondition.ENTITY_SETTING.key());
+        if (value instanceof EntityUuidValue entity) {
+            return entity.player ? player() : self();
+        }
+        if (value != null && DataCondition.ENTITY_SETTING.type().accepts(value.valueType())) {
+            // a Text value that finds nothing gives nil: no entity
+            return Expr.host("npc_assembler:entity.by_uuid",
+                    setting(block, DataCondition.ENTITY_SETTING, Expr.constant(null)));
+        }
+        return switch (target) {
+            case NPC -> self();
+            case PLAYER -> player();
+            case UUID -> Expr.host("npc_assembler:entity.by_uuid", Expr.constant(uuid));
+        };
     }
 
     static Expr player() {

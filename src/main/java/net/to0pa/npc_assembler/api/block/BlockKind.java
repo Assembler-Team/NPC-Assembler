@@ -30,7 +30,7 @@ import java.util.function.Supplier;
  *  .build()).
  * }</pre>
  * The block's name comes from the lang key {@code <namespace>.npc_block.<path>}, and its editor skin
- * from {@code <namespace>:textures/gui/editor/block_<path>.png} (plus {@code block_<path>_selected.png}).
+ * from {@code <namespace>:textures/gui/editor/block_<path>.png} (its selected look is made from it in game).
  */
 public final class BlockKind {
     /**
@@ -46,6 +46,10 @@ public final class BlockKind {
      * category's own title).
      */
     public final @Nullable BlockSubcategory subcategory;
+    /**
+     * True for blocks that only make sense with an entity (like Walk): narrators, which have none, can't use them.
+     */
+    public final boolean needsEntity;
     private final boolean unknown;
     private final @Nullable ResourceLocation fixedId;
     private final BiFunction<String, ValueInput, ? extends Program> reader;
@@ -55,6 +59,7 @@ public final class BlockKind {
         this.cap = builder.cap;
         this.category = builder.category;
         this.subcategory = builder.subcategory;
+        this.needsEntity = builder.needsEntity;
         this.unknown = builder.unknown;
         this.fixedId = fixedId;
         this.reader = builder.reader;
@@ -151,6 +156,7 @@ public final class BlockKind {
         private boolean cap;
         private BlockCategory category = BlockCategories.ADVANCED;
         private @Nullable BlockSubcategory subcategory;
+        private boolean needsEntity;
         private boolean unknown;
 
         private Builder(BiFunction<String, ValueInput, ? extends Program> reader,
@@ -180,6 +186,15 @@ public final class BlockKind {
          */
         public Builder subcategory(@Nullable BlockSubcategory subcategory) {
             this.subcategory = subcategory;
+            return this;
+        }
+
+        /**
+         * The block acts on the NPC's entity, so narrators (dialogs without an entity) can't use it: the narrator
+         * editor grays it out in the palette.
+         */
+        public Builder needsEntity() {
+            this.needsEntity = true;
             return this;
         }
 

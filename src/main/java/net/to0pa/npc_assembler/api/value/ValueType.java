@@ -8,7 +8,9 @@ import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
@@ -18,6 +20,10 @@ import java.util.function.Function;
  * be able to hold one.
  */
 public final class ValueType<T> {
+    // every type made, by name (the first one made with a name keeps it), see byName; declared first: the
+    // built-in types below register into it
+    private static final Map<String, ValueType<?>> BY_NAME = new ConcurrentHashMap<>();
+
     public static final ValueType<Double> NUMBER = new ValueType<>("number");
     public static final ValueType<Boolean> BOOLEAN = new ValueType<>("boolean");
     public static final ValueType<String> TEXT = new ValueType<>("text");
@@ -34,6 +40,11 @@ public final class ValueType<T> {
      * An entity. It exists only while a program runs, so no setting can hold one.
      */
     public static final ValueType<Entity> ENTITY = new ValueType<>("entity");
+    /**
+     * For a setting only: its hole takes a value block of any type that a setting can hold (not {@link #ENTITY}),
+     * like the hole of "Convert to text". No value block gives this type.
+     */
+    public static final ValueType<Object> ANY = new ValueType<>("any");
 
     private final String name;
     private @Nullable Codec<T> codec;
@@ -42,6 +53,15 @@ public final class ValueType<T> {
 
     public ValueType(String name) {
         this.name = name;
+        BY_NAME.putIfAbsent(name, this);
+    }
+
+    /**
+     * The type with this {@link #name()}, or null when none was made (yet). Used to read the type a variable
+     * block was locked to.
+     */
+    public static @Nullable ValueType<?> byName(String name) {
+        return BY_NAME.get(name);
     }
 
     /**
@@ -112,6 +132,14 @@ public final class ValueType<T> {
      */
     public @Nullable ValueBlock<T> makeBlock(T value) {
         return blockMaker == null ? null : blockMaker.apply(value);
+    }
+
+    /**
+     * Whether a value block giving {@code type} fits in a hole of this type: the same type, or any type for
+     * {@link #ANY}.
+     */
+    public boolean accepts(ValueType<?> type) {
+        return this == type || this == ANY && type != ENTITY && type != ANY;
     }
 
     public String name() {

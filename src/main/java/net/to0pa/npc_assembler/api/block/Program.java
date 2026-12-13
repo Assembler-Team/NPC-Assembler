@@ -254,7 +254,7 @@ public abstract class Program {
     @SuppressWarnings("unchecked")
     public final <T> T previewOf(ExternalSetting<T> setting, T own) {
         ValueBlock<?> value = external.get(setting.key());
-        if (value != null && value.valueType() == setting.type()) {
+        if (value != null && setting.type().accepts(value.valueType())) {
             T result = ((ValueBlock<T>) value).preview();
             if (result != null) {
                 return result;
@@ -301,7 +301,7 @@ public abstract class Program {
         for (ExternalSetting<?> setting : externalSettings()) {
             all.get().child(setting.key()).ifPresent(saved -> {
                 Program value = saved.read("value", CODEC).orElse(null);
-                external.put(setting.key(), value instanceof ValueBlock<?> block && block.valueType() == setting.type() ? block : null);
+                external.put(setting.key(), value instanceof ValueBlock<?> block && setting.type().accepts(block.valueType()) ? block : null);
             });
         }
     }

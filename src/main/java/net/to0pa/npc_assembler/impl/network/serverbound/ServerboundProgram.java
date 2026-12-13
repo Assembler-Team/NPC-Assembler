@@ -10,16 +10,17 @@ import net.to0pa.npc_assembler.impl.network.PacketRegistry;
 import net.to0pa.npc_assembler.impl.server.ServerPacketHandler;
 import org.jetbrains.annotations.ApiStatus;
 
-// A compressed program from the editor.
+// A compressed program from the editor: for the NPC entityId, or for a narrator when narrator (its id) is not empty.
 @ApiStatus.Internal
-public record ServerboundProgram(boolean test, int entityId, byte[] data) implements NpcPacket {
+public record ServerboundProgram(boolean test, int entityId, String narrator, byte[] data) implements NpcPacket {
     public static final int MAX_DATA_SIZE = 4 << 20;
     // the data plus room for the other fields
-    private static final int MAX_PACKET_SIZE = MAX_DATA_SIZE + 16;
+    private static final int MAX_PACKET_SIZE = MAX_DATA_SIZE + 16 + 3 * 64;
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ServerboundProgram> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, ServerboundProgram::test,
             ByteBufCodecs.VAR_INT, ServerboundProgram::entityId,
+            ByteBufCodecs.stringUtf8(64), ServerboundProgram::narrator,
             ByteBufCodecs.byteArray(MAX_DATA_SIZE), ServerboundProgram::data,
             ServerboundProgram::new);
     public static final CustomPacketPayload.Type<ServerboundProgram> TYPE = PacketRegistry.registerLargeServerbound(ServerboundProgram.class,

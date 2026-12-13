@@ -14,12 +14,14 @@ import org.jetbrains.annotations.ApiStatus;
 import java.util.List;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 
-// Sent when the block editor opens. Carries the NPC id, its module, templates and server-unknown block ids.
+// Sent when the block editor opens. Carries the NPC id, its module, templates and server-unknown block ids. For a
+// narrator, entityId is -1 and narrator is its id (empty for an NPC).
 @ApiStatus.Internal
-public record ClientboundOpenEditor(int entityId, CompiledNpc npc, List<NpcTemplates.TemplateEntry> templates,
+public record ClientboundOpenEditor(int entityId, String narrator, CompiledNpc npc, List<NpcTemplates.TemplateEntry> templates,
                                     List<String> unknownOnServer) implements NpcPacket {
     public static final StreamCodec<RegistryFriendlyByteBuf, ClientboundOpenEditor> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, ClientboundOpenEditor::entityId,
+            ByteBufCodecs.STRING_UTF8, ClientboundOpenEditor::narrator,
             PacketCodecs.fromCodecWithRegistries(CompiledNpc.CODEC), ClientboundOpenEditor::npc,
             PacketCodecs.fromCodecWithRegistries(NpcTemplates.TemplateEntry.CODEC).apply(ByteBufCodecs.list()), ClientboundOpenEditor::templates,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), ClientboundOpenEditor::unknownOnServer,

@@ -12,8 +12,8 @@ import org.jspecify.annotations.Nullable;
  */
 public interface BlockEditor<B extends Program> {
     /**
-     * The block's skin. By default {@code <namespace>:textures/gui/editor/block_<path>.png}, the
-     * selected variant the same path ending in {@code _selected.png}. Both need a .png.mcmeta (see Slice).
+     * The block's skin. By default {@code <namespace>:textures/gui/editor/block_<path>.png}. It needs a
+     * .png.mcmeta (see Slice). Its selected look is made in game: the black outline turns white.
      */
     default ResourceLocation texture(BlockKind kind) {
         return BlockEditors.defaultTexture(kind);

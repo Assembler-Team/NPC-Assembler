@@ -39,6 +39,8 @@ final class Code {
     private final List<int[]> jumpTables = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
     private final List<DebugMarks.Mark> marks = new ArrayList<>();
+    // session variable index by variable name (Set / Get variable blocks)
+    private final Map<String, Integer> variables = new HashMap<>();
     private int top;
     private int registers;
 
@@ -84,6 +86,37 @@ final class Code {
     void global(int register, String name) {
         BytecodeModule.Global global = new BytecodeModule.Global(name, false);
         emit(Insn.abx(Op.GETG, register, globals.computeIfAbsent(global, added -> globals.size())));
+    }
+
+    private int variable(String name) {
+        return variables.computeIfAbsent(name, added -> variables.size());
+    }
+
+    /**
+     * Gives {@code name} a session variable now (see {@link #variableNames}).
+     */
+    void declareVariable(String name) {
+        variable(name);
+    }
+
+    /**
+     * The names that have a session variable, in index order.
+     */
+    List<String> variableNames() {
+        String[] names = new String[variables.size()];
+        variables.forEach((name, index) -> names[index] = name);
+        return List.of(names);
+    }
+
+    /**
+     * Reads the session variable {@code name} (nil until it is set in this session) into {@code register}.
+     */
+    void getVariable(int register, String name) {
+        emit(Insn.abx(Op.GETV, register, variable(name)));
+    }
+
+    void setVariable(String name, int register) {
+        emit(Insn.abx(Op.SETV, register, variable(name)));
     }
 
     /**
@@ -184,6 +217,6 @@ final class Code {
         List<BytecodeModule.Custom> sections = marks.isEmpty() ? List.of()
                 : List.of(new BytecodeModule.Custom(DebugMarks.SECTION, Packets.compress(DebugMarks.save(marks))));
         return new BytecodeModule(List.copyOf(imports.keySet()), List.copyOf(globals.keySet()),
-                new ArrayList<>(constants), List.of(main), Map.of(ENTRY, 0), 0, sections);
+                new ArrayList<>(constants), List.of(main), Map.of(ENTRY, 0), variables.size(), sections);
     }
 }

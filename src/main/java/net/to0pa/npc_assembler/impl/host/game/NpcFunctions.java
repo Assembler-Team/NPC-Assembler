@@ -1,6 +1,8 @@
 package net.to0pa.npc_assembler.impl.host.game;
 
 import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -8,6 +10,7 @@ import net.to0pa.npc_assembler.impl.block.EditEquipment;
 import net.to0pa.npc_assembler.impl.block.EntityPositionValue;
 import net.to0pa.npc_assembler.impl.block.Equipment;
 import net.to0pa.npc_assembler.impl.block.Walk;
+import net.to0pa.npc_assembler.impl.host.EntityObject;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.Suspension;
 import net.to0pa.npc_assembler.impl.vm.VmFault;
@@ -17,6 +20,7 @@ import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
 import net.to0pa.npc_assembler.impl.vm.host.HostResult;
 import net.to0pa.npc_assembler.impl.vm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.BooleanSupplier;
 
@@ -24,6 +28,7 @@ import static net.to0pa.npc_assembler.impl.host.game.Functions.ENTITY;
 import static net.to0pa.npc_assembler.impl.host.game.Functions.ITEM;
 import static net.to0pa.npc_assembler.impl.host.game.Functions.function;
 import java.util.Optional;
+import java.util.UUID;
 
 @ApiStatus.Internal
 public final class NpcFunctions {
@@ -67,7 +72,44 @@ public final class NpcFunctions {
                             : EntityPositionValue.coordinate(entity.get(), axis);
                     return HostResult.value((double) coordinate);
                 }));
+        registry.register(function("entity.by_uuid", Effect.READ)
+                .description("The loaded entity with this UUID (or the online player with this name), else nil.")
+                .param("uuid", Type.STR.orNil())
+                .returns(ENTITY)
+                .impl((context, args) -> {
+                    Optional<Entity> found = byUuid(context.blockContext().server(), (String) args[0]);
+                    return found.isEmpty() ? HostResult.nil() : HostResult.value(new EntityObject(found.get()));
+                }));
+        registry.register(function("entity.uuid", Effect.READ)
+                .description("The UUID of an entity, as text.")
+                .param("entity", ENTITY)
+                .returns(Type.STR.orNil())
+                .impl((context, args) -> {
+                    Optional<Entity> entity = Functions.entity(args[0]);
+                    return entity.isEmpty() ? HostResult.nil() : HostResult.value(entity.get().getStringUUID());
+                }));
         registry.register(equip());
+    }
+
+    // the entity with this UUID in any loaded world, or the online player with this name
+    private static Optional<Entity> byUuid(MinecraftServer server, @Nullable String text) {
+        if (text == null || text.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = text.trim();
+        UUID uuid;
+        try {
+            uuid = UUID.fromString(trimmed);
+        } catch (IllegalArgumentException e) {
+            return Optional.ofNullable(server.getPlayerList().getPlayerByName(trimmed));
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity entity = level.getEntity(uuid);
+            if (entity != null) {
+                return Optional.of(entity);
+            }
+        }
+        return Optional.empty();
     }
 
     // everything the NPC wears, in the order of Equipment.SLOTS; nil empties a slot

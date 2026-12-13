@@ -21,7 +21,8 @@ public final class ClientPacketDistributor {
         LargePayloads.sendToServer(packet, PlatformClient.INSTANCE::sendToServer);
     }
 
-    public static void sendProgram(boolean test, int entityId, CompoundTag program) {
-        sendToServer(new ServerboundProgram(test, entityId, Packets.compress(program)));
+    // narrator: the narrator's id when editing one, else empty
+    public static void sendProgram(boolean test, int entityId, String narrator, CompoundTag program) {
+        sendToServer(new ServerboundProgram(test, entityId, narrator, Packets.compress(program)));
     }
 }

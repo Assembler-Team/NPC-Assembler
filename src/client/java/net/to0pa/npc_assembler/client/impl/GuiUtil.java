@@ -13,6 +13,34 @@ import org.lwjgl.opengl.GL11;
 public final class GuiUtil {
     private GuiUtil() {}
 
+    // A color everything drawn with the mod's textures is multiplied by, e.g. the gray of a palette block a narrator
+    // can't use (see tint). Code that sets the shader color for a moment goes back to it (resetShaderColor).
+    private static float tintR = 1.0F;
+    private static float tintG = 1.0F;
+    private static float tintB = 1.0F;
+    private static float tintA = 1.0F;
+
+    public static void tint(float r, float g, float b, float a) {
+        tintR = r;
+        tintG = g;
+        tintB = b;
+        tintA = a;
+        RenderSystem.setShaderColor(r, g, b, a);
+    }
+
+    public static void untint() {
+        tint(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    public static void resetShaderColor() {
+        RenderSystem.setShaderColor(tintR, tintG, tintB, tintA);
+    }
+
+    // a shader color for a moment, times the tint
+    public static void shaderColor(float r, float g, float b, float a) {
+        RenderSystem.setShaderColor(r * tintR, g * tintG, b * tintB, a * tintA);
+    }
+
     // Depth the shadows are drawn at. Anything drawn in front of it hides them.
     private static float shadowFloor = -99.5F;
 
@@ -48,7 +76,7 @@ public final class GuiUtil {
                     ((color >> 8) & 0xFF) / 255F, (color & 0xFF) / 255F, (color >>> 24) / 255F);
             draw.run();
             graphics.flush();
-            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+            resetShaderColor();
             RenderSystem.disableBlend();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
             graphics.pose().popPose();

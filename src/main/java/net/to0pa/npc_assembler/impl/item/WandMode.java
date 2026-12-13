@@ -17,7 +17,9 @@ public enum WandMode implements StringRepresentable {
     MOVE("move", Optional.of(new MoveNpcTool())),
     COPY("copy", Optional.of(new CopyNpcTool())),
     COPY_PROGRAM("copy_program", Optional.empty()),
-    REMOVE("remove", Optional.empty());
+    REMOVE("remove", Optional.empty()),
+    // opens the Narrators screen wherever it is used
+    NARRATORS("narrators", Optional.empty());
 
     public static final StreamCodec<ByteBuf, WandMode> STREAM_CODEC = ByteBufCodecs.idMapper(WandMode::byIndex, WandMode::ordinal);
 

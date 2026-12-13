@@ -8,6 +8,7 @@
     { "predicate": { "custom_model_data": 2 }, "model": "npc_assembler:item/move_npc" },
     { "predicate": { "custom_model_data": 3 }, "model": "npc_assembler:item/copy_npc" },
     { "predicate": { "custom_model_data": 4 }, "model": "npc_assembler:item/copy_program" },
-    { "predicate": { "custom_model_data": 5 }, "model": "npc_assembler:item/remove_entity" }
+    { "predicate": { "custom_model_data": 5 }, "model": "npc_assembler:item/remove_entity" },
+    { "predicate": { "custom_model_data": 6 }, "model": "npc_assembler:item/narrators" }
   ]
 }

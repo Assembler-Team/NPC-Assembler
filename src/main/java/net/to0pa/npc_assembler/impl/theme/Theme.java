@@ -69,6 +69,12 @@ public final class Theme {
      */
     public int answerLineHeight = 12;
     public ResourceLocation dialogBox = NpcAssembler.id("textures/gui/dialog/box.png");
+    /**
+     * The box of a narrator's dialog (no entity, so no portrait frame), with its own text and name positions.
+     */
+    public ResourceLocation narratorBox = NpcAssembler.id("textures/gui/dialog/box_narrator.png");
+    public int narratorContentLeft = 21;
+    public int narratorNameX = 20;
     public ResourceLocation dialogNameTab = NpcAssembler.id("textures/gui/dialog/name_tab.png");
     public ResourceLocation dialogAnswerSelected = NpcAssembler.id("textures/gui/dialog/answer_selected.png");
     public ResourceLocation dialogPopupMissing = NpcAssembler.id("textures/gui/dialog/popup_missing.png");
@@ -194,6 +200,9 @@ public final class Theme {
                 case "dialogLineHeight" -> theme.dialogLineHeight = color(value);
                 case "answerLineHeight" -> theme.answerLineHeight = color(value);
                 case "dialogBox" -> id(value).ifPresent(v -> theme.dialogBox = v);
+                case "narratorBox" -> id(value).ifPresent(v -> theme.narratorBox = v);
+                case "narratorContentLeft" -> theme.narratorContentLeft = color(value);
+                case "narratorNameX" -> theme.narratorNameX = color(value);
                 case "dialogNameTab" -> id(value).ifPresent(v -> theme.dialogNameTab = v);
                 case "dialogAnswerSelected" -> id(value).ifPresent(v -> theme.dialogAnswerSelected = v);
                 case "dialogPopupMissing" -> id(value).ifPresent(v -> theme.dialogPopupMissing = v);
@@ -273,6 +282,9 @@ public final class Theme {
         map.put("dialogLineHeight", Either.left(dialogLineHeight));
         map.put("answerLineHeight", Either.left(answerLineHeight));
         map.put("dialogBox", Either.right(dialogBox.toString()));
+        map.put("narratorBox", Either.right(narratorBox.toString()));
+        map.put("narratorContentLeft", Either.left(narratorContentLeft));
+        map.put("narratorNameX", Either.left(narratorNameX));
         map.put("dialogNameTab", Either.right(dialogNameTab.toString()));
         map.put("dialogAnswerSelected", Either.right(dialogAnswerSelected.toString()));
         map.put("dialogPopupMissing", Either.right(dialogPopupMissing.toString()));

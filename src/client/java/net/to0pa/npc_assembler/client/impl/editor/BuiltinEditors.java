@@ -113,6 +113,7 @@ public final class BuiltinEditors {
             }
         });
         ValueEditors.register();
+        VariableEditors.register();
         BlockEditors.register(BlockKinds.WALK, new BlockEditor<Walk>() {
             @Override
             public String summary(Walk walk, NpcProgram program) {
@@ -306,8 +307,7 @@ public final class BuiltinEditors {
         BlockEditors.register(BlockKinds.SCOREBOARD_MODIFY, new BlockEditor<ScoreboardModify>() {
             @Override
             public String summary(ScoreboardModify block, NpcProgram program) {
-                String who = Component.translatable(block.target == DataCondition.Target.PLAYER
-                        ? "npc_assembler.editor.entity_position_player" : "npc_assembler.editor.entity_position_npc").getString();
+                String who = Component.translatable(TargetChoice.whoKey(block.target)).getString();
                 String objective = block.isExternal(ScoreboardModify.OBJECTIVE_SETTING.key()) ? "?" : block.objective;
                 String amount = block.isExternal(ScoreboardModify.AMOUNT_SETTING.key()) ? "?" : String.valueOf(block.amount);
                 return Component.translatable("npc_assembler.editor.scoreboard_summary." + block.operation.getSerializedName(),
@@ -322,8 +322,7 @@ public final class BuiltinEditors {
             @Override
             public void buildPanel(BlockPanel panel, ScoreboardModify block) {
                 panel.label(Component.translatable("npc_assembler.editor.scoreboard_modify_help"));
-                panel.choice("npc_assembler.editor.data_condition_target", List.of(DataCondition.Target.values()), block.target,
-                        value -> Component.translatable(value.translationKey()), value -> block.target = value);
+                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
                 panel.external(ScoreboardModify.OBJECTIVE_SETTING.key());
                 panel.textField("npc_assembler.editor.scoreboard_objective", block.objective, Scoreboards.MAX_OBJECTIVE_LENGTH,
                         value -> block.objective = value);
@@ -357,8 +356,7 @@ public final class BuiltinEditors {
             @Override
             public void buildPanel(BlockPanel panel, DataCondition block) {
                 panel.label(Component.translatable("npc_assembler.editor.data_condition_help"));
-                panel.choice("npc_assembler.editor.data_condition_target", List.of(DataCondition.Target.values()), block.target,
-                        value -> Component.translatable(value.translationKey()), value -> block.target = value);
+                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
                 panel.textField("npc_assembler.editor.edit_data_path", block.path, EditData.MAX_PATH_LENGTH, value -> block.path = value);
                 panel.choice("npc_assembler.editor.data_condition_check", List.of(DataCondition.Check.values()), block.check,
                         value -> Component.translatable(value.translationKey()), value -> {
@@ -433,11 +431,14 @@ public final class BuiltinEditors {
             public void buildPanel(BlockPanel panel, PlaceBlock block) {
                 ((Inspector) panel).buildWorldPosition(block);
                 panel.category("npc_assembler.editor.category.options");
-                panel.external(PlaceBlock.HELD_SETTING.key());
-                panel.toggle("npc_assembler.editor.place_use_held", block.useHeldItem, value -> {
-                    block.useHeldItem = value;
-                    panel.rebuild();
-                });
+                if (!panel.narrator()) {
+                    // a narrator has no hand
+                    panel.external(PlaceBlock.HELD_SETTING.key());
+                    panel.toggle("npc_assembler.editor.place_use_held", block.useHeldItem, value -> {
+                        block.useHeldItem = value;
+                        panel.rebuild();
+                    });
+                }
                 if (!block.useHeldItem || block.isExternal(PlaceBlock.HELD_SETTING.key())) {
                     // a Block value block can fill it (also blocks without an item, like water)
                     panel.external(PlaceBlock.BLOCK_SETTING.key());
@@ -505,8 +506,11 @@ public final class BuiltinEditors {
 
     // The options every World block shares: look and swing, and reverting the changes after the chat.
     static void worldRows(BlockPanel panel, WorldBlock block) {
-        panel.external(WorldBlock.LOOK_SETTING.key());
-        panel.toggle("npc_assembler.editor.world_look_swing", block.lookAndSwing, value -> block.lookAndSwing = value);
+        if (!panel.narrator()) {
+            // a narrator has no NPC to turn and swing
+            panel.external(WorldBlock.LOOK_SETTING.key());
+            panel.toggle("npc_assembler.editor.world_look_swing", block.lookAndSwing, value -> block.lookAndSwing = value);
+        }
         panel.external(WorldBlock.RESTORE_SETTING.key());
         panel.toggle("npc_assembler.editor.world_restore", block.restore, value -> {
             block.restore = value;

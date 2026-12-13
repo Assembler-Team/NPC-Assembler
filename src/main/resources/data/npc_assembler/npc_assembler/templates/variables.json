@@ -1,0 +1,150 @@
+{
+  "name": "npc_assembler.template.variables",
+  "format": 1,
+  "info": {},
+  "script": [
+    {
+      "type": "if_condition",
+      "conditions": 1,
+      "if_0": [
+        {
+          "type": "set_variable",
+          "variable": "times_visited",
+          "variable_type": "number",
+          "external": {
+            "value": {
+              "value": {
+                "type": "number_value",
+                "number": 1.0
+              }
+            }
+          }
+        },
+        {
+          "type": "dialog",
+          "pages": [
+            "Welcome"
+          ]
+        },
+        {
+          "type": "goto",
+          "target": "1d4ae777"
+        }
+      ],
+      "else": [
+        {
+          "type": "dialog",
+          "id": "1d4ae777",
+          "pages": [
+            "Hey, ${player}"
+          ],
+          "answers": [
+            {
+              "text": "Visit again",
+              "body": [
+                {
+                  "type": "set_variable",
+                  "variable": "times_visited",
+                  "variable_type": "number",
+                  "external": {
+                    "value": {
+                      "value": {
+                        "type": "calculation_value",
+                        "operator": "add",
+                        "external": {
+                          "first": {
+                            "value": {
+                              "type": "get_variable",
+                              "variable": "times_visited",
+                              "variable_type": "number"
+                            }
+                          },
+                          "second": {
+                            "value": {
+                              "type": "number_value",
+                              "number": 1.0
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "goto",
+                  "target": "1d4ae777"
+                }
+              ]
+            },
+            {
+              "text": "Bye",
+              "body": [
+                {
+                  "type": "end"
+                }
+              ]
+            }
+          ],
+          "external": {
+            "page_0": {
+              "value": {
+                "type": "merge_text_value",
+                "external": {
+                  "first": {
+                    "value": {
+                      "type": "merge_text_value",
+                      "external": {
+                        "first": {
+                          "value": {
+                            "type": "text_value",
+                            "text": "Hey, ${player}, you've visited "
+                          }
+                        },
+                        "second": {
+                          "value": {
+                            "type": "convert_text_value",
+                            "external": {
+                              "input": {
+                                "value": {
+                                  "type": "get_variable",
+                                  "variable": "times_visited",
+                                  "variable_type": "number"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "second": {
+                    "value": {
+                      "type": "text_value",
+                      "text": " times"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "external": {
+        "condition_0": {
+          "value": {
+            "type": "is_empty_value",
+            "external": {
+              "input": {
+                "value": {
+                  "type": "get_variable",
+                  "variable": "times_visited",
+                  "variable_type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

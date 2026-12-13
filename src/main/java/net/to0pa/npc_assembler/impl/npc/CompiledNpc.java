@@ -171,7 +171,7 @@ public final class CompiledNpc {
         Limits limits = NpcConfig.get().vmLimits();
         LinkedModule<MinecraftHostContext> linked = LinkedModule.link(ModuleCodec.read(module, limits),
                 MinecraftHost.registry(), Effect.PRIVILEGED, limits);
-        if (linked.entry(BytecodeModule.INTERACT) == null) {
+        if (linked.entry(BytecodeModule.INTERACT).isEmpty()) {
             throw new ModuleException("the program has no " + BytecodeModule.INTERACT + " entry point");
         }
         return linked;

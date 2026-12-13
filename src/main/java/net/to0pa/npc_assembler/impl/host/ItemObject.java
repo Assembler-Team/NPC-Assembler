@@ -26,6 +26,11 @@ public final class ItemObject implements ItemHandle {
     }
 
     @Override
+    public String id() {
+        return spec.id;
+    }
+
+    @Override
     public int count() {
         return spec.count;
     }

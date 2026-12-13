@@ -1,10 +1,12 @@
 package net.to0pa.npc_assembler.impl.vm;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * The list value: immutable.
+ * The list value: immutable (copy-on-write).
  */
 public final class ValueList {
     private final Object[] items;
@@ -14,11 +16,14 @@ public final class ValueList {
         this.items = items;
         long total = items.length;
         for (Object item : items) {
-            if (item instanceof ValueList list) {
-                total += list.weight;
-            }
+            total += Values.nestedWeight(item);
         }
         this.weight = (int) Math.min(total, Integer.MAX_VALUE);
+    }
+
+    private ValueList(Object[] items, int weight) {
+        this.items = items;
+        this.weight = weight;
     }
 
     static ValueList wrap(Object[] items) {
@@ -39,6 +44,47 @@ public final class ValueList {
 
     public Object get(int index) {
         return items[index];
+    }
+
+    /**
+     * Returns a copy with element {@code index} replaced by {@code value}.
+     */
+    public ValueList with(long index, @Nullable Object value) {
+        int slot = checkIndex(index);
+        Object[] copy = items.clone();
+        Object previous = copy[slot];
+        copy[slot] = value;
+        long updatedWeight = (long) weight - Values.nestedWeight(previous) + Values.nestedWeight(value);
+        return new ValueList(copy, (int) Math.min(updatedWeight, Integer.MAX_VALUE));
+    }
+
+    /**
+     * Returns a copy with {@code value} appended at the end.
+     */
+    public ValueList appended(@Nullable Object value) {
+        Object[] copy = Arrays.copyOf(items, items.length + 1);
+        copy[items.length] = value;
+        long updatedWeight = (long) weight + 1 + Values.nestedWeight(value);
+        return new ValueList(copy, (int) Math.min(updatedWeight, Integer.MAX_VALUE));
+    }
+
+    /**
+     * Returns a copy with element {@code index} removed.
+     */
+    public ValueList removed(long index) {
+        int slot = checkIndex(index);
+        Object[] copy = new Object[items.length - 1];
+        System.arraycopy(items, 0, copy, 0, slot);
+        System.arraycopy(items, slot + 1, copy, slot, items.length - slot - 1);
+        int updatedWeight = weight - 1 - Values.nestedWeight(items[slot]);
+        return new ValueList(copy, updatedWeight);
+    }
+
+    private int checkIndex(long index) {
+        if (index < 0 || index >= items.length) {
+            throw new VmFault("list index out of range: " + index);
+        }
+        return (int) index;
     }
 
     /**

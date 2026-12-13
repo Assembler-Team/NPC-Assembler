@@ -1,11 +1,10 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.api.block.BlockOutput;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
-import net.to0pa.npc_assembler.impl.block.*;
 import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import net.to0pa.npc_assembler.impl.block.*;
 import net.to0pa.npc_assembler.impl.vm.Op;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -14,6 +13,8 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.IntConsumer;
 
 import static net.to0pa.npc_assembler.impl.compiler.ValueCompiler.setting;
@@ -38,9 +39,10 @@ public final class ProgramCompiler {
 
     public static BytecodeModule compile(NpcProgram program) {
         ProgramCompiler compiler = new ProgramCompiler();
-        // the names written in variable blocks first: a name from a hole is checked against all of them
-        for (String name : Variables.fixedNames(program.script)) {
-            compiler.code.declareVariable(name);
+        if (Variables.hasExternalChatName(program.script)) {
+            compiler.code.reserveVarsMap();
+        } else {
+            compiler.code.reserveVariables(Variables.chatNames(program.script));
         }
         compiler.place(program.script, List.of());
         compiler.blocks(program.script, false);
@@ -124,22 +126,41 @@ public final class ProgramCompiler {
             conditions(condition, visibleAfter);
         } else if (block instanceof RandomOutput random) {
             int picked = emit(Expr.host("std:random_int", Expr.integer(0), Expr.integer(random.branchCount() - 1L)));
-            outputs(picked, random, visibleAfter);
-        } else if (block instanceof DataCondition data) {
-            int found = emit(Expr.host("npc_assembler:data.test", ValueCompiler.entity(data, data.target, data.uuid),
-                    Expr.constant(data.path), Expr.constant(data.check.getSerializedName()), Expr.constant(data.value)));
-            either(found, data, DataCondition.Output.TRUE, DataCondition.Output.FALSE, visibleAfter);
+            outputsAndRelease(picked, random, visibleAfter);
         } else if (block instanceof SetVariable set) {
             // an empty hole (or a value block that finds nothing) empties the variable
-            int value = emit(setting(set, set.valueSetting(), Expr.constant(null)));
+            Expr valueExpr = setting(set, set.valueSetting(), Expr.constant(null));
             if (set.global) {
+                int value = emit(valueExpr);
                 call(Expr.host("npc_assembler:global.set", ValueCompiler.variableName(set), Expr.register(value)));
-            } else if (set.hasExternalName()) {
-                ValueCompiler.setNamedVariable(code, ValueCompiler.variableName(set), value);
+                code.release(value);
+            } else if (code.varsMapRegister().isPresent()) {
+                int map = code.varsMapRegister().getAsInt();
+                int value = emit(valueExpr);
+                Expr nameExpr = ValueCompiler.variableName(set);
+                int name = emit(nameExpr);
+                if (Expr.staticString(nameExpr).isPresent()) {
+                    code.abc(Op.SETIDX, map, name, value);
+                } else {
+                    int isNil = code.allocate();
+                    code.load(isNil, null);
+                    code.abc(Op.EQ, isNil, name, isNil);
+                    Code.Label done = code.label();
+                    code.jumpIf(isNil, done);
+                    code.abc(Op.SETIDX, map, name, value);
+                    code.bind(done);
+                }
+                code.release(value);
             } else {
-                code.setVariable(set.name, value);
+                OptionalInt reserved = code.variableRegister(set.name);
+                if (reserved.isPresent()) {
+                    valueExpr.into(code, reserved.getAsInt());
+                } else {
+                    int value = emit(valueExpr);
+                    code.setVariable(set.name, value);
+                    code.release(value);
+                }
             }
-            code.release(value);
         } else if (block instanceof Reward reward) {
             reward(reward, visibleAfter);
         } else if (block instanceof ItemRequest request) {
@@ -183,11 +204,22 @@ public final class ProgramCompiler {
         return labels;
     }
 
-    // runs the output whose index is in the register, then goes on
-    private void outputs(int index, Program block, boolean visibleAfter) {
-        outputs(index, block, visibleAfter, code.label());
+    // runs the output whose index is in the register (releasing the register before the branches), then goes on
+    private void outputsAndRelease(int index, Program block, boolean visibleAfter) {
+        if (block.branchCount() > 0) {
+            Code.Label none = code.label();
+            List<Code.Label> starts = labels(block.branchCount());
+            code.switchOn(index, starts);
+            code.release(index);
+            code.jump(none);
+            paths(starts, i -> blocks(block.branch(i), visibleAfter));
+            code.bind(none);
+        } else {
+            code.release(index);
+        }
     }
 
+    // runs the output whose index is in the register without releasing the caller's register
     private void outputs(int index, Program block, boolean visibleAfter, Code.Label none) {
         if (block.branchCount() > 0) {
             List<Code.Label> starts = labels(block.branchCount());
@@ -196,18 +228,6 @@ public final class ProgramCompiler {
             paths(starts, i -> blocks(block.branch(i), visibleAfter));
         }
         code.bind(none);
-    }
-
-    private void either(int condition, Program block, BlockOutput yes, BlockOutput no, boolean visibleAfter) {
-        Code.Label otherwise = code.label();
-        Code.Label done = code.label();
-        code.jumpUnless(condition, otherwise);
-        code.release(condition);
-        blocks(block.branch(yes.index()), visibleAfter);
-        code.jump(done);
-        code.bind(otherwise);
-        blocks(block.branch(no.index()), visibleAfter);
-        code.bind(done);
     }
 
     private void conditions(IfCondition block, boolean visibleAfter) {
@@ -241,14 +261,13 @@ public final class ProgramCompiler {
                 answers.isEmpty() ? Expr.constant(null) : Expr.list(answers),
                 keys.isEmpty() ? Expr.constant(null) : Expr.list(keys),
                 Expr.constant(answers.isEmpty() && visibleAfter)));
-        outputs(picked, dialog, visibleAfter);
+        outputsAndRelease(picked, dialog, visibleAfter);
     }
 
     // dialog text: its ${...} variables are filled in when it is shown
     private static Expr shownText(Program block, ExternalSetting<String> setting, String own) {
         Expr text = setting(block, setting, Expr.constant(own));
-        boolean plain = block.input(setting.key()) == null && !own.contains("${");
-        return plain ? text : Expr.host("npc_assembler:text.format", text);
+        return Expr.isPlainText(text) ? text : Expr.host("npc_assembler:text.format", text);
     }
 
     private void reward(Reward reward, boolean visibleAfter) {
@@ -288,10 +307,12 @@ public final class ProgramCompiler {
         // computed once: a random amount must stay the same from the check to the taking
         int item = emit(ActionCompiler.item(request, ItemRequest.ITEM_SETTING, ItemRequest.COUNT_SETTING, request.item));
         Expr held = Expr.register(item);
+        boolean staticItem = request.input(ItemRequest.ITEM_SETTING.key()) == null
+                && request.input(ItemRequest.COUNT_SETTING.key()) == null;
+        Expr itemCount = staticItem ? Expr.integer(request.item.count) : Expr.host("npc_assembler:item.count", held);
 
         Code.Label enough = code.label();
-        int missing = emit(Expr.binary(Op.LT, Expr.host("npc_assembler:inv.count", held),
-                Expr.host("npc_assembler:item.count", held)));
+        int missing = emit(Expr.binary(Op.LT, Expr.host("npc_assembler:inv.count", held), itemCount));
         code.jumpUnless(missing, enough);
         code.release(missing);
         call(Expr.host("npc_assembler:inv.popup", held, Expr.constant("missing")));
@@ -299,30 +320,28 @@ public final class ProgramCompiler {
         code.bind(enough);
         call(Expr.host("npc_assembler:inv.popup", held, Expr.constant("has_items")));
 
-        Code.Label ask = code.label();
-        int consume = emit(setting(request, ItemRequest.CONSUME_SETTING, Expr.constant(request.consume)));
-        code.jumpIf(consume, ask);
-        code.release(consume);
-        code.jump(accepted);
-
-        code.bind(ask);
-        Expr question = Expr.host("npc_assembler:text.format",
-                setting(request, ItemRequest.CONFIRM_SETTING, Expr.constant(request.confirmText)),
-                Expr.host("npc_assembler:item.count", held), Expr.host("npc_assembler:item.name", held));
-        Expr yes = Expr.host("npc_assembler:text.format",
-                setting(request, ItemRequest.YES_SETTING, Expr.constant(request.confirmYes)));
-        Expr no = Expr.host("npc_assembler:text.format",
-                setting(request, ItemRequest.NO_SETTING, Expr.constant(request.confirmNo)));
-        int answer = emit(Expr.host("npc_assembler:dialog.show", Expr.list(List.of(question)), Expr.list(List.of(yes, no))));
-        int isYes = emit(Expr.binary(Op.EQ, Expr.register(answer), Expr.integer(0)));
-        code.jumpUnless(isYes, refused);
-        code.release(answer);
-        // checked again: the items may have moved since the question was asked
-        int taken = emit(Expr.host("npc_assembler:inv.take", held));
-        code.jumpIf(taken, accepted);
-        code.release(taken);
-        call(Expr.host("npc_assembler:inv.popup", held, Expr.constant("missing")));
-        code.jump(refused);
+        Expr consumeExpr = setting(request, ItemRequest.CONSUME_SETTING, Expr.constant(request.consume));
+        Optional<Boolean> staticConsume = Expr.staticBoolean(consumeExpr);
+        if (staticConsume.isEmpty() || staticConsume.get()) {
+            if (staticConsume.isEmpty()) {
+                int consume = emit(consumeExpr);
+                code.jumpUnless(consume, accepted);
+                code.release(consume);
+            }
+            Expr question = confirmQuestion(request, held, itemCount);
+            Expr yes = shownText(request, ItemRequest.YES_SETTING, request.confirmYes);
+            Expr no = shownText(request, ItemRequest.NO_SETTING, request.confirmNo);
+            int answer = emit(Expr.host("npc_assembler:dialog.show", Expr.list(List.of(question)), Expr.list(List.of(yes, no))));
+            int isYes = emit(Expr.binary(Op.EQ, Expr.register(answer), Expr.integer(0)));
+            code.jumpUnless(isYes, refused);
+            code.release(answer);
+            // checked again: the items may have moved since the question was asked
+            int taken = emit(Expr.host("npc_assembler:inv.take", held));
+            code.jumpIf(taken, accepted);
+            code.release(taken);
+            call(Expr.host("npc_assembler:inv.popup", held, Expr.constant("missing")));
+            code.jump(refused);
+        }
 
         code.release(item);
         code.bind(accepted);
@@ -341,6 +360,28 @@ public final class ProgramCompiler {
         code.bind(done);
     }
 
+    private static Expr confirmQuestion(ItemRequest request, Expr held, Expr itemCount) {
+        Expr text = setting(request, ItemRequest.CONFIRM_SETTING, Expr.constant(request.confirmText));
+        if (Expr.isPlainText(text)) {
+            return text;
+        }
+        Optional<String> constant = Expr.staticString(text);
+        if (constant.isPresent()) {
+            String raw = constant.get();
+            boolean needsAmount = raw.contains("${amount}");
+            boolean needsItem = raw.contains("${item}");
+            if (!needsAmount && !needsItem) {
+                return Expr.host("npc_assembler:text.format", text);
+            }
+            if (!needsItem) {
+                return Expr.host("npc_assembler:text.format", text, itemCount);
+            }
+            return Expr.host("npc_assembler:text.format", text,
+                    needsAmount ? itemCount : Expr.constant(null), Expr.host("npc_assembler:item.name", held));
+        }
+        return Expr.host("npc_assembler:text.format", text, itemCount, Expr.host("npc_assembler:item.name", held));
+    }
+
     // counted for the player and for everyone: the block's limit can be either
     private void countUse(Program block) {
         call(Expr.host("npc_assembler:memory.add", Expr.constant(useKey(block))));
@@ -351,12 +392,56 @@ public final class ProgramCompiler {
         return "limit:" + block.id;
     }
 
-    private static Expr limitReached(Program block, ExternalSetting<Double> setting,
-                                     UseLimit limit) {
+    // whether uses reached the maximum; a maximum of 0 is no limit (computed inside the VM)
+    private static Expr limitReached(Program block, ExternalSetting<Double> setting, UseLimit limit) {
         String counter = limit.scope == UseLimit.Scope.PER_PLAYER
                 ? "npc_assembler:memory.get" : "npc_assembler:memory.get_shared";
-        return Expr.host("std:limit_reached", Expr.host(counter, Expr.constant(useKey(block))),
-                setting(block, setting, Expr.number(limit.max)));
+        Expr uses = Expr.host(counter, Expr.constant(useKey(block)));
+        Expr max = Expr.roundBounded(Expr.clampRange(setting(block, setting, Expr.number(limit.max)),
+                0.0, UseLimit.MAX, 0.0));
+        Optional<Long> staticMax = Expr.staticInteger(max);
+        if (staticMax.isPresent()) {
+            long cap = staticMax.get();
+            if (cap <= 0) {
+                return Expr.constant(false);
+            }
+            return (code, register) -> {
+                int count = code.allocate();
+                uses.into(code, count);
+                code.load(register, null);
+                code.abc(Op.EQ, register, count, register);
+                Code.Label missing = code.label();
+                Code.Label done = code.label();
+                code.jumpIf(register, missing);
+                code.load(register, cap);
+                code.abc(Op.LE, register, register, count);
+                code.jump(done);
+                code.bind(missing);
+                code.load(register, false);
+                code.bind(done);
+                code.release(count);
+            };
+        }
+        return (code, register) -> {
+            int cap = code.allocate();
+            max.into(code, cap);
+            code.load(register, 0L);
+            code.abc(Op.LT, register, register, cap);
+            Code.Label done = code.label();
+            code.jumpUnless(register, done);
+            int count = code.allocate();
+            uses.into(code, count);
+            code.load(register, null);
+            code.abc(Op.EQ, register, count, register);
+            Code.Label missing = code.label();
+            code.jumpIf(register, missing);
+            code.abc(Op.LE, register, cap, count);
+            code.jump(done);
+            code.bind(missing);
+            code.load(register, false);
+            code.bind(done);
+            code.release(cap);
+        };
     }
 
     private AddonCompiler.Flow flow(Program block, boolean visibleAfter) {
@@ -371,6 +456,7 @@ public final class ProgramCompiler {
                 Code.Label none = code.label();
                 int isNil = emit(Expr.binary(Op.EQ, Expr.register(register), Expr.constant(null)));
                 code.jumpIf(isNil, none);
+                code.release(isNil);
                 outputs(register, block, visibleAfter, none);
             }
 

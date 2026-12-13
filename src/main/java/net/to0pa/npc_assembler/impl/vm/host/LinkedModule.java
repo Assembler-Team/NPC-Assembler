@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -44,12 +45,14 @@ public final class LinkedModule<C> {
         for (int i = 0; i < argc.length; i++) {
             BytecodeModule.Import wanted = module.imports().get(i);
             argc[i] = wanted.argc();
-            HostFunction<C> function = host.function(wanted.name(), wanted.version());
-            if (function == null) {
+            Optional<HostFunction<C>> resolved = host.function(wanted.name(), wanted.version());
+            if (resolved.isEmpty()) {
                 if (!wanted.optional()) {
                     throw new ModuleException("missing host function " + wanted.name() + " version " + wanted.version());
                 }
+                hostFunctions.add(null);
             } else {
+                HostFunction<C> function = resolved.get();
                 if (wanted.argc() < function.required() || wanted.argc() > function.params().size()) {
                     throw new ModuleException(wanted.name() + " does not take " + wanted.argc() + " arguments");
                 }
@@ -59,18 +62,18 @@ public final class LinkedModule<C> {
                 if (function.effect().compareTo(highest) > 0) {
                     highest = function.effect();
                 }
+                hostFunctions.add(function);
             }
-            hostFunctions.add(function);
         }
         this.effect = highest;
 
         globals = new ArrayList<>();
         for (BytecodeModule.Global wanted : module.globals()) {
-            Global<C> global = host.global(wanted.name());
-            if (global == null && !wanted.optional()) {
+            Optional<Global<C>> global = host.global(wanted.name());
+            if (global.isEmpty() && !wanted.optional()) {
                 throw new ModuleException("missing host global " + wanted.name());
             }
-            globals.add(global);
+            globals.add(global.orElse(null));
         }
 
         constants = module.constants().toArray();
@@ -82,10 +85,8 @@ public final class LinkedModule<C> {
     }
 
     private static <C> HostObject decode(HostRegistry<C> host, HostConstant constant) {
-        Function<String, HostObject> decoder = host.constantType(constant.type());
-        if (decoder == null) {
-            throw new ModuleException("unknown constant type " + constant.type());
-        }
+        Function<String, HostObject> decoder = host.constantType(constant.type())
+                .orElseThrow(() -> new ModuleException("unknown constant type " + constant.type()));
         try {
             return decoder.apply(constant.payload());
         } catch (RuntimeException e) {
@@ -134,11 +135,11 @@ public final class LinkedModule<C> {
     }
 
     /**
-     * The function of an entry point, or null.
+     * The function of an entry point, or empty when the module does not have it.
      */
-    public BytecodeModule.@Nullable Function entry(String name) {
+    public Optional<BytecodeModule.Function> entry(String name) {
         Integer index = entries.get(name);
-        return index == null ? null : functions.get(index);
+        return index == null ? Optional.empty() : Optional.of(functions.get(index));
     }
 
     public BytecodeModule.Function function(int index) {

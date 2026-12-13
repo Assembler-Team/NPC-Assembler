@@ -51,7 +51,7 @@ public final class DataFunctions {
                 .description("The number in the entity's data at a path.")
                 .param("entity", ENTITY).param("path", Type.STR).returns(Type.NUM.orNil())
                 .impl((context, args) -> first(context.blockContext(), args)
-                        .filter(NumericTag.class::isInstance)
+                        .filter(tag -> tag instanceof NumericTag)
                         .map(tag -> HostResult.value(((NumericTag) tag).getAsDouble()))
                         .orElseGet(HostResult::nil)));
         registry.register(function("data.text", Effect.READ)
@@ -97,13 +97,11 @@ public final class DataFunctions {
         registry.register(function("score.get", Effect.READ)
                 .description("The entity's score, nil when it has none.")
                 .param("entity", ENTITY).param("objective", Type.STR).returns(Type.NUM.orNil())
-                .impl((context, args) -> {
-                    return Functions.entity(args[0])
-                            .map(entity -> Scoreboards.get(context.blockContext().server(), entity,
-                                    ((String) args[1]).trim()))
-                            .map(score -> HostResult.value(score.doubleValue()))
-                            .orElseGet(HostResult::nil);
-                }));
+                .impl((context, args) -> Functions.entity(args[0])
+                        .map(entity -> Scoreboards.get(context.blockContext().server(), entity,
+                                ((String) args[1]).trim()))
+                        .map(score -> HostResult.value(score.doubleValue()))
+                        .orElseGet(HostResult::nil)));
         registry.register(function("score.change", Effect.WRITE)
                 .description("Changes the entity's score.")
                 .param("entity", ENTITY).param("objective", Type.STR).param("operation", Type.STR)

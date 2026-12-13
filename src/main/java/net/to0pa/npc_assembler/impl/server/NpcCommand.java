@@ -85,8 +85,13 @@ public final class NpcCommand {
         if (file.isEmpty()) {
             return fileFailed(ctx);
         }
-        listing.lines().limit(MAX_CHAT_LINES)
+        List<String> lines = listing.lines().toList();
+        lines.stream().limit(MAX_CHAT_LINES)
                 .forEach(line -> ctx.getSource().sendSuccess(() -> Component.literal(line), false));
+        int omitted = lines.size() - MAX_CHAT_LINES;
+        if (omitted > 0) {
+            ctx.getSource().sendSuccess(() -> Component.translatable("npc_assembler.command.dump_more", omitted), false);
+        }
         ctx.getSource().sendSuccess(() -> Component.translatable("npc_assembler.command.written", file.get().toString()), false);
         return 1;
     }

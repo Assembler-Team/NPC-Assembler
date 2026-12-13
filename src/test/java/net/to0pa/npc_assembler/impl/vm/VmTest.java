@@ -24,23 +24,23 @@ class VmTest {
     // the text of "<left> <op> <right>"
     private static String calculate(String op, String left, String right) {
         Session session = run("LOADK r1, " + left + "\nLOADK r2, " + right + "\n" + op + " r1, r1, r2\nHOST r0, test:log/1");
-        assertEquals(Vm.Status.DONE, session.vm.status(), () -> session.vm.error().toString());
+        assertEquals(Vm.Status.DONE, session.vm.status(), () -> String.valueOf(session.vm.error().orElse(null)));
         return session.log.get(0);
     }
 
     private static String failure(String body) {
         Session session = run(body);
         assertEquals(Vm.Status.FAILED, session.vm.status());
-        return session.vm.error().message();
+        return session.vm.error().orElseThrow().message();
     }
 
     @Test
     void giftIsGivenOnce() {
         Session first = FakeHost.session(FakeHost.resource("gift.npcasm"));
         assertEquals(Vm.Status.SUSPENDED, first.vm.start("interact"));
-        assertEquals("page", first.vm.suspension());
+        assertEquals("page", first.vm.suspension().orElseThrow());
         assertEquals(Vm.Status.SUSPENDED, first.vm.resume(null));
-        assertEquals("answer", first.vm.suspension());
+        assertEquals("answer", first.vm.suspension().orElseThrow());
         assertEquals(Vm.Status.DONE, first.vm.resume(0L));
         assertEquals(List.of("say Hey, Alex", "ask [Gift, Bye]", "give minecraft:diamond"), first.log);
 
@@ -74,7 +74,7 @@ class VmTest {
         session.vm.start("interact");
         session.vm.resume(null);
         assertEquals(Vm.Status.FAILED, session.vm.resume("first"));
-        assertTrue(session.vm.error().message().contains("expected int"));
+        assertTrue(session.vm.error().orElseThrow().message().contains("expected int"));
         assertThrows(IllegalStateException.class, () -> session.vm.resume(0L));
     }
 
@@ -99,6 +99,8 @@ class VmTest {
         assertEquals("3.0", calculate("IDIV", "7.0", "2"));
         assertEquals("Infinity", calculate("DIV", "1", "0"));
         assertEquals(String.valueOf(Long.MIN_VALUE), calculate("ADD", String.valueOf(Long.MAX_VALUE), "1"));
+        assertEquals("8.0", calculate("POW", "2", "3"));
+        assertEquals("9.0", calculate("POW", "-3", "2"));
         assertEquals("true", calculate("EQ", "1", "1.0"));
         assertEquals("true", calculate("LT", "\"a\"", "\"b\""));
         assertEquals("false", calculate("LE", "2", "1"));
@@ -153,11 +155,100 @@ class VmTest {
     }
 
     @Test
+    void copyOnWriteListsAndMaps() {
+        Session session = run("""
+                LOADI r2, 10
+                LOADI r3, 20
+                PACK r4, r2, 2
+                MOVE r5, r4
+                LOADI r6, 30
+                APPEND r5, r6
+                LOADI r6, 0
+                LOADI r7, 99
+                SETIDX r5, r6, r7
+                LOADI r6, 1
+                REMOVE r5, r6
+                ; original r4 is unchanged, r5 is [99, 30]
+                LEN r1, r4
+                HOST r0, test:log/1
+                LEN r1, r5
+                HOST r0, test:log/1
+                LOADI r6, 0
+                INDEX r1, r4, r6
+                HOST r0, test:log/1
+                INDEX r1, r5, r6
+                HOST r0, test:log/1
+                LOADI r6, 1
+                INDEX r1, r5, r6
+                HOST r0, test:log/1
+                ; maps: construction, numeric key normalization (1 == 1.0), update, delete, keys, copy-on-write
+                LOADK r2, "a"
+                LOADI r3, 1
+                LOADK r4, 1.0
+                LOADK r5, "one"
+                MAP r6, r2, 2
+                MOVE r7, r6
+                LOADI r8, 1
+                INDEX r1, r7, r8
+                HOST r0, test:log/1
+                LOADK r8, "b"
+                LOADB r9, true
+                SETIDX r7, r8, r9
+                ; r6 still has 2 entries, r7 has 3
+                LEN r1, r6
+                HOST r0, test:log/1
+                LEN r1, r7
+                HOST r0, test:log/1
+                ; setting nil removes a key
+                LOADNIL r9, 0
+                LOADK r8, "a"
+                SETIDX r7, r8, r9
+                LEN r1, r7
+                HOST r0, test:log/1
+                KEYS r1, r7
+                HOST r0, test:log/1
+                TYPEOF r1, r7
+                HOST r0, test:log/1""");
+        assertEquals(Vm.Status.DONE, session.vm.status(), () -> String.valueOf(session.vm.error().orElse(null)));
+        assertEquals(List.of("2", "2", "10", "99", "30", "one", "2", "3", "2", "[1, b]", "map"), session.log);
+
+        assertTrue(failure("PACK r0, r0, 0\nLOADI r1, 0\nSETIDX r0, r1, r1").contains("out of range"));
+        assertTrue(failure("MAP r0, r0, 0\nLOADK r1, NaN\nSETIDX r0, r1, r1").contains("NaN"));
+        assertTrue(failure("MAP r0, r0, 0\nLOADNIL r1, 0\nSETIDX r0, r1, r1").contains("map key"));
+        assertTrue(failure("MAP r0, r0, 0\nLOADK r1, \"a\"\nLOADK r2, \"b\"\nagain:\nSETIDX r0, r1, r0\nSETIDX r0, r2, r0\nJMP again").contains("bigger than"));
+    }
+
+    @Test
+    void typeofReportsValueTypes() {
+        Session session = run("""
+                LOADI r2, 42
+                TYPEOF r1, r2
+                HOST r0, test:log/1
+                LOADK r2, 1.5
+                TYPEOF r1, r2
+                HOST r0, test:log/1
+                LOADB r2, true
+                TYPEOF r1, r2
+                HOST r0, test:log/1
+                LOADK r2, "hi"
+                TYPEOF r1, r2
+                HOST r0, test:log/1
+                LOADNIL r2, 0
+                TYPEOF r1, r2
+                HOST r0, test:log/1
+                GETG r2, npc:player
+                TYPEOF r1, r2
+                HOST r0, test:log/1""");
+        assertEquals(Vm.Status.DONE, session.vm.status(), () -> String.valueOf(session.vm.error().orElse(null)));
+        assertEquals(List.of("int", "num", "bool", "str", "nil", "test:entity"), session.log);
+    }
+
+    @Test
     void runawayProgramsAreStopped() {
         assertTrue(failure("again:\nJMP again").contains("ran too long"));
         Session recursion = FakeHost.session(".entry interact main\n.func main\nCALL r0, main\nHALT");
         assertEquals(Vm.Status.FAILED, recursion.vm.start("interact"));
-        assertTrue(recursion.vm.error().message().contains("nested calls"));
+        assertTrue(recursion.vm.error().orElseThrow().message().contains("nested calls"));
         assertTrue(failure("LOADK r0, \"abcdefgh\"\nagain:\nMOVE r1, r0\nCONCAT r0, r0, 2\nJMP again").contains("longer than"));
         // a list holding itself twice doubles in size while staying small in memory
         assertTrue(failure("LOADI r0, 1\nagain:\nMOVE r1, r0\nPACK r0, r0, 2\nJMP again").contains("bigger than"));
@@ -198,8 +289,8 @@ class VmTest {
     @Test
     void errorsSayWhere() {
         Session session = run("NOP\nLOADI r0, 1\nLEN r0, r0");
-        assertEquals("main", session.vm.error().function());
-        assertEquals(2, session.vm.error().pc());
+        assertEquals("main", session.vm.error().orElseThrow().function());
+        assertEquals(2, session.vm.error().orElseThrow().pc());
     }
 
     @Test

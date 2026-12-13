@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.network.clientbound;
 
-import io.netty.buffer.ByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -17,9 +17,9 @@ import java.util.List;
 // a change. The client handler is registered from client-only code (ClientPacketHandler.init).
 @ApiStatus.Internal
 public record ClientboundSyncBundle(List<String> entries) implements NpcPacket {
-    public static final StreamCodec<ByteBuf, ClientboundSyncBundle> STREAM_CODEC =
-            ByteBufCodecs.stringUtf8(Bundle.MAX_ENTRY_LENGTH).apply(ByteBufCodecs.list())
-                    .map(ClientboundSyncBundle::new, ClientboundSyncBundle::entries);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ClientboundSyncBundle> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.stringUtf8(Bundle.MAX_ENTRY_LENGTH).apply(ByteBufCodecs.list()), ClientboundSyncBundle::entries,
+            ClientboundSyncBundle::new);
     public static final CustomPacketPayload.Type<ClientboundSyncBundle> TYPE = PacketRegistry.registerLargeClientbound(
             ClientboundSyncBundle.class, new CustomPacketPayload.Type<>(NpcAssembler.id("sync_bundle")), STREAM_CODEC,
             PacketCodecs.MAX_LARGE_PACKET_SIZE);

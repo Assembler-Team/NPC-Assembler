@@ -183,14 +183,25 @@ public final class Assembler {
         }
         return switch (op) {
             case NOP, HALT -> Insn.abc(op, 0, 0, 0);
-            case MOVE, NEG, NOT, LEN -> Insn.abc(op, register(), register(), 0);
-            case ADD, SUB, MUL, DIV, IDIV, MOD, EQ, LT, LE, INDEX -> Insn.abc(op, register(), register(), register());
+            case MOVE, NEG, NOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> Insn.abc(op, register(), register(), 0);
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX -> Insn.abc(op, register(), register(), register());
             case CONCAT, PACK -> {
                 int a = register();
                 int from = register();
                 int count = number(word());
-                touch(from + count - 1);
+                if (count > 0) {
+                    touch(from + count - 1);
+                }
                 yield Insn.abc(op, a, from, count);
+            }
+            case MAP -> {
+                int a = register();
+                int from = register();
+                int pairs = number(word());
+                if (pairs > 0) {
+                    touch(from + 2 * pairs - 1);
+                }
+                yield Insn.abc(op, a, from, pairs);
             }
             case LOADK -> Insn.abx(op, register(), constants.of(literal()));
             case LOADI -> Insn.asbx(op, register(), number(word()));

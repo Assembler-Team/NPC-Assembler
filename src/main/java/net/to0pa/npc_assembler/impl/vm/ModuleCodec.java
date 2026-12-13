@@ -167,13 +167,13 @@ public final class ModuleCodec {
             }
             previous = id;
             switch (id) {
-                case IMPORTS -> body.each(r -> imports.add(new BytecodeModule.Import(
-                        r.string(), r.integer(), r.u8() & 0xFF, r.flag())));
-                case GLOBALS -> body.each(r -> globals.add(new BytecodeModule.Global(r.string(), r.flag())));
-                case CONSTANTS -> body.each(r -> constants.add(readConstant(r)));
-                case FUNCTIONS -> body.each(r -> functions.add(readFunction(r)));
-                case ENTRIES -> body.each(r -> {
-                    if (entries.put(r.string(), r.integer()) != null) {
+                case IMPORTS -> body.each(reader -> imports.add(new BytecodeModule.Import(
+                        reader.string(), reader.integer(), reader.u8() & 0xFF, reader.flag())));
+                case GLOBALS -> body.each(reader -> globals.add(new BytecodeModule.Global(reader.string(), reader.flag())));
+                case CONSTANTS -> body.each(reader -> constants.add(readConstant(reader)));
+                case FUNCTIONS -> body.each(reader -> functions.add(readFunction(reader)));
+                case ENTRIES -> body.each(reader -> {
+                    if (entries.put(reader.string(), reader.integer()) != null) {
                         throw new ModuleException("an entry point is there twice");
                     }
                 });

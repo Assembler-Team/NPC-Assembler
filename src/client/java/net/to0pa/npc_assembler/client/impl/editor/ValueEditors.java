@@ -10,6 +10,7 @@ import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.api.BlockPanel;
 import net.to0pa.npc_assembler.impl.block.BlockKinds;
 import net.to0pa.npc_assembler.impl.block.BlockValue;
+import net.to0pa.npc_assembler.impl.block.IsEmptyValue;
 import net.to0pa.npc_assembler.impl.block.ItemValue;
 import net.to0pa.npc_assembler.impl.block.MergeTextValue;
 import net.to0pa.npc_assembler.impl.block.NumberValue;
@@ -271,6 +272,17 @@ final class ValueEditors {
             @Override
             public void buildPanel(BlockPanel panel, NotValue block) {
                 panel.label(Component.translatable("npc_assembler.editor.not_help"));
+            }
+        });
+        BlockEditors.register(BlockKinds.IS_EMPTY_VALUE, new BlockEditor<IsEmptyValue>() {
+            @Override
+            public String summary(IsEmptyValue block, NpcProgram program) {
+                return "";
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, IsEmptyValue block) {
+                panel.label(Component.translatable("npc_assembler.editor.is_empty_help"));
             }
         });
         BlockEditors.register(BlockKinds.TIME_UNIT_VALUE, new BlockEditor<TimeUnitValue>() {

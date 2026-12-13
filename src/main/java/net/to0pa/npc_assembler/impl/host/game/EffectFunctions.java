@@ -6,10 +6,8 @@ import net.minecraft.world.item.Items;
 import net.to0pa.npc_assembler.impl.block.Command;
 import net.to0pa.npc_assembler.impl.block.Particle;
 import net.to0pa.npc_assembler.impl.block.Sound;
-import net.to0pa.npc_assembler.impl.host.ItemHandle;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.util.RichText;
-import net.to0pa.npc_assembler.impl.vm.Values;
 import net.to0pa.npc_assembler.impl.vm.host.Effect;
 import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
 import net.to0pa.npc_assembler.impl.vm.host.HostResult;
@@ -30,19 +28,6 @@ import static net.to0pa.npc_assembler.impl.host.game.Functions.function;
 public final class EffectFunctions {
     private EffectFunctions() {}
 
-    private static String textOf(MinecraftHostContext context, @Nullable Object value) {
-        if (value == null) {
-            return "";
-        }
-        if (value instanceof ItemHandle) {
-            return Functions.item(value).map(item -> item.id).orElse("");
-        }
-        if (value instanceof String || value instanceof Double || value instanceof Long || value instanceof Boolean) {
-            return Values.text(value);
-        }
-        return "";
-    }
-
     // a block id that exists (air included)
     private static Optional<ResourceLocation> blockId(@Nullable Object value) {
         ResourceLocation id = value instanceof String text ? ResourceLocation.tryParse(text.trim()) : null;
@@ -55,11 +40,6 @@ public final class EffectFunctions {
                 .description("The text without its formatting.")
                 .param("text", Type.STR).returns(Type.STR)
                 .impl((context, args) -> HostResult.value(RichText.plain((String) args[0]))));
-        // "Convert to text": any value as text
-        registry.register(function("text.of", Effect.READ)
-                .description("A value as text: a whole number without .0, true or false, an item's name; nil gives an empty text.")
-                .param("value", Type.ANY).returns(Type.STR)
-                .impl((context, args) -> HostResult.value(textOf(context, args[0]))));
         // "Get item name" / "Get block name": a $<translation key> of the dialog markup, so each player reads the name
         // in their own language
         registry.register(function("item.translated_name", Effect.READ)

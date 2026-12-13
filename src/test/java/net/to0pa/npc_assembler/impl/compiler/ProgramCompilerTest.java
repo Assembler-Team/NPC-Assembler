@@ -1,11 +1,14 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.impl.block.*;
+import net.to0pa.npc_assembler.impl.vm.Op;
 import net.to0pa.npc_assembler.impl.vm.Vm;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -13,8 +16,11 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.abort;
 
@@ -56,7 +62,7 @@ class ProgramCompilerTest {
         return new Dialog.Answer(text, ShortcutKey.NONE, List.of(body));
     }
 
-    private static <T> Program fill(Program block, ExternalSetting<T> setting, ValueBlock<T> value) {
+    private static Program fill(Program block, ExternalSetting<?> setting, ValueBlock<?> value) {
         block.setInput(setting.key(), value);
         return block;
     }
@@ -226,11 +232,286 @@ class ProgramCompilerTest {
         assertEquals(List.of("hide", "dialog later"), session.log);
     }
 
+    @Test
+    void chatVariablesCompileDirectlyToRegistersWithoutHostCalls() {
+        SetVariable setScore = new SetVariable(null, "score", ValueType.NUMBER);
+        fill(setScore, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, 7));
+
+        CalculationValue plusThree = new CalculationValue(null, CalculationValue.Operator.ADD);
+        fill(plusThree, TwoNumberValue.FIRST, new GetVariable(null, "score", ValueType.NUMBER));
+        fill(plusThree, TwoNumberValue.SECOND, new NumberValue(null, 3));
+        SetVariable updateScore = new SetVariable(null, "score", ValueType.NUMBER);
+        fill(updateScore, SetVariable.setting(ValueType.NUMBER), plusThree);
+
+        ConvertTextValue asText = new ConvertTextValue(null);
+        fill(asText, ConvertTextValue.INPUT, new GetVariable(null, "score", ValueType.NUMBER));
+
+        NpcProgram compiled = program(setScore, updateScore, fill(say("own"), Dialog.pageSetting(0), asText));
+        BytecodeModule module = ProgramCompiler.compile(compiled);
+        // stored directly in a reserved register: zero session variable slots and zero var.* host calls
+        assertEquals(0, module.variables());
+        assertEquals(Set.of("npc_assembler:dialog.show", "npc_assembler:text.format"), importNames(module));
+        assertEquals(List.of("dialog 10"), new FakeSession().start(compiled).log);
+    }
+
+    @Test
+    void manyChatVariablesSpillCleanlyToSessionSlots() {
+        List<Program> blocks = new ArrayList<>();
+        for (int i = 0; i < 140; i++) {
+            SetVariable set = new SetVariable(null, "v" + i, ValueType.NUMBER);
+            fill(set, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, i));
+            blocks.add(set);
+        }
+        ConvertTextValue last = new ConvertTextValue(null);
+        fill(last, ConvertTextValue.INPUT, new GetVariable(null, "v139", ValueType.NUMBER));
+        blocks.add(fill(say("own"), Dialog.pageSetting(0), last));
+
+        NpcProgram compiled = program(blocks.toArray(Program[]::new));
+        BytecodeModule module = ProgramCompiler.compile(compiled);
+        assertEquals(12, module.variables());
+        assertEquals(List.of("dialog 139"), new FakeSession().start(compiled).log);
+    }
+
+    @Test
+    void dynamicChatVariablesUseReservedVarsMapWithoutHostCalls() {
+        SetVariable setStatic = new SetVariable(null, "gold", ValueType.NUMBER);
+        fill(setStatic, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, 15));
+
+        SetVariable setDynamic = new SetVariable(null, "", ValueType.ANY);
+        setDynamic.setExternal(SetVariable.NAME_SETTING.key(), true);
+        MergeTextValue dynamicName = new MergeTextValue(null);
+        fill(dynamicName, MergeTextValue.FIRST, new TextValue(null, "go"));
+        fill(dynamicName, MergeTextValue.SECOND, new TextValue(null, "ld"));
+        fill(setDynamic, SetVariable.NAME_SETTING, dynamicName);
+        fill(setDynamic, SetVariable.setting(ValueType.ANY), new NumberValue(null, 42));
+
+        GetVariable getDynamic = new GetVariable(null, "", ValueType.ANY);
+        getDynamic.setExternal(SetVariable.NAME_SETTING.key(), true);
+        getDynamic.returns = GetVariable.Returns.NUMBER;
+        fill(getDynamic, SetVariable.NAME_SETTING, new TextValue(null, "gold"));
+
+        // wrong-type read falls back to own value instead of crashing
+        GetVariable wrongType = new GetVariable(null, "", ValueType.ANY);
+        wrongType.setExternal(SetVariable.NAME_SETTING.key(), true);
+        wrongType.returns = GetVariable.Returns.TEXT;
+        fill(wrongType, SetVariable.NAME_SETTING, new TextValue(null, "gold"));
+
+        ConvertTextValue numText = new ConvertTextValue(null);
+        fill(numText, ConvertTextValue.INPUT, getDynamic);
+
+        NpcProgram mixed = program(setStatic, setDynamic,
+                fill(say("own"), Dialog.pageSetting(0), numText),
+                fill(say("fallback"), Dialog.pageSetting(0), wrongType));
+        BytecodeModule module = ProgramCompiler.compile(mixed);
+        assertEquals(0, module.variables());
+        assertEquals(Op.MAP, Op.of(module.functions().get(0).code()[0]));
+        assertEquals(Set.of("npc_assembler:dialog.show", "npc_assembler:text.format"), importNames(module));
+
+        FakeSession session = new FakeSession().start(mixed);
+        assertEquals("dialog 42 more", session.log.get(0));
+        session.answer(0);
+        assertEquals("dialog fallback", session.log.get(1));
+    }
+
+    @Test
+    void isEmptyChecksNilWithoutHostCalls() {
+        // unset variable -> true
+        IsEmptyValue beforeSet = new IsEmptyValue(null);
+        fill(beforeSet, IsEmptyValue.INPUT, new GetVariable(null, "score", ValueType.NUMBER));
+        IfCondition checkBefore = new IfCondition(null, 1);
+        fill(checkBefore, IfCondition.condition(0), beforeSet);
+        checkBefore.branches.get(0).add(say("unset"));
+        checkBefore.branches.get(1).add(say("set"));
+
+        // set variable to 0 -> NOT empty (0 is a value, not nil)
+        SetVariable setZero = new SetVariable(null, "score", ValueType.NUMBER);
+        fill(setZero, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, 0));
+        IsEmptyValue afterZero = new IsEmptyValue(null);
+        fill(afterZero, IsEmptyValue.INPUT, new GetVariable(null, "score", ValueType.NUMBER));
+        IfCondition checkZero = new IfCondition(null, 1);
+        fill(checkZero, IfCondition.condition(0), afterZero);
+        checkZero.branches.get(0).add(say("zero empty"));
+        checkZero.branches.get(1).add(say("zero present"));
+
+        // empty the variable (SetVariable with empty hole) -> true again
+        SetVariable clearScore = new SetVariable(null, "score", ValueType.NUMBER);
+        IsEmptyValue afterClear = new IsEmptyValue(null);
+        fill(afterClear, IsEmptyValue.INPUT, new GetVariable(null, "score", ValueType.NUMBER));
+        IfCondition checkClear = new IfCondition(null, 1);
+        fill(checkClear, IfCondition.condition(0), afterClear);
+        checkClear.branches.get(0).add(say("cleared"));
+        checkClear.branches.get(1).add(say("still set"));
+
+        // empty hole -> true, literal -> false
+        IfCondition checkEmptyHole = new IfCondition(null, 1);
+        fill(checkEmptyHole, IfCondition.condition(0), new IsEmptyValue(null));
+        checkEmptyHole.branches.get(0).add(say("hole empty"));
+
+        NpcProgram compiled = program(checkBefore, setZero, checkZero, clearScore, checkClear, checkEmptyHole);
+        BytecodeModule module = ProgramCompiler.compile(compiled);
+        assertEquals(Set.of("npc_assembler:dialog.show"), importNames(module));
+
+        FakeSession session = new FakeSession().start(compiled);
+        assertEquals("dialog unset more", session.log.get(0));
+        session.answer(0);
+        assertEquals("dialog zero present more", session.log.get(1));
+        session.answer(0);
+        assertEquals("dialog cleared more", session.log.get(2));
+        session.answer(0);
+        assertEquals("dialog hole empty", session.log.get(3));
+    }
+
+    @Test
+    void dynamicMathAndComparisonsRunEntirelyInVm() {
+        SetVariable setA = new SetVariable(null, "a", ValueType.NUMBER);
+        fill(setA, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, -7.5));
+        SetVariable setB = new SetVariable(null, "b", ValueType.NUMBER);
+        fill(setB, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, 2));
+        SetVariable setZero = new SetVariable(null, "z", ValueType.NUMBER);
+        fill(setZero, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, 0));
+
+        // dynamic remainder: -7.5 % 2 == -1.5 (sign of first operand)
+        CalculationValue rem = new CalculationValue(null, CalculationValue.Operator.REMAINDER);
+        fill(rem, TwoNumberValue.FIRST, new GetVariable(null, "a", ValueType.NUMBER));
+        fill(rem, TwoNumberValue.SECOND, new GetVariable(null, "b", ValueType.NUMBER));
+
+        // division by zero gives 0
+        CalculationValue divZero = new CalculationValue(null, CalculationValue.Operator.DIVIDE);
+        fill(divZero, TwoNumberValue.FIRST, new GetVariable(null, "a", ValueType.NUMBER));
+        fill(divZero, TwoNumberValue.SECOND, new GetVariable(null, "z", ValueType.NUMBER));
+
+        // power: 2 ^ 3 == 8
+        CalculationValue pow = new CalculationValue(null, CalculationValue.Operator.POWER);
+        fill(pow, TwoNumberValue.FIRST, new GetVariable(null, "b", ValueType.NUMBER));
+        fill(pow, TwoNumberValue.SECOND, new NumberValue(null, 3));
+
+        // epsilon equality: -1.5 = -1.5000000001 -> true
+        CompareValue eq = new CompareValue(null, CompareValue.Comparison.EQUAL);
+        fill(eq, TwoNumberValue.FIRST, rem);
+        fill(eq, TwoNumberValue.SECOND, new NumberValue(null, -1.5000000001));
+
+        // dynamic comparison: 0 < 8 -> true
+        CompareValue less = new CompareValue(null, CompareValue.Comparison.LESS);
+        fill(less, TwoNumberValue.FIRST, divZero);
+        fill(less, TwoNumberValue.SECOND, pow);
+
+        IfCondition checkEq = new IfCondition(null, 1);
+        fill(checkEq, IfCondition.condition(0), eq);
+        checkEq.branches.get(0).add(say("rem ok"));
+        checkEq.branches.get(1).add(say("rem bad"));
+
+        IfCondition checkLess = new IfCondition(null, 1);
+        fill(checkLess, IfCondition.condition(0), less);
+        checkLess.branches.get(0).add(say("less ok"));
+        checkLess.branches.get(1).add(say("less bad"));
+
+        NpcProgram compiled = program(setA, setB, setZero, checkEq, checkLess);
+        BytecodeModule module = ProgramCompiler.compile(compiled);
+        assertEquals(Set.of("npc_assembler:dialog.show"), importNames(module));
+        // short conditional jumps use a single JMPIF/JMPNIF instruction
+        boolean hasShortCondJump = Arrays.stream(module.functions().get(0).code())
+                .mapToObj(Op::of)
+                .anyMatch(op -> op == Op.JMPIF || op == Op.JMPNIF);
+        assertTrue(hasShortCondJump);
+
+        FakeSession session = new FakeSession().start(compiled);
+        assertEquals("dialog rem ok more", session.log.get(0));
+        session.answer(0);
+        assertEquals("dialog less ok", session.log.get(1));
+    }
+
+    @Test
+    void convertTextAndCompareTextAvoidHostCallsWhenPossible() {
+        ConvertTextValue fromNumber = new ConvertTextValue(null);
+        fill(fromNumber, ConvertTextValue.INPUT, new NumberValue(null, 12));
+        ConvertTextValue fromItem = new ConvertTextValue(null);
+        fill(fromItem, ConvertTextValue.INPUT, new ItemValue(null, new ItemSpec("minecraft:apple", 1, null)));
+
+        CompareTextValue same = new CompareTextValue(null, CompareTextValue.Comparison.EQUAL);
+        fill(same, CompareTextValue.FIRST, new TextValue(null, "[hello](red)"));
+        fill(same, CompareTextValue.SECOND, new TextValue(null, "hello"));
+
+        IfCondition check = new IfCondition(null, 1);
+        fill(check, IfCondition.condition(0), same);
+        check.branches.get(0).add(fill(say("own"), Dialog.pageSetting(0), fromNumber));
+        check.branches.get(0).add(fill(say("own"), Dialog.pageSetting(0), fromItem));
+
+        NpcProgram compiled = program(check);
+        BytecodeModule module = ProgramCompiler.compile(compiled);
+        assertEquals(Set.of("npc_assembler:dialog.show"), importNames(module));
+
+        FakeSession session = new FakeSession().start(compiled);
+        assertEquals("dialog 12 more", session.log.get(0));
+        session.answer(0);
+        assertEquals("dialog minecraft:apple", session.log.get(1));
+    }
+
+    @Test
+    void dynamicWaitDurationAndUseLimitRunWithoutRemovedStdHelpers() {
+        SetVariable setWait = new SetVariable(null, "t", ValueType.NUMBER);
+        fill(setWait, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, 2.6));
+        Wait wait = new Wait(null, 0, Wait.Unit.TICKS, false);
+        fill(wait, Wait.AMOUNT_SETTING, new GetVariable(null, "t", ValueType.NUMBER));
+
+        SetVariable setMax = new SetVariable(null, "max", ValueType.NUMBER);
+        fill(setMax, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, 1));
+        Reward reward = new Reward("dyn_reward", new ItemSpec("minecraft:emerald", 1, null),
+                new UseLimit(0, UseLimit.Scope.PER_PLAYER));
+        reward.setExternal(Reward.LIMIT_SETTING.key(), true);
+        fill(reward, Reward.LIMIT_SETTING, new GetVariable(null, "max", ValueType.NUMBER));
+        reward.branches.get(0).add(say("given"));
+        reward.branches.get(1).add(say("claimed"));
+
+        NpcProgram compiled = program(setWait, wait, setMax, reward);
+        BytecodeModule module = ProgramCompiler.compile(compiled);
+        Set<String> imports = importNames(module);
+        assertFalse(imports.contains("std:duration"));
+        assertFalse(imports.contains("std:limit_reached"));
+
+        FakeSession session = new FakeSession().start(compiled);
+        assertEquals(List.of("hide"), session.log);
+        // 2.6 rounds to 3 ticks
+        session.run.tick();
+        session.run.tick();
+        assertEquals(1, session.log.size());
+        session.run.tick();
+        assertEquals(List.of("hide", "give 1", "popup GIFT 1", "dialog given"), session.log);
+    }
+
+    @Test
+    void conditionalJumpRelaxesWhenSkippingOver32kInstructions() {
+        // An IfCondition whose true branch has > 32767 instructions forces JMPIF/JMPNIF relaxation
+        IfCondition huge = new IfCondition(null, 1);
+        SetVariable setFlag = new SetVariable(null, "flag", ValueType.BOOLEAN);
+        fill(setFlag, SetVariable.setting(ValueType.BOOLEAN), new BooleanValue(null, false));
+        fill(huge, IfCondition.condition(0), new GetVariable(null, "flag", ValueType.BOOLEAN));
+        for (int i = 0; i < 6_000; i++) {
+            huge.branches.get(0).add(say("line " + i));
+        }
+        huge.branches.get(1).add(say("else branch"));
+
+        NpcProgram compiled = program(setFlag, huge, say("after"));
+        BytecodeModule module = ProgramCompiler.compile(compiled);
+        assertTrue(module.functions().get(0).code().length > Short.MAX_VALUE);
+
+        FakeSession session = new FakeSession().start(compiled);
+        assertEquals("dialog else branch more", session.log.get(0));
+        session.answer(0);
+        assertEquals("dialog after", session.log.get(1));
+    }
+
+    private static Set<String> importNames(BytecodeModule module) {
+        return module.imports().stream().map(BytecodeModule.Import::name).collect(Collectors.toSet());
+    }
+
     // every block, as the palette makes it, gives a module the host accepts
     @Test
     void everyBlockCompilesAndLinks() {
         ItemSpec item = new ItemSpec("minecraft:stone", 1, null);
         Trade trade = new Trade(null, List.of(new Trade.Offer("minecraft:emerald", 1, "", 1, "minecraft:bread", 2, 3)));
+        IfCondition checkData = new IfCondition(null, 1);
+        checkData.setInput(IfCondition.condition(0).key(),
+                new DataValue(null, DataValue.Returns.LOGIC, DataCondition.Target.PLAYER, "Health", DataCondition.Check.EXISTS, ""));
         new FakeSession().start(program(new End(null), trade,
                 new Walk(null, 1, 2, 3, false, true),
                 new Sound(null, "minecraft:block.note_block.bell", 1, 1, Sound.Target.PLAYER),
@@ -238,7 +519,7 @@ class ProgramCompilerTest {
                 new Command(null, List.of("say hi"), Command.RunAs.SERVER),
                 new EditEquipment(null, new Equipment(), true),
                 new EditData(null, EditData.Mode.MERGE, "{Silent:1b}", "", EditData.Operation.SET, 0),
-                new DataCondition(null, DataCondition.Target.PLAYER, "Health", DataCondition.Check.EXISTS, ""),
+                checkData,
                 new ScoreboardModify(null, DataCondition.Target.PLAYER, "coins", ScoreboardModify.Operation.ADD, 1),
                 new PlaceBlock(null, 0, 0, 0, item),
                 new DestroyBlock(null, 0, 0, 0, DestroyBlock.Speed.SURVIVAL),

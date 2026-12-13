@@ -1,6 +1,5 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.api.value.ItemSpec;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.NbtOps;
@@ -8,15 +7,19 @@ import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ProgramValue;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
+import net.to0pa.npc_assembler.api.bytecode.HostConstant;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.block.*;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
-import net.to0pa.npc_assembler.api.bytecode.HostConstant;
+import net.to0pa.npc_assembler.impl.util.RichText;
 import net.to0pa.npc_assembler.impl.vm.Op;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Compiles value blocks, and the settings of blocks that they can fill.
@@ -50,8 +53,9 @@ final class ValueCompiler {
         return !(value instanceof NumberValue || value instanceof BooleanValue || value instanceof TextValue
                 || value instanceof ItemValue || value instanceof BlockValue || value instanceof TimeUnitValue
                 || value instanceof RandomValue || value instanceof CalculationValue || value instanceof CompareValue
-                || value instanceof NotValue || value instanceof MergeTextValue || value instanceof CompareTextValue
-                || value instanceof CompareSlotValue || value instanceof ConvertTextValue);
+                || value instanceof NotValue || value instanceof IsEmptyValue || value instanceof MergeTextValue
+                || value instanceof CompareTextValue || value instanceof CompareSlotValue
+                || value instanceof ConvertTextValue);
     }
 
     private static Expr value(ValueBlock<?> block, ExternalSetting<?> hole) {
@@ -75,25 +79,26 @@ final class ValueCompiler {
             return Expr.constant(named.item.id);
         }
         if (block instanceof RandomValue random) {
-            return Expr.host("std:random_between",
-                    setting(random, RandomValue.MIN, position, Expr.number(random.min)),
-                    setting(random, RandomValue.MAX, position, Expr.number(random.max)));
+            return randomNumber(random, position);
         }
         if (block instanceof CalculationValue calculation) {
             return calculation(calculation, position);
         }
         if (block instanceof CompareValue compare) {
-            return Expr.host("std:compare_numbers",
+            return Expr.compareNumbers(compare.comparison,
                     setting(compare, TwoNumberValue.FIRST, position, Expr.number(0)),
-                    setting(compare, TwoNumberValue.SECOND, position, Expr.number(0)),
-                    Expr.constant(compare.comparison.symbol));
+                    setting(compare, TwoNumberValue.SECOND, position, Expr.number(0)));
         }
         if (block instanceof NotValue not) {
-            return Expr.unary(Op.NOT, setting(not, NotValue.INPUT, position, Expr.constant(false)));
+            Expr operand = setting(not, NotValue.INPUT, position, Expr.constant(false));
+            Optional<Boolean> constant = Expr.staticBoolean(operand);
+            return constant.isPresent() ? Expr.constant(!constant.get()) : Expr.unary(Op.NOT, operand);
+        }
+        if (block instanceof IsEmptyValue empty) {
+            return isEmpty(empty, position);
         }
         if (block instanceof ConvertTextValue convert) {
-            // an empty hole, or a value block that finds nothing, gives an empty text
-            return Expr.host("npc_assembler:text.of", setting(convert, ConvertTextValue.INPUT, position, Expr.constant(null)));
+            return convertToText(convert, position);
         }
         if (block instanceof SlotNameValue name) {
             return Expr.host(name.items ? "npc_assembler:item.translated_name" : "npc_assembler:block.translated_name",
@@ -104,26 +109,13 @@ final class ValueCompiler {
                     setting(convert, IdToSlotValue.INPUT, position, Expr.constant(null)));
         }
         if (block instanceof GetVariable variable) {
-            if (variable.global) {
-                // anyone can store anything under a global name: only a value of its type
-                return Expr.host("npc_assembler:value.of_type", Expr.host("npc_assembler:global.get", variableName(variable)),
-                        Expr.constant(variable.valueType().name()));
-            }
-            if (variable.hasExternalName()) {
-                // only a value of the type it says it gives
-                return Expr.host("npc_assembler:value.of_type", namedVariable(variableName(variable)),
-                        Expr.constant(variable.returns.type.name()));
-            }
-            return (code, register) -> code.getVariable(register, variable.name);
+            return getVariable(variable);
         }
         if (block instanceof EntityUuidValue uuid) {
             return Expr.host("npc_assembler:entity.uuid", uuid.player ? player() : self());
         }
         if (block instanceof MergeTextValue merge) {
-            Expr merged = Expr.concat(
-                    setting(merge, MergeTextValue.FIRST, position, Expr.constant("")),
-                    setting(merge, MergeTextValue.SECOND, position, Expr.constant("")));
-            return Expr.host("std:truncate", merged, Expr.integer(TextValue.MAX_LENGTH));
+            return mergeText(merge, position);
         }
         if (block instanceof CompareTextValue compare) {
             return compareTexts(compare, position);
@@ -132,9 +124,11 @@ final class ValueCompiler {
             return compareSlots(compare, position);
         }
         if (block instanceof ScoreboardValue score) {
-            return score.isValid() ? Expr.host("npc_assembler:score.get", entity(score, score.target, score.uuid),
-                    Expr.host("std:fill", setting(score, ScoreboardValue.OBJECTIVE_SETTING, Expr.constant(score.objective))))
-                    : Expr.constant(null);
+            if (!score.isValid()) {
+                return Expr.constant(null);
+            }
+            Expr objective = filledText(setting(score, ScoreboardValue.OBJECTIVE_SETTING, Expr.constant(score.objective)));
+            return Expr.host("npc_assembler:score.get", entity(score, score.target, score.uuid), objective);
         }
         if (block instanceof DataValue data) {
             return data(data);
@@ -166,82 +160,205 @@ final class ValueCompiler {
             if (value == null) {
                 code.load(register, null);
             } else {
-                code.abc(Op.MOVE, register, compiler.register(value), 0);
+                int source = compiler.register(value);
+                if (source != register) {
+                    code.abc(Op.MOVE, register, source, 0);
+                }
             }
             code.release(free);
         };
     }
 
-    // the name of a Set / Get variable block whose name is external: the Text in its hole, else the name typed in it
+    private static Expr getVariable(GetVariable variable) {
+        if (variable.global) {
+            // anyone can store anything under a global name: check its runtime type inside the VM
+            return Expr.ofType(Expr.host("npc_assembler:global.get", variableName(variable)), variable.valueType());
+        }
+        return Expr.variable(variable.name, variableName(variable), variable.valueType());
+    }
+
+    // the name of a Set / Get variable block: the Text in its hole when external, else the name typed in it
     static Expr variableName(Program block) {
         String own = block instanceof SetVariable set ? set.name : ((GetVariable) block).name;
         return setting(block, SetVariable.NAME_SETTING, Expr.constant(own));
     }
 
-    // The variable whose name is only known while the program runs: the session variable of that name when a block
-    // writes it, else one kept by the host (npc_assembler:var.get).
-    private static Expr namedVariable(Expr name) {
-        return (code, register) -> {
-            int named = code.allocate();
-            name.into(code, named);
-            Code.Label done = code.label();
-            for (String variable : code.variableNames()) {
-                Code.Label next = code.label();
-                int same = code.allocate();
-                Expr.binary(Op.EQ, Expr.register(named), Expr.constant(variable)).into(code, same);
-                code.jumpUnless(same, next);
-                code.release(same);
-                code.getVariable(register, variable);
-                code.jump(done);
-                code.bind(next);
-            }
-            Expr.host("npc_assembler:var.get", Expr.register(named)).into(code, register);
-            code.bind(done);
-            code.release(named);
-        };
-    }
-
-    // Sets the variable whose name is in a register (see namedVariable) to the value in another.
-    static void setNamedVariable(Code code, Expr name, int value) {
-        int named = code.allocate();
-        name.into(code, named);
-        Code.Label done = code.label();
-        for (String variable : code.variableNames()) {
-            Code.Label next = code.label();
-            int same = code.allocate();
-            Expr.binary(Op.EQ, Expr.register(named), Expr.constant(variable)).into(code, same);
-            code.jumpUnless(same, next);
-            code.release(same);
-            code.setVariable(variable, value);
-            code.jump(done);
-            code.bind(next);
-        }
-        int result = code.allocate();
-        Expr.host("npc_assembler:var.set", Expr.register(named), Expr.register(value)).into(code, result);
-        code.bind(done);
-        code.release(named);
+    private static Expr randomNumber(RandomValue block, @Nullable ExternalSetting<?> position) {
+        Expr min = Expr.roundBounded(Expr.clampNumber(setting(block, RandomValue.MIN, position, Expr.number(block.min))));
+        Expr max = Expr.roundBounded(Expr.clampNumber(setting(block, RandomValue.MAX, position, Expr.number(block.max))));
+        // std:random_int gives an int; adding 0.0 keeps Number blocks consistently Double
+        return Expr.binary(Op.ADD, Expr.host("std:random_int", min, max), Expr.number(0.0));
     }
 
     private static Expr calculation(CalculationValue block, @Nullable ExternalSetting<?> position) {
         Expr first = setting(block, TwoNumberValue.FIRST, position, Expr.number(0));
         Expr second = setting(block, TwoNumberValue.SECOND, position, Expr.number(0));
+        Optional<Double> leftStatic = Expr.staticNumber(first);
+        Optional<Double> rightStatic = Expr.staticNumber(second);
+        if (leftStatic.isPresent() && rightStatic.isPresent()) {
+            double left = leftStatic.get();
+            double right = rightStatic.get();
+            double raw = switch (block.operator) {
+                case ADD -> left + right;
+                case SUBTRACT -> left - right;
+                case MULTIPLY -> left * right;
+                case DIVIDE -> right == 0 ? 0.0 : left / right;
+                case REMAINDER -> right == 0 ? 0.0 : left % right;
+                case POWER -> Math.pow(left, right);
+            };
+            return Expr.clampNumber(Expr.number(raw));
+        }
         Expr result = switch (block.operator) {
             case ADD -> Expr.binary(Op.ADD, first, second);
             case SUBTRACT -> Expr.binary(Op.SUB, first, second);
             case MULTIPLY -> Expr.binary(Op.MUL, first, second);
-            // these two give 0 when dividing by 0, and the remainder keeps the sign of the first number
-            case DIVIDE -> Expr.host("std:divide", first, second);
-            case REMAINDER -> Expr.host("std:remainder", first, second);
-            case POWER -> Expr.host("std:power", first, second);
+            case DIVIDE -> Expr.safeDivide(first, second);
+            case REMAINDER -> Expr.safeRemainder(first, second);
+            case POWER -> Expr.binary(Op.POW, first, second);
         };
-        return Expr.host("std:clamp_number", result);
+        return Expr.clampNumber(result);
+    }
+
+    private static Expr mergeText(MergeTextValue merge, @Nullable ExternalSetting<?> position) {
+        Expr first = setting(merge, MergeTextValue.FIRST, position, Expr.constant(""));
+        Expr second = setting(merge, MergeTextValue.SECOND, position, Expr.constant(""));
+        Optional<String> leftStatic = Expr.staticString(first);
+        Optional<String> rightStatic = Expr.staticString(second);
+        if (leftStatic.isPresent() && rightStatic.isPresent()) {
+            String combined = leftStatic.get() + rightStatic.get();
+            if (combined.length() > TextValue.MAX_LENGTH) {
+                combined = combined.substring(0, TextValue.MAX_LENGTH);
+            }
+            return Expr.constant(combined);
+        }
+        return Expr.host("std:truncate", Expr.concat(first, second), Expr.integer(TextValue.MAX_LENGTH));
+    }
+
+    private static Expr isEmpty(IsEmptyValue block, @Nullable ExternalSetting<?> position) {
+        ValueBlock<?> input = block.input(IsEmptyValue.INPUT.key());
+        if (input == null || !IsEmptyValue.INPUT.type().accepts(input.valueType())) {
+            return Expr.constant(true);
+        }
+        if (!mayBeNil(input)) {
+            return Expr.constant(false);
+        }
+        Expr compiled = value(input, position == null ? IsEmptyValue.INPUT : position);
+        return Expr.binary(Op.EQ, compiled, Expr.constant(null));
+    }
+
+    private static Expr convertToText(ConvertTextValue block, @Nullable ExternalSetting<?> position) {
+        ValueBlock<?> input = block.input(ConvertTextValue.INPUT.key());
+        if (input == null || !ConvertTextValue.INPUT.type().accepts(input.valueType())) {
+            return Expr.constant("");
+        }
+        if (input instanceof ItemValue item) {
+            return Expr.constant(item.item.id);
+        }
+        ValueType<?> inputType = input.valueType();
+        Expr compiled = value(input, position == null ? ConvertTextValue.INPUT : position);
+        if (inputType == ValueType.TEXT || inputType == ValueType.BLOCK) {
+            return mayBeNil(input) ? Expr.orElse(compiled, Expr.constant("")) : compiled;
+        }
+        if (inputType == ValueType.NUMBER || inputType == ValueType.BOOLEAN || inputType == Wait.UNIT_VALUE) {
+            if (!mayBeNil(input)) {
+                return Expr.toText(compiled);
+            }
+            return (code, register) -> {
+                compiled.into(code, register);
+                int nil = code.allocate();
+                code.load(nil, null);
+                code.abc(Op.EQ, nil, register, nil);
+                Code.Label present = code.label();
+                Code.Label done = code.label();
+                code.jumpUnless(nil, present);
+                code.release(nil);
+                code.load(register, "");
+                code.jump(done);
+                code.bind(present);
+                code.abc(Op.CONCAT, register, register, 1);
+                code.bind(done);
+            };
+        }
+        if (inputType == ValueType.ITEM) {
+            if (!mayBeNil(input)) {
+                return Expr.host("npc_assembler:item.id", compiled);
+            }
+            return (code, register) -> {
+                compiled.into(code, register);
+                int nil = code.allocate();
+                code.load(nil, null);
+                code.abc(Op.EQ, nil, register, nil);
+                Code.Label present = code.label();
+                Code.Label done = code.label();
+                code.jumpUnless(nil, present);
+                code.release(nil);
+                code.load(register, "");
+                code.jump(done);
+                code.bind(present);
+                Expr.host("npc_assembler:item.id", Expr.register(register)).into(code, register);
+                code.bind(done);
+            };
+        }
+        if (inputType == ValueType.ANY) {
+            return (code, register) -> {
+                compiled.into(code, register);
+                int kind = code.allocate();
+                int check = code.allocate();
+                code.abc(Op.TYPEOF, kind, register, 0);
+                Code.Label done = code.label();
+                Code.Label primitive = code.label();
+                Code.Label notPrimitive = code.label();
+                Code.Label notItem = code.label();
+                code.load(check, "str");
+                code.abc(Op.EQ, check, kind, check);
+                code.jumpIf(check, done);
+                for (String tag : List.of("num", "int", "bool")) {
+                    code.load(check, tag);
+                    code.abc(Op.EQ, check, kind, check);
+                    code.jumpIf(check, primitive);
+                }
+                code.jump(notPrimitive);
+                code.bind(primitive);
+                code.abc(Op.CONCAT, register, register, 1);
+                code.jump(done);
+                code.bind(notPrimitive);
+                code.load(check, ItemHandle.KIND);
+                code.abc(Op.EQ, check, kind, check);
+                code.jumpUnless(check, notItem);
+                code.release(kind);
+                Expr.host("npc_assembler:item.id", Expr.register(register)).into(code, register);
+                code.jump(done);
+                code.bind(notItem);
+                code.load(register, "");
+                code.bind(done);
+                code.release(kind);
+            };
+        }
+        return Expr.constant("");
+    }
+
+    private static Expr plainText(Expr text) {
+        Optional<String> constant = Expr.staticString(text);
+        return constant.isPresent() ? Expr.constant(RichText.plain(constant.get())) : Expr.host("npc_assembler:text.plain", text);
     }
 
     private static Expr compareTexts(CompareTextValue block, @Nullable ExternalSetting<?> position) {
-        Expr first = Expr.host("npc_assembler:text.plain",
-                setting(block, CompareTextValue.FIRST, position, Expr.constant("")));
-        Expr second = Expr.host("npc_assembler:text.plain",
-                setting(block, CompareTextValue.SECOND, position, Expr.constant("")));
+        Expr first = plainText(setting(block, CompareTextValue.FIRST, position, Expr.constant("")));
+        Expr second = plainText(setting(block, CompareTextValue.SECOND, position, Expr.constant("")));
+        Optional<String> leftStatic = Expr.staticString(first);
+        Optional<String> rightStatic = Expr.staticString(second);
+        if (leftStatic.isPresent() && rightStatic.isPresent()) {
+            String left = leftStatic.get();
+            String right = rightStatic.get();
+            boolean result = switch (block.comparison) {
+                case EQUAL -> left.equals(right);
+                case NOT_EQUAL -> !left.equals(right);
+                case CONTAINS -> left.contains(right);
+                case STARTS_WITH -> left.startsWith(right);
+                case ENDS_WITH -> left.endsWith(right);
+            };
+            return Expr.constant(result);
+        }
         return switch (block.comparison) {
             case EQUAL -> Expr.binary(Op.EQ, first, second);
             case NOT_EQUAL -> Expr.unary(Op.NOT, Expr.binary(Op.EQ, first, second));
@@ -252,14 +369,14 @@ final class ValueCompiler {
     }
 
     private static Expr compareSlots(CompareSlotValue block, @Nullable ExternalSetting<?> position) {
-        ExternalSetting<?> first = block.externalSettings().get(0);
-        ExternalSetting<?> second = block.externalSettings().get(1);
+        ExternalSetting<?> firstSetting = block.externalSettings().get(0);
+        ExternalSetting<?> secondSetting = block.externalSettings().get(1);
         // an empty hole never matches
-        Expr a = setting(block, first, position, Expr.constant(null));
-        Expr b = setting(block, second, position, Expr.constant(null));
+        Expr first = setting(block, firstSetting, position, Expr.constant(null));
+        Expr second = setting(block, secondSetting, position, Expr.constant(null));
         return block.items
-                ? Expr.host("npc_assembler:item.matches", a, b, Expr.constant(block.checkData))
-                : Expr.host("npc_assembler:block.same", a, b);
+                ? Expr.host("npc_assembler:item.matches", first, second, Expr.constant(block.checkData))
+                : Expr.host("npc_assembler:block.same", first, second);
     }
 
     private static Expr data(DataValue block) {
@@ -271,6 +388,10 @@ final class ValueCompiler {
             case NUMBER -> Expr.host("npc_assembler:data.number", entity, path);
             case TEXT -> Expr.host("npc_assembler:data.text", entity, path);
         };
+    }
+
+    static Expr filledText(Expr text) {
+        return Expr.isPlainText(text) ? text : Expr.host("std:fill", text);
     }
 
     /**
@@ -309,6 +430,6 @@ final class ValueCompiler {
 
     private static <T> Object encode(Codec<T> codec, T value) {
         return codec.encodeStart(NbtOps.INSTANCE, value).result().orElseThrow(
-                () -> new IllegalStateException("Cannot save " + value.getClass().getSimpleName().toLowerCase(Locale.ROOT)));
+                () -> new IllegalStateException("Cannot save host constant"));
     }
 }

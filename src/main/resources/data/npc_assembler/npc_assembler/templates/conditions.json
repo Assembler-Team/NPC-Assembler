@@ -4,11 +4,20 @@
   "info": {},
   "script": [
     {
-      "type": "data_condition",
-      "path": "{}.Glowing",
-      "check": "matches",
-      "value": "1b",
-      "if": [
+      "type": "if_condition",
+      "conditions": 1,
+      "external": {
+        "condition_0": {
+          "value": {
+            "type": "data_value",
+            "returns": "logic",
+            "path": "{}.Glowing",
+            "check": "matches",
+            "value": "1b"
+          }
+        }
+      },
+      "if_0": [
         {
           "type": "dialog",
           "pages": [

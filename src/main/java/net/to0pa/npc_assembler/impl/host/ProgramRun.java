@@ -8,6 +8,8 @@ import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
+
 /**
  * One program running for one player: feeds what happens in the game (answers, passing ticks) back into the VM.
  */
@@ -28,7 +30,7 @@ public final class ProgramRun<C extends HostContext> {
 
     public Vm.Status start(String entry) {
         vm.start(entry);
-        waitFor(vm.suspension());
+        waitFor(vm.suspension().orElse(null));
         return vm.status();
     }
 
@@ -62,7 +64,7 @@ public final class ProgramRun<C extends HostContext> {
     public void tick() {
         if (vm.status() == Vm.Status.PAUSED) {
             vm.proceed();
-            waitFor(vm.suspension());
+            waitFor(vm.suspension().orElse(null));
         } else if (waiting instanceof Suspension.Delay && --ticksLeft <= 0
                 || waiting instanceof Suspension.Until until && until.done().getAsBoolean()) {
             resume(null);
@@ -74,7 +76,7 @@ public final class ProgramRun<C extends HostContext> {
         // the program may have been killed while the value was being decided
         if (vm.status() == Vm.Status.SUSPENDED) {
             vm.resume(value);
-            waitFor(vm.suspension());
+            waitFor(vm.suspension().orElse(null));
         }
     }
 
@@ -93,7 +95,7 @@ public final class ProgramRun<C extends HostContext> {
         return vm.status();
     }
 
-    public @Nullable VmError error() {
+    public Optional<VmError> error() {
         return vm.error();
     }
 }

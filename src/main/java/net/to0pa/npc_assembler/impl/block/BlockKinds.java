@@ -30,7 +30,6 @@ public final class BlockKinds {
     public static final BlockKind PARTICLE = builtin("particle", Particle::read, Particle::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.EFFECT));
     public static final BlockKind EDIT_EQUIPMENT = builtin("edit_equipment", EditEquipment::read, EditEquipment::createDefault, BlockCategories.BASIC, BlockKind.Builder::needsEntity);
     public static final BlockKind EDIT_DATA = builtin("edit_data", EditData::read, EditData::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
-    public static final BlockKind DATA_CONDITION = builtin("data_condition", DataCondition::read, DataCondition::createDefault, BlockCategories.LEGACY);
     public static final BlockKind DATA_VALUE = builtin("data_value", DataValue::read, DataValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
     public static final BlockKind SCOREBOARD_MODIFY = builtin("scoreboard_modify", ScoreboardModify::read, ScoreboardModify::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.SCOREBOARD));
     public static final BlockKind SCOREBOARD_VALUE = builtin("scoreboard_value", ScoreboardValue::read, ScoreboardValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.SCOREBOARD));
@@ -40,6 +39,7 @@ public final class BlockKinds {
     public static final BlockKind IF_CONDITION = builtin("if_condition", IfCondition::read, IfCondition::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind BOOLEAN_VALUE = builtin("boolean_value", BooleanValue::read, BooleanValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind NOT_VALUE = builtin("not_value", NotValue::read, NotValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
+    public static final BlockKind IS_EMPTY_VALUE = builtin("is_empty_value", IsEmptyValue::read, IsEmptyValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind SET_VARIABLE = builtin("set_variable", SetVariable::read, SetVariable::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
     public static final BlockKind GET_VARIABLE = builtin("get_variable", GetVariable::read, GetVariable::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
     public static final BlockKind SET_GLOBAL_VARIABLE = builtin("set_global_variable", SetVariable::readGlobal, SetVariable::createGlobal, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));

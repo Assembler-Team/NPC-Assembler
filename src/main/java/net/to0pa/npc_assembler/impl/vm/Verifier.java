@@ -5,6 +5,7 @@ import net.to0pa.npc_assembler.api.bytecode.ModuleException;
 import net.to0pa.npc_assembler.api.bytecode.HostConstant;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -82,21 +83,22 @@ public final class Verifier {
         Op last = Op.of(code[code.length - 1]);
         require(last == Op.RET || last == Op.HALT || last == Op.JMP, function.name() + ": does not end in RET, HALT or JMP");
         for (int pc = 0; pc < code.length; pc++) {
-            String problem = instruction(function, pc);
-            require(problem == null, function.name() + " at " + pc + ": " + problem);
+            Optional<String> problem = instruction(function, pc);
+            if (problem.isPresent()) {
+                throw new ModuleException(function.name() + " at " + pc + ": " + problem.get());
+            }
         }
     }
 
-    // what is wrong with the instruction, or null
-    private String instruction(BytecodeModule.Function function, int pc) {
+    private Optional<String> instruction(BytecodeModule.Function function, int pc) {
         int word = function.code()[pc];
         Op op = Op.of(word);
         if (op == null) {
-            return "unknown opcode " + (word & 0xFF);
+            return Optional.of("unknown opcode " + (word & 0xFF));
         }
         // unused bits must be zero so that they can get a meaning later
         if (op.format == Op.Format.NONE && word >>> 8 != 0 || op.format == Op.Format.AB && Insn.c(word) != 0) {
-            return "unused operand bits are set";
+            return Optional.of("unused operand bits are set");
         }
         int a = Insn.a(word);
         int b = Insn.b(word);
@@ -105,14 +107,15 @@ public final class Verifier {
         int registers = function.registers();
         boolean ok = switch (op) {
             case NOP, HALT -> true;
-            case MOVE, NEG, NOT, LEN -> a < registers && b < registers;
+            case MOVE, NEG, NOT, LEN, TYPEOF, APPEND, REMOVE, KEYS -> a < registers && b < registers;
             case LOADK -> a < registers && bx < module.constants().size();
             case LOADI -> a < registers;
             case LOADB -> a < registers && b <= 1;
             case LOADNIL -> a + b < registers;
-            case ADD, SUB, MUL, DIV, IDIV, MOD, EQ, LT, LE, INDEX -> a < registers && b < registers && c < registers;
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, LT, LE, INDEX, SETIDX -> a < registers && b < registers && c < registers;
             case CONCAT -> a < registers && c >= 1 && b + c <= registers;
             case PACK -> a < registers && b + c <= registers;
+            case MAP -> a < registers && (c == 0 ? b < registers : b + 2 * c <= registers);
             case JMP -> target(function, pc, Insn.sj(word));
             case JMPIF, JMPNIF -> a < registers && target(function, pc, Insn.sbx(word));
             case SWITCH -> a < registers && table(function, pc, bx);
@@ -122,7 +125,7 @@ public final class Verifier {
             case GETG -> a < registers && bx < module.globals().size();
             case GETV, SETV -> a < registers && bx < module.variables();
         };
-        return ok ? null : "bad operands for " + op;
+        return ok ? Optional.empty() : Optional.of("bad operands for " + op);
     }
 
     private static boolean target(BytecodeModule.Function function, int pc, int offset) {

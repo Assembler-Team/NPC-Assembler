@@ -2,11 +2,14 @@ package net.to0pa.npc_assembler.impl.vm.host;
 
 import net.to0pa.npc_assembler.impl.vm.HostObject;
 import net.to0pa.npc_assembler.impl.vm.ValueList;
+import net.to0pa.npc_assembler.impl.vm.ValueMap;
 import net.to0pa.npc_assembler.impl.vm.Values;
 import net.to0pa.npc_assembler.impl.vm.VmFault;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
@@ -46,6 +49,20 @@ public final class Type {
                 items.add(element.coerce(list.get(i)));
             }
             return ValueList.copyOf(items);
+        });
+    }
+
+    public static Type mapOf(Type valueType) {
+        String name = "map<" + valueType.name + ">";
+        return new Type(name, value -> {
+            if (!(value instanceof ValueMap map)) {
+                return mismatch(name, value);
+            }
+            Map<Object, Object> entries = new LinkedHashMap<>(map.size() * 2);
+            for (Map.Entry<Object, Object> entry : map.entries().entrySet()) {
+                entries.put(entry.getKey(), valueType.coerce(entry.getValue()));
+            }
+            return ValueMap.copyOf(entries);
         });
     }
 

@@ -7,7 +7,9 @@ import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
 import net.to0pa.npc_assembler.impl.vm.host.Type;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -42,9 +44,9 @@ public final class Vm<C> {
     private final List<Frame> frames = new ArrayList<>();
 
     private Status status = Status.READY;
-    private Object suspension;
-    private Type resumeType;
-    private VmError error;
+    private @Nullable Object suspension;
+    private @Nullable Type resumeType;
+    private @Nullable VmError error;
     // what is left of this run; pausing does not give it back
     private int fuel;
 
@@ -66,23 +68,21 @@ public final class Vm<C> {
     /**
      * What the suspending host function handed out, while {@link Status#SUSPENDED}. The VM does not look into it.
      */
-    public @Nullable Object suspension() {
-        return suspension;
+    public Optional<Object> suspension() {
+        return Optional.ofNullable(suspension);
     }
 
     /**
      * Why the program {@link Status#FAILED}.
      */
-    public @Nullable VmError error() {
-        return error;
+    public Optional<VmError> error() {
+        return Optional.ofNullable(error);
     }
 
     public Status start(String entry) {
         expect(Status.READY);
-        BytecodeModule.Function function = module.entry(entry);
-        if (function == null) {
-            throw new IllegalArgumentException("No entry point " + entry);
-        }
+        BytecodeModule.Function function = module.entry(entry)
+                .orElseThrow(() -> new IllegalArgumentException("No entry point " + entry));
         frames.add(new Frame(function));
         fuel = module.limits().fuel();
         return run();
@@ -174,17 +174,13 @@ public final class Vm<C> {
             case LOADK -> registers[a] = module.constant(bx);
             case LOADI -> registers[a] = (long) Insn.sbx(word);
             case LOADB -> registers[a] = b != 0;
-            case LOADNIL -> {
-                for (int i = a; i <= a + b; i++) {
-                    registers[i] = null;
-                }
-            }
-            case ADD, SUB, MUL, DIV, IDIV, MOD -> registers[a] = Values.arithmetic(op, registers[b], registers[c]);
+            case LOADNIL -> Arrays.fill(registers, a, a + b + 1, null);
+            case ADD, SUB, MUL, DIV, IDIV, MOD, POW -> registers[a] = Values.arithmetic(op, registers[b], registers[c]);
             case NEG -> registers[a] = Values.negate(registers[b]);
             case NOT -> registers[a] = !Values.truthy(registers[b]);
             case EQ -> registers[a] = Values.equal(registers[b], registers[c]);
-            case LT -> registers[a] = Values.less(registers[b], registers[c], false);
-            case LE -> registers[a] = Values.less(registers[b], registers[c], true);
+            case LT -> registers[a] = Values.lessThan(registers[b], registers[c]);
+            case LE -> registers[a] = Values.lessOrEqual(registers[b], registers[c]);
             case CONCAT -> registers[a] = concat(registers, b, c);
             case PACK -> {
                 Object[] items = new Object[c];
@@ -193,14 +189,8 @@ public final class Vm<C> {
                 Values.checkList(list, module.limits());
                 registers[a] = list;
             }
-            case INDEX -> {
-                ValueList list = list(registers[b]);
-                long index = Values.integer(registers[c]);
-                registers[a] = index >= 0 && index < list.size() ? list.get((int) index) : null;
-            }
-            case LEN -> registers[a] = registers[b] instanceof String text
-                    ? (long) text.codePointCount(0, text.length())
-                    : (long) list(registers[b]).size();
+            case INDEX -> registers[a] = index(registers[b], registers[c]);
+            case LEN -> registers[a] = length(registers[b]);
             case JMP -> frame.pc += Insn.sj(word);
             case JMPIF -> {
                 if (Values.truthy(registers[a])) {
@@ -226,14 +216,87 @@ public final class Vm<C> {
             case GETG -> registers[a] = global(bx);
             case GETV -> registers[a] = variables[bx];
             case SETV -> variables[bx] = registers[a];
+            case TYPEOF -> registers[a] = Values.typeName(registers[b]);
+            case MAP -> {
+                ValueMap map = ValueMap.ofPairs(registers, b, c);
+                Values.checkMap(map, module.limits());
+                registers[a] = map;
+            }
+            case SETIDX -> registers[a] = setIndex(registers[a], registers[b], registers[c]);
+            case APPEND -> {
+                ValueList updated = list(registers[a]).appended(registers[b]);
+                Values.checkList(updated, module.limits());
+                registers[a] = updated;
+            }
+            case REMOVE -> registers[a] = remove(registers[a], registers[b]);
+            case KEYS -> {
+                ValueList keys = map(registers[b]).keys();
+                Values.checkList(keys, module.limits());
+                registers[a] = keys;
+            }
         }
     }
 
-    private static ValueList list(Object value) {
+    private static ValueList list(@Nullable Object value) {
         if (value instanceof ValueList list) {
             return list;
         }
         throw new VmFault("expected a list, got " + Values.typeName(value));
+    }
+
+    private static ValueMap map(@Nullable Object value) {
+        if (value instanceof ValueMap map) {
+            return map;
+        }
+        throw new VmFault("expected a map, got " + Values.typeName(value));
+    }
+
+    private static @Nullable Object index(@Nullable Object container, @Nullable Object key) {
+        if (container instanceof ValueList list) {
+            long slot = Values.integer(key);
+            return slot >= 0 && slot < list.size() ? list.get((int) slot) : null;
+        }
+        if (container instanceof ValueMap map) {
+            return map.get(key);
+        }
+        throw new VmFault("expected a list or map, got " + Values.typeName(container));
+    }
+
+    private static long length(@Nullable Object value) {
+        if (value instanceof String text) {
+            return text.codePointCount(0, text.length());
+        }
+        if (value instanceof ValueList list) {
+            return list.size();
+        }
+        if (value instanceof ValueMap map) {
+            return map.size();
+        }
+        throw new VmFault("expected a text, list or map, got " + Values.typeName(value));
+    }
+
+    private Object setIndex(@Nullable Object container, @Nullable Object key, @Nullable Object value) {
+        if (container instanceof ValueList list) {
+            ValueList updated = list.with(Values.integer(key), value);
+            Values.checkList(updated, module.limits());
+            return updated;
+        }
+        if (container instanceof ValueMap map) {
+            ValueMap updated = map.with(key, value);
+            Values.checkMap(updated, module.limits());
+            return updated;
+        }
+        throw new VmFault("expected a list or map, got " + Values.typeName(container));
+    }
+
+    private static Object remove(@Nullable Object container, @Nullable Object key) {
+        if (container instanceof ValueList list) {
+            return list.removed(Values.integer(key));
+        }
+        if (container instanceof ValueMap map) {
+            return map.without(key);
+        }
+        throw new VmFault("expected a list or map, got " + Values.typeName(container));
     }
 
     private String concat(Object[] registers, int from, int count) {
@@ -279,9 +342,7 @@ public final class Vm<C> {
             frame.registers[a] = null;
             return;
         }
-        Object[] args = new Object[module.argc(index)];
-        System.arraycopy(frame.registers, a + 1, args, 0, args.length);
-        HostResult result = function.call(context, args);
+        HostResult result = function.call(context, frame.registers, a + 1, module.argc(index));
         if (status != Status.RUNNING) {
             return; // the call ended the program
         }

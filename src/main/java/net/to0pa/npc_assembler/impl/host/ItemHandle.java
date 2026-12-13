@@ -10,6 +10,8 @@ import org.jetbrains.annotations.ApiStatus;
 public interface ItemHandle extends HostObject {
     String KIND = "npc:item";
 
+    String id();
+
     int count();
 
     @Override

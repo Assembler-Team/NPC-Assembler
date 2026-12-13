@@ -340,37 +340,6 @@ public final class BuiltinEditors {
                 }
             }
         });
-        // skin: block_data_condition.png and its C-shape pieces (the default texture path)
-        BlockEditors.register(BlockKinds.DATA_CONDITION, new BlockEditor<DataCondition>() {
-            @Override
-            public String summary(DataCondition block, NpcProgram program) {
-                String check = Component.translatable(block.check.translationKey()).getString();
-                return block.check.needsValue() ? block.path + " " + check + " " + block.value : block.path + " " + check;
-            }
-
-            @Override
-            public boolean warning(DataCondition block, NpcProgram program) {
-                return !block.isValid();
-            }
-
-            @Override
-            public void buildPanel(BlockPanel panel, DataCondition block) {
-                panel.label(Component.translatable("npc_assembler.editor.data_condition_help"));
-                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
-                panel.textField("npc_assembler.editor.edit_data_path", block.path, EditData.MAX_PATH_LENGTH, value -> block.path = value);
-                panel.choice("npc_assembler.editor.data_condition_check", List.of(DataCondition.Check.values()), block.check,
-                        value -> Component.translatable(value.translationKey()), value -> {
-                            block.check = value;
-                            panel.rebuild();
-                        });
-                if (block.check.needsValue()) {
-                    panel.textField("npc_assembler.editor.edit_data_value", block.value, EditData.MAX_LENGTH, value -> block.value = value);
-                }
-                if (!block.isValid()) {
-                    panel.warning(Component.translatable("npc_assembler.editor.data_condition_invalid"));
-                }
-            }
-        });
         // skin: block_if_condition.png and its C-shape pieces (placeholder: the Random output pieces in Logic's blue)
         BlockEditors.register(BlockKinds.IF_CONDITION, new BlockEditor<IfCondition>() {
             @Override

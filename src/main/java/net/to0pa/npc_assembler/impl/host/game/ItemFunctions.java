@@ -63,11 +63,9 @@ public final class ItemFunctions {
         registry.register(function("trade.open", Effect.WRITE)
                 .description("Opens a trading screen and waits until it is closed. Each trade is a list of cost, second cost or nil, result and uses.")
                 .param("trades", Type.listOf(Type.listOf(Type.ANY)))
-                .impl((context, args) -> {
-                    return context.openTrades(offers((ValueList) args[0]))
-                            .map(closed -> HostResult.suspend(new Suspension.Until(closed)))
-                            .orElseGet(HostResult::nil);
-                }));
+                .impl((context, args) -> context.openTrades(offers((ValueList) args[0]))
+                        .map(closed -> HostResult.suspend(new Suspension.Until(closed)))
+                        .orElseGet(HostResult::nil)));
     }
 
     private static List<Trade.Offer> offers(ValueList trades) {

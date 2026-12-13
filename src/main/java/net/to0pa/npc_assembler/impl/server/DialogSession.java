@@ -131,8 +131,8 @@ final class DialogSession {
             return;
         }
         if (running.status() == Vm.Status.FAILED) {
-            report(running.error());
-            fail(String.valueOf(running.error()), null);
+            running.error().ifPresent(this::report);
+            fail(running.error().map(VmError::toString).orElse("unknown error"), null);
         } else if (running.status() == Vm.Status.DONE) {
             end();
         }

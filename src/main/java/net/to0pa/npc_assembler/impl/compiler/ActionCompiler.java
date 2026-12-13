@@ -1,14 +1,17 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.impl.block.*;
+import net.to0pa.npc_assembler.impl.vm.Limits;
+import net.to0pa.npc_assembler.impl.vm.Op;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static net.to0pa.npc_assembler.impl.compiler.ValueCompiler.setting;
 
@@ -111,16 +114,21 @@ final class ActionCompiler {
                 setting(block, Walk.RETURN_SETTING, Expr.constant(block.returnAfter)));
     }
 
-    // an amount of ticks or seconds, in ticks
+    // an amount of ticks (unit 1) or seconds (unit 20), in ticks, computed inside the VM
     private static Expr duration(Expr amount, Expr unit) {
-        return Expr.host("std:duration", amount, unit);
+        Expr clampedAmount = Expr.roundBounded(Expr.clampRange(amount, 0.0, Wait.MAX_AMOUNT, 0.0));
+        Expr clampedUnit = Expr.clampRange(unit, 1.0, 20.0, 1.0);
+        Optional<Long> staticAmount = Expr.staticInteger(clampedAmount);
+        Optional<Double> staticUnit = Expr.staticNumber(clampedUnit);
+        if (staticAmount.isPresent() && staticUnit.isPresent()) {
+            return Expr.integer(staticAmount.get() * Math.round(staticUnit.get()));
+        }
+        return Expr.binary(Op.MUL, clampedAmount, clampedUnit);
     }
 
     private static Expr waiting(Wait block) {
-        Expr ticks = block.input(Wait.AMOUNT_SETTING.key()) == null && block.input(Wait.UNIT_SETTING.key()) == null
-                ? Expr.integer(block.ticks())
-                : duration(setting(block, Wait.AMOUNT_SETTING, Expr.number(block.amount)),
-                        setting(block, Wait.UNIT_SETTING, Expr.integer(block.unit.ticks)));
+        Expr ticks = duration(setting(block, Wait.AMOUNT_SETTING, Expr.number(block.amount)),
+                setting(block, Wait.UNIT_SETTING, Expr.integer(block.unit.ticks)));
         return Expr.host("npc_assembler:wait.ticks", ticks,
                 setting(block, Wait.FOCUS_SETTING, Expr.constant(block.keepFocus)));
     }
@@ -153,10 +161,24 @@ final class ActionCompiler {
             run(code, Expr.host("npc_assembler:command.run", text, asPlayer));
             return;
         }
+        // batch non-blank lines into one host call when they fit within the string constant limit
+        int limit = Limits.DEFAULT.maxStringLength();
+        StringBuilder batch = new StringBuilder();
         for (String command : block.commands) {
-            if (!command.isBlank()) {
-                run(code, Expr.host("npc_assembler:command.run", Expr.constant(command), asPlayer));
+            if (command.isBlank()) {
+                continue;
             }
+            if (!batch.isEmpty() && batch.length() + 1 + command.length() > limit) {
+                run(code, Expr.host("npc_assembler:command.run", Expr.constant(batch.toString()), asPlayer));
+                batch.setLength(0);
+            }
+            if (!batch.isEmpty()) {
+                batch.append('\n');
+            }
+            batch.append(command);
+        }
+        if (!batch.isEmpty()) {
+            run(code, Expr.host("npc_assembler:command.run", Expr.constant(batch.toString()), asPlayer));
         }
     }
 
@@ -183,7 +205,7 @@ final class ActionCompiler {
     }
 
     private static Expr score(ScoreboardModify block) {
-        Expr objective = Expr.host("std:fill",
+        Expr objective = ValueCompiler.filledText(
                 setting(block, ScoreboardModify.OBJECTIVE_SETTING, Expr.constant(block.objective)));
         return Expr.host("npc_assembler:score.change", ValueCompiler.entity(block, block.target, block.uuid), objective,
                 Expr.constant(block.operation.getSerializedName()),
@@ -200,10 +222,14 @@ final class ActionCompiler {
 
     // ...and the ones it ends with
     private static Expr worldCall(String function, WorldBlock block, List<Expr> arguments) {
+        Expr restore = setting(block, WorldBlock.RESTORE_SETTING, Expr.constant(block.restore));
         arguments.add(setting(block, WorldBlock.LOOK_SETTING, Expr.constant(block.lookAndSwing)));
-        arguments.add(setting(block, WorldBlock.RESTORE_SETTING, Expr.constant(block.restore)));
-        arguments.add(duration(setting(block, WorldBlock.DELAY_SETTING, Expr.number(block.restoreDelay)),
-                setting(block, WorldBlock.UNIT_SETTING, Expr.integer(block.restoreUnit.ticks))));
+        arguments.add(restore);
+        Expr delay = Expr.staticBoolean(restore).filter(flag -> !flag).isPresent()
+                ? Expr.integer(0)
+                : duration(setting(block, WorldBlock.DELAY_SETTING, Expr.number(block.restoreDelay)),
+                        setting(block, WorldBlock.UNIT_SETTING, Expr.integer(block.restoreUnit.ticks)));
+        arguments.add(delay);
         return Expr.host(function, arguments.toArray(Expr[]::new));
     }
 

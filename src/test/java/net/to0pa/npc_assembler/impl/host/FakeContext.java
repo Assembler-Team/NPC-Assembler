@@ -56,9 +56,9 @@ final class FakeContext implements HostContext {
     }
 
     @Override
-    public String formatText(String text, java.util.Map<String, String> variables) {
+    public String formatText(String text, Map<String, String> variables) {
         String filled = fill(text);
-        for (java.util.Map.Entry<String, String> variable : variables.entrySet()) {
+        for (Map.Entry<String, String> variable : variables.entrySet()) {
             filled = filled.replace("${" + variable.getKey() + "}", variable.getValue());
         }
         return filled;

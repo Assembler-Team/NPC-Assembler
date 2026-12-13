@@ -2,12 +2,12 @@ package net.to0pa.npc_assembler.impl.vm.host;
 
 import net.to0pa.npc_assembler.impl.vm.HostObject;
 
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Everything a host offers to programs: functions, globals and constant types.
@@ -63,15 +63,15 @@ public final class HostRegistry<C> {
         return constantTypes.keySet().stream().sorted().toList();
     }
 
-    @Nullable HostFunction<C> function(String name, int version) {
-        return functions.get(new Key(name, version));
+    Optional<HostFunction<C>> function(String name, int version) {
+        return Optional.ofNullable(functions.get(new Key(name, version)));
     }
 
-    LinkedModule.@Nullable Global<C> global(String name) {
-        return globals.get(name);
+    Optional<LinkedModule.Global<C>> global(String name) {
+        return Optional.ofNullable(globals.get(name));
     }
 
-    @Nullable Function<String, HostObject> constantType(String type) {
-        return constantTypes.get(type);
+    Optional<Function<String, HostObject>> constantType(String type) {
+        return Optional.ofNullable(constantTypes.get(type));
     }
 }

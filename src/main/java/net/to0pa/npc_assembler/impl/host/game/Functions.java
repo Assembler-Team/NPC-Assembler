@@ -47,6 +47,6 @@ final class Functions {
                 return value;
             }
         }
-        throw new VmFault("unknown " + values[0].getDeclaringClass().getSimpleName() + " " + name);
+        throw new VmFault("unknown option " + name);
     }
 }

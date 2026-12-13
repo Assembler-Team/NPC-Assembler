@@ -145,7 +145,7 @@ class BuiltinHostTest {
                 CONCAT r1, r2, 3
                 PACK r1, r1, 1
                 HOST r0, npc_assembler:dialog.show/1""");
-        assertEquals(List.of("dialog [-3 -2 3] []"), context.log, () -> String.valueOf(run.error()));
+        assertEquals(List.of("dialog [-3 -2 3] []"), context.log, () -> String.valueOf(run.error().orElse(null)));
     }
 
     @Test
@@ -182,7 +182,7 @@ class BuiltinHostTest {
                 MOVE r8, r2
                 PACK r2, r2, 7
                 HOST r0, npc_assembler:dialog.show/2""");
-        assertTrue(tooMany.error().message().contains("at most 6 answers"));
+        assertTrue(tooMany.error().orElseThrow().message().contains("at most 6 answers"));
         ProgramRun<FakeContext> badKey = start(context, """
                 LOADK r2, "a"
                 PACK r1, r2, 1
@@ -190,7 +190,7 @@ class BuiltinHostTest {
                 LOADK r4, "space"
                 PACK r3, r4, 1
                 HOST r0, npc_assembler:dialog.show/3""");
-        assertTrue(badKey.error().message().contains("unknown shortcut key"));
+        assertTrue(badKey.error().orElseThrow().message().contains("unknown shortcut key"));
         assertTrue(context.log.isEmpty());
     }
 

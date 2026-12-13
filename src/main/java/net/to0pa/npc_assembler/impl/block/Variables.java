@@ -115,10 +115,9 @@ public final class Variables {
     }
 
     /**
-     * The names written in the (chat) Set / Get variable blocks of {@code blocks} (not the external ones): each gets a VM
-     * session variable when compiled.
+     * The distinct names of the chat Set / Get variable blocks in {@code blocks}, in program order.
      */
-    public static List<String> fixedNames(List<Program> blocks) {
+    public static List<String> chatNames(List<Program> blocks) {
         Set<String> names = new LinkedHashSet<>();
         NpcProgram program = new NpcProgram();
         program.script = blocks;
@@ -130,6 +129,22 @@ public final class Variables {
             }
         });
         return new ArrayList<>(names);
+    }
+
+    /**
+     * Whether any chat Set / Get variable block in {@code blocks} gets its name from a hole at run time.
+     */
+    public static boolean hasExternalChatName(List<Program> blocks) {
+        boolean[] found = {false};
+        NpcProgram program = new NpcProgram();
+        program.script = blocks;
+        forEachBlock(program, block -> {
+            if (block instanceof SetVariable set && !set.global && set.hasExternalName()
+                    || block instanceof GetVariable get && !get.global && get.hasExternalName()) {
+                found[0] = true;
+            }
+        });
+        return found[0];
     }
 
     // every block, value blocks in holes included

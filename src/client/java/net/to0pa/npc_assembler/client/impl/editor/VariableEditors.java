@@ -18,6 +18,7 @@ import net.to0pa.npc_assembler.impl.block.Wait;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 // Editors of the variable blocks (see Variables for the type lock).
@@ -170,7 +171,7 @@ final class VariableEditors {
                     panel.label(Component.translatable("npc_assembler.editor.get_variable_external_name"));
                     return;
                 }
-                List<String> names = new java.util.ArrayList<>(Variables.names(panel.program(), false));
+                List<String> names = new ArrayList<>(Variables.names(panel.program(), false));
                 if (names.isEmpty()) {
                     panel.external(SetVariable.NAME_SETTING.key());
                     panel.textField("npc_assembler.editor.variable_name", block.name, Variables.MAX_NAME_LENGTH,

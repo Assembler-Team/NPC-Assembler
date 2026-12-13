@@ -37,7 +37,14 @@ public enum Op {
     HOST(28, Format.ABX),
     GETG(29, Format.ABX),
     GETV(30, Format.ABX),
-    SETV(31, Format.ABX);
+    SETV(31, Format.ABX),
+    TYPEOF(32, Format.AB),
+    POW(33, Format.ABC),
+    MAP(34, Format.ABC),
+    SETIDX(35, Format.ABC),
+    APPEND(36, Format.AB),
+    REMOVE(37, Format.AB),
+    KEYS(38, Format.AB);
 
     /**
      * How the 24 bits above the opcode are split.

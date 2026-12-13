@@ -29,10 +29,13 @@ public final class Values {
         if (value instanceof ValueList) {
             return "list";
         }
+        if (value instanceof ValueMap) {
+            return "map";
+        }
         if (value instanceof HostObject object) {
             return object.kind();
         }
-        return "a Java " + value.getClass().getSimpleName() + ", which is not a value";
+        return "an unsupported Java object";
     }
 
     /**
@@ -54,7 +57,24 @@ public final class Values {
             }
             return value;
         }
+        if (value instanceof ValueMap map) {
+            checkMap(map, limits);
+            for (Object entryValue : map.entries().values()) {
+                validate(entryValue, limits);
+            }
+            return value;
+        }
         throw new VmFault("got " + typeName(value));
+    }
+
+    static int nestedWeight(@Nullable Object value) {
+        if (value instanceof ValueList list) {
+            return list.weight();
+        }
+        if (value instanceof ValueMap map) {
+            return map.weight();
+        }
+        return 0;
     }
 
     static void checkString(long length, Limits limits) {
@@ -69,6 +89,12 @@ public final class Values {
         }
     }
 
+    static void checkMap(ValueMap map, Limits limits) {
+        if (map.weight() > limits.maxListSize()) {
+            throw new VmFault("map is bigger than " + limits.maxListSize());
+        }
+    }
+
     /**
      * Only nil and false are falsy.
      */
@@ -76,33 +102,44 @@ public final class Values {
         return value != null && !Boolean.FALSE.equals(value);
     }
 
-    public static boolean equal(Object a, Object b) {
-        if (a instanceof Long x && b instanceof Long y) {
-            return x.longValue() == y.longValue();
+    public static boolean equal(Object left, Object right) {
+        if (left instanceof Long first && right instanceof Long second) {
+            return first.longValue() == second.longValue();
         }
-        if (a instanceof Number x && b instanceof Number y) {
-            return x.doubleValue() == y.doubleValue();
+        if (left instanceof Number first && right instanceof Number second) {
+            return first.doubleValue() == second.doubleValue();
         }
-        return Objects.equals(a, b);
+        return Objects.equals(left, right);
     }
 
-    static boolean less(Object a, Object b, boolean orEqual) {
-        if (a instanceof Long x && b instanceof Long y) {
-            return orEqual ? x <= y : x < y;
+    static boolean lessThan(Object left, Object right) {
+        if (left instanceof Long first && right instanceof Long second) {
+            return first < second;
         }
-        if (a instanceof Number x && b instanceof Number y) {
-            return orEqual ? x.doubleValue() <= y.doubleValue() : x.doubleValue() < y.doubleValue();
+        if (left instanceof Number first && right instanceof Number second) {
+            return first.doubleValue() < second.doubleValue();
         }
-        if (a instanceof String x && b instanceof String y) {
-            return orEqual ? x.compareTo(y) <= 0 : x.compareTo(y) < 0;
+        if (left instanceof String first && right instanceof String second) {
+            return first.compareTo(second) < 0;
         }
-        throw new VmFault("cannot order " + typeName(a) + " and " + typeName(b));
+        throw new VmFault("cannot order " + typeName(left) + " and " + typeName(right));
     }
 
-    static Object arithmetic(Op op, Object a, Object b) {
-        if (a instanceof Long x && b instanceof Long y && op != Op.DIV) {
-            long left = x;
-            long right = y;
+    static boolean lessOrEqual(Object left, Object right) {
+        if (left instanceof Long first && right instanceof Long second) {
+            return first <= second;
+        }
+        if (left instanceof Number first && right instanceof Number second) {
+            return first.doubleValue() <= second.doubleValue();
+        }
+        if (left instanceof String first && right instanceof String second) {
+            return first.compareTo(second) <= 0;
+        }
+        throw new VmFault("cannot order " + typeName(left) + " and " + typeName(right));
+    }
+
+    static Object arithmetic(Op op, Object first, Object second) {
+        if (first instanceof Long left && second instanceof Long right && op != Op.DIV && op != Op.POW) {
             if ((op == Op.IDIV || op == Op.MOD) && right == 0) {
                 throw new VmFault("integer division by zero");
             }
@@ -115,9 +152,9 @@ public final class Values {
                 default -> throw new IllegalStateException(op.name());
             };
         }
-        if (a instanceof Number x && b instanceof Number y) {
-            double left = x.doubleValue();
-            double right = y.doubleValue();
+        if (first instanceof Number leftNumber && second instanceof Number rightNumber) {
+            double left = leftNumber.doubleValue();
+            double right = rightNumber.doubleValue();
             return switch (op) {
                 case ADD -> left + right;
                 case SUB -> left - right;
@@ -125,10 +162,11 @@ public final class Values {
                 case DIV -> left / right;
                 case IDIV -> Math.floor(left / right);
                 case MOD -> floorMod(left, right);
+                case POW -> Math.pow(left, right);
                 default -> throw new IllegalStateException(op.name());
             };
         }
-        throw new VmFault("cannot " + op + " " + typeName(a) + " and " + typeName(b));
+        throw new VmFault("cannot " + op + " " + typeName(first) + " and " + typeName(second));
     }
 
     // the sign of the divisor, like the integer version

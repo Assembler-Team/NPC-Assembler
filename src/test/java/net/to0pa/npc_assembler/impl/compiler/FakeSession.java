@@ -65,7 +65,7 @@ final class FakeSession extends MinecraftHostContext {
 
     Vm.Status status() {
         if (run.status() == Vm.Status.FAILED) {
-            throw new AssertionError(run.error());
+            throw new AssertionError(run.error().orElse(null));
         }
         return run.status();
     }

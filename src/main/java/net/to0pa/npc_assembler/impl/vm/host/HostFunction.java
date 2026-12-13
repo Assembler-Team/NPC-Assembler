@@ -24,6 +24,8 @@ public final class HostFunction<C> {
         HostResult call(C context, Object[] args);
     }
 
+    private static final Object[] EMPTY_ARGS = new Object[0];
+
     private final String name;
     private final int version;
     private final List<Param> params;
@@ -89,15 +91,27 @@ public final class HostFunction<C> {
      * Checks the arguments, fills the defaults and calls the function.
      */
     public HostResult call(C context, Object[] args) {
-        Object[] full = new Object[params.size()];
-        for (int i = 0; i < full.length; i++) {
+        return call(context, args, 0, args.length);
+    }
+
+    /**
+     * Reads {@code argumentCount} arguments starting at {@code firstArgument} in {@code source}, checks their types,
+     * fills defaults and calls the function without an extra copy.
+     */
+    public HostResult call(C context, Object[] source, int firstArgument, int argumentCount) {
+        int count = params.size();
+        if (count == 0) {
+            return body.call(context, EMPTY_ARGS);
+        }
+        Object[] full = new Object[count];
+        for (int i = 0; i < count; i++) {
             Param param = params.get(i);
-            if (i >= args.length) {
+            if (i >= argumentCount) {
                 full[i] = param.fallback();
                 continue;
             }
             try {
-                full[i] = param.type().coerce(args[i]);
+                full[i] = param.type().coerce(source[firstArgument + i]);
             } catch (VmFault fault) {
                 throw new VmFault(name + ", " + param.name() + ": " + fault.getMessage());
             }
@@ -106,7 +120,9 @@ public final class HostFunction<C> {
     }
 
     public static final class Builder<C> {
-        private final String name;
+        private static final Object[] EMPTY_ARGS = new Object[0];
+
+    private final String name;
         private final int version;
         private final List<Param> params = new ArrayList<>();
         private Type returns = Type.NIL;

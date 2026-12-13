@@ -41,6 +41,14 @@ class ModuleTest {
                 GETG r0, gone:global?
                 SETV r0, $a
                 GETV r0, $b
+                TYPEOF r1, r0
+                POW r0, r1, r2
+                MAP r0, r0, 0
+                MAP r0, r1, 1
+                SETIDX r0, r1, r2
+                APPEND r0, r1
+                REMOVE r0, r1
+                KEYS r1, r0
                 HOST r0, gone:function@3/2?
                 CALL r0, helper
                 SWITCH r0, [one, two, one]
@@ -110,10 +118,11 @@ class ModuleTest {
             }
         }
         for (int i = 0; i < 10 && session.vm.status() == Vm.Status.SUSPENDED; i++) {
-            session.vm.resume(session.vm.suspension().equals("answer") ? (Object) 0L : null);
+            session.vm.resume(session.vm.suspension().filter("answer"::equals).isPresent() ? (Object) 0L : null);
         }
         if (session.vm.status() == Vm.Status.FAILED) {
-            assertTrue(!session.vm.error().message().contains("Exception"), session.vm.error().toString());
+            VmError error = session.vm.error().orElseThrow();
+            assertTrue(!error.message().contains("Exception"), error.toString());
         }
     }
 

@@ -161,11 +161,13 @@ public final class DataValue extends InlineValue<Object> implements TargetHolder
         }
     }
 
-    // a path in a hole is checked when it runs
+    // a path or value in a hole is checked when it runs
     public boolean isValid() {
-        // (a value in a hole too)
-        boolean checks = returns == Returns.LOGIC && !isExternal(VALUE_SETTING.key());
-        return DataCondition.isValid(isExternal(PATH_SETTING.key()) ? "a" : path, checks, check, value);
+        if (!isExternal(PATH_SETTING.key()) && EditData.parsePath(path).isEmpty()) {
+            return false;
+        }
+        return returns != Returns.LOGIC || isExternal(VALUE_SETTING.key())
+                || DataCondition.isValidCheckValue(check, value);
     }
 
     @Override

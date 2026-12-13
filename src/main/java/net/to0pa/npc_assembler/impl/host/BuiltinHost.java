@@ -1,9 +1,8 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.impl.block.Dialog;
-import net.to0pa.npc_assembler.impl.block.UseLimit;
-import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.api.runtime.NpcMemory;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
+import net.to0pa.npc_assembler.impl.block.Dialog;
 import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.vm.HostObject;
 import net.to0pa.npc_assembler.impl.vm.ValueList;
@@ -88,7 +87,6 @@ public final class BuiltinHost {
                     long length = Math.max(0, (Long) args[1]);
                     return HostResult.value(text.length() > length ? text.substring(0, (int) length) : text);
                 }));
-        numbers(registry);
         registry.register(BuiltinHost.<C>function("std:floor", Effect.PURE)
                 .description("The number rounded down.")
                 .param("value", Type.NUM).returns(Type.INT)
@@ -117,78 +115,6 @@ public final class BuiltinHost {
                 .description("A random number from 0 up to 1.")
                 .returns(Type.NUM)
                 .impl((context, args) -> HostResult.value(context.random().nextDouble())));
-    }
-
-    // numbers this close count as equal: decimals from calculations are rarely exact
-    private static final double EPSILON = 1.0E-9;
-    // the biggest number the editor works with, a world border away
-    private static final double MAX_NUMBER = 30_000_000;
-
-    private static double clampNumber(double number) {
-        return Double.isNaN(number) ? 0 : Math.max(-MAX_NUMBER, Math.min(MAX_NUMBER, number));
-    }
-
-    private static <C extends HostContext> void numbers(HostRegistry<C> registry) {
-        registry.register(BuiltinHost.<C>function("std:clamp_number", Effect.PURE)
-                .description("The number kept within a world border's reach; 0 when it is not a number.")
-                .param("value", Type.NUM).returns(Type.NUM)
-                .impl((context, args) -> HostResult.value(clampNumber((Double) args[0]))));
-        // unlike DIV, dividing by 0 gives 0
-        registry.register(BuiltinHost.<C>function("std:divide", Effect.PURE)
-                .description("a divided by b, or 0 when b is 0.")
-                .param("a", Type.NUM).param("b", Type.NUM).returns(Type.NUM)
-                .impl((context, args) -> HostResult.value((Double) args[1] == 0 ? 0.0 : (Double) args[0] / (Double) args[1])));
-        // unlike MOD, the sign is that of the first number
-        registry.register(BuiltinHost.<C>function("std:remainder", Effect.PURE)
-                .description("What is left of a divided by b, with the sign of a; 0 when b is 0.")
-                .param("a", Type.NUM).param("b", Type.NUM).returns(Type.NUM)
-                .impl((context, args) -> HostResult.value((Double) args[1] == 0 ? 0.0 : (Double) args[0] % (Double) args[1])));
-        registry.register(BuiltinHost.<C>function("std:power", Effect.PURE)
-                .description("base raised to exponent.")
-                .param("base", Type.NUM).param("exponent", Type.NUM).returns(Type.NUM)
-                .impl((context, args) -> HostResult.value(Math.pow((Double) args[0], (Double) args[1]))));
-        registry.register(BuiltinHost.<C>function("std:compare_numbers", Effect.PURE)
-                .description("Compares two numbers with =, !=, <, >, <= or >=, counting nearly equal numbers as equal.")
-                .param("a", Type.NUM).param("b", Type.NUM).param("comparison", Type.STR).returns(Type.BOOL)
-                .impl((context, args) -> HostResult.value(compare((Double) args[0], (Double) args[1], (String) args[2]))));
-        // a whole number between two numbers, both included, given in either order
-        registry.register(BuiltinHost.<C>function("std:random_between", Effect.READ)
-                .description("A random whole number between the two, both included, given in either order.")
-                .param("a", Type.NUM).param("b", Type.NUM).returns(Type.NUM)
-                .impl((context, args) -> {
-                    long a = Math.round(clampNumber((Double) args[0]));
-                    long b = Math.round(clampNumber((Double) args[1]));
-                    return HostResult.value((double) context.random().nextLong(Math.min(a, b), Math.max(a, b) + 1));
-                }));
-        // an amount of ticks (unit 1) or seconds (unit 20), in ticks
-        registry.register(BuiltinHost.<C>function("std:duration", Effect.PURE)
-                .description("An amount of ticks (unit 1) or seconds (unit 20), in ticks.")
-                .param("amount", Type.NUM).param("unit", Type.INT).returns(Type.INT)
-                .impl((context, args) -> HostResult.value(
-                        Wait.clampAmount((double) (Double) args[0]) * Math.max(1, Math.min((Long) args[1], 20L)))));
-        // whether a use limit is reached: a maximum of 0 is no limit
-        registry.register(BuiltinHost.<C>function("std:limit_reached", Effect.PURE)
-                .description("Whether uses reached the maximum; a maximum of 0 is no limit.")
-                .param("uses", Type.NUM.orNil()).param("max", Type.NUM).returns(Type.BOOL)
-                .impl((context, args) -> {
-                    double max = (Double) args[1];
-                    long limit = Double.isNaN(max) ? 0 : Math.round(Math.max(0, Math.min(max, UseLimit.MAX)));
-                    double uses = args[0] == null ? 0 : (Double) args[0];
-                    return HostResult.value(limit > 0 && uses >= limit);
-                }));
-    }
-
-    private static boolean compare(double a, double b, String comparison) {
-        boolean equal = Math.abs(a - b) < EPSILON;
-        return switch (comparison) {
-            case "=" -> equal;
-            case "!=" -> !equal;
-            case "<" -> a < b && !equal;
-            case ">" -> a > b && !equal;
-            case "<=" -> a < b || equal;
-            case ">=" -> a > b || equal;
-            default -> throw new VmFault("unknown comparison " + comparison);
-        };
     }
 
     private static String replace(String text, String find, String with) {
@@ -323,6 +249,10 @@ public final class BuiltinHost {
                 .param("id", Type.STR).optionalParam("count", Type.INT, 1L).returns(ITEM)
                 .impl((context, args) -> HostResult.value(
                         context.item((String) args[0], (int) Math.max(1, Math.min((Long) args[1], ItemSpec.MAX_COUNT))))));
+        registry.register(BuiltinHost.<C>function("npc_assembler:item.id", Effect.PURE)
+                .description("The registry id of the item.")
+                .param("item", ITEM).returns(Type.STR)
+                .impl((context, args) -> HostResult.value(((ItemHandle) args[0]).id())));
         registry.register(BuiltinHost.<C>function("npc_assembler:item.name", Effect.READ)
                 .description("The name of the item.")
                 .param("item", ITEM).returns(Type.STR)

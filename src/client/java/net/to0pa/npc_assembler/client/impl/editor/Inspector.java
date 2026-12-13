@@ -1223,6 +1223,13 @@ public final class Inspector implements BlockPanel {
         cursorY += 18 + GAP;
     }
 
+    // Loop: how it works, then how many times (a coin makes the count a hole on the Repeat bar).
+    void buildLoop(Loop block) {
+        label(Component.translatable("npc_assembler.editor.loop_help", Loop.MAX_TIMES));
+        external(Loop.TIMES_SETTING.key());
+        intField("npc_assembler.editor.loop_count", block.times, value -> block.times = Loop.clampTimes(value));
+    }
+
     // The X Y Z fields of a World block, with a button to click the block instead.
     void buildWorldPosition(WorldBlock block) {
         category("npc_assembler.editor.category.target_block");

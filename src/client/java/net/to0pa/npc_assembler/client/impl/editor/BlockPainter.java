@@ -152,7 +152,7 @@ public final class BlockPainter {
             List<List<ExternalSetting<?>>> barLines = block.externalLines(0);
             if (barLines.isEmpty()) {
                 graphics.drawString(font, font.plainSubstrByWidth(block.branchLabel(0).getString(), w - 14),
-                        x + EditorLayout.BAR_TEXT_X, cy + 4, theme.blockText, false);
+                        x + EditorLayout.BAR_TEXT_X, EditorLayout.barTextTop(block, 0, y, cy), theme.blockText, false);
             } else {
                 graphics.flush();
                 drawLineList(graphics, font, block, barLines, x + EditorLayout.BAR_TEXT_X,
@@ -251,7 +251,8 @@ public final class BlockPainter {
                 List<List<ExternalSetting<?>>> barLines = block.externalLines(branch);
                 if (barLines.isEmpty()) {
                     String text = block.branchLabel(branch).getString();
-                    graphics.drawString(font, font.plainSubstrByWidth(text, w - 14), x + EditorLayout.BAR_TEXT_X, cy + 4, theme.blockText, false);
+                    graphics.drawString(font, font.plainSubstrByWidth(text, w - 14), x + EditorLayout.BAR_TEXT_X,
+                            EditorLayout.barTextTop(block, branch, y, cy), theme.blockText, false);
                 } else {
                     // the bar's setting is external: its name, then its hole (drawn after the bar's text color)
                     graphics.flush();

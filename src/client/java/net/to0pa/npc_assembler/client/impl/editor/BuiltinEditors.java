@@ -352,6 +352,18 @@ public final class BuiltinEditors {
                 ((Inspector) panel).buildIf(block);
             }
         });
+        // skin: block_loop.png and its C-shape pieces (placeholder: copies of Condition's)
+        BlockEditors.register(BlockKinds.LOOP, new BlockEditor<Loop>() {
+            @Override
+            public String summary(Loop block, NpcProgram program) {
+                return "";
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, Loop block) {
+                ((Inspector) panel).buildLoop(block);
+            }
+        });
         // skin: block_random_output.png and its C-shape pieces (the default texture path)
         BlockEditors.register(BlockKinds.RANDOM_OUTPUT, new BlockEditor<RandomOutput>() {
             @Override

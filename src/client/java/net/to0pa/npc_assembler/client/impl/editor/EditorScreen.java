@@ -43,6 +43,7 @@ import net.to0pa.npc_assembler.impl.block.Equipment;
 import net.to0pa.npc_assembler.impl.block.GetVariable;
 import net.to0pa.npc_assembler.impl.block.Goto;
 import net.to0pa.npc_assembler.impl.block.IfCondition;
+import net.to0pa.npc_assembler.impl.block.Loop;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
 import net.to0pa.npc_assembler.impl.block.NarratorRules;
 import net.to0pa.npc_assembler.impl.block.NotValue;
@@ -3061,7 +3062,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             // (the value blocks with an Entity choice or variable name are inline only for their holes: listed by name)
             boolean inline = block instanceof InlineValue<?> && !(block instanceof DataValue || block instanceof ScoreboardValue
                     || block instanceof EntityPositionValue || block instanceof GetVariable);
-            return inline || block instanceof IfCondition ? Optional.of(block) : Optional.empty();
+            return inline || block instanceof IfCondition || block instanceof Loop ? Optional.of(block) : Optional.empty();
         });
     }
 

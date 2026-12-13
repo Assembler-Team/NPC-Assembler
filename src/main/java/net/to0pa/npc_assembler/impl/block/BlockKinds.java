@@ -45,6 +45,7 @@ public final class BlockKinds {
     public static final BlockKind SET_GLOBAL_VARIABLE = builtin("set_global_variable", SetVariable::readGlobal, SetVariable::createGlobal, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
     public static final BlockKind GET_GLOBAL_VARIABLE = builtin("get_global_variable", GetVariable::readGlobal, GetVariable::createGlobal, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
     public static final BlockKind RANDOM_OUTPUT = builtin("random_output", RandomOutput::read, RandomOutput::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
+    public static final BlockKind LOOP = builtin("loop", Loop::read, Loop::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
     public static final BlockKind WORLD_INTERACTION = builtin("world_interaction", WorldInteraction::read, WorldInteraction::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));
     public static final BlockKind PLACE_BLOCK = builtin("place_block", PlaceBlock::read, PlaceBlock::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));
     public static final BlockKind DESTROY_BLOCK = builtin("destroy_block", DestroyBlock::read, DestroyBlock::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));

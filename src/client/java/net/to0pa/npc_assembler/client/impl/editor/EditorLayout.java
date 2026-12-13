@@ -13,6 +13,7 @@ import net.to0pa.npc_assembler.impl.block.BlockKinds;
 import net.to0pa.npc_assembler.impl.block.DataValue;
 import net.to0pa.npc_assembler.impl.block.GetVariable;
 import net.to0pa.npc_assembler.impl.block.IfCondition;
+import net.to0pa.npc_assembler.impl.block.Loop;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
@@ -432,17 +433,27 @@ final class EditorLayout {
 
     // The title row plus the external lines: where the body (or the first output) starts.
     static int headerHeight(Program block) {
-        return titleless(block) ? answerHeight(block, 0) : ROW_H + linesHeight(block);
+        if (titleless(block)) {
+            // a first bar with only text (Loop's count internal) is as tall as other blocks' title row
+            return block.externalLines(0).isEmpty() ? ROW_H : answerHeight(block, 0);
+        }
+        return ROW_H + linesHeight(block);
     }
 
     // Condition has no title row: its first output's bar (If [hole]) is its top row, drawn on the header piece.
     static boolean titleless(Program block) {
-        return block instanceof IfCondition;
+        return block instanceof IfCondition || block instanceof Loop;
     }
 
     // Height of an output's own bar: 0 for the first output of a block without a title row (its bar is the header).
     static int barHeight(Program block, int branch) {
         return titleless(block) && branch == 0 ? 0 : answerHeight(block, branch);
+    }
+
+    // Where an output bar's text (no holes) is drawn, for a block at y whose bar starts at barY: on the header for the
+    // first output of a block without a title row (Loop with its count internal).
+    static int barTextTop(Program block, int branch, int y, int barY) {
+        return titleless(block) && branch == 0 ? y + TEXT_Y : barY + 4;
     }
 
     // Top of the holes of an output's bar, for a block at y whose bar starts at barY.

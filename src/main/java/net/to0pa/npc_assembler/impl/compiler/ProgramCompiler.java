@@ -124,6 +124,8 @@ public final class ProgramCompiler {
             code.jump(jump.target.isEmpty() ? end : target(jump.target));
         } else if (block instanceof IfCondition condition) {
             conditions(condition, visibleAfter);
+        } else if (block instanceof Loop loop) {
+            loop(loop, visibleAfter);
         } else if (block instanceof RandomOutput random) {
             int picked = emit(Expr.host("std:random_int", Expr.integer(0), Expr.integer(random.branchCount() - 1L)));
             outputsAndRelease(picked, random, visibleAfter);
@@ -243,6 +245,39 @@ public final class ProgramCompiler {
         }
         blocks(block.branch(block.conditionCount()), visibleAfter);
         code.bind(done);
+    }
+
+    // Loop: done = 0; while done + 1 <= times { body; done += 1 }, so 2.5 runs twice. times (the block's own count,
+    // or the value in its hole when external) is read once, before the first run. At most Loop.MAX_TIMES runs.
+    private void loop(Loop block, boolean visibleAfter) {
+        int times = emit(setting(block, Loop.TIMES_SETTING, Expr.integer(block.times)));
+        int max = code.allocate();
+        code.load(max, (long) Loop.MAX_TIMES);
+        int tooMany = code.allocate();
+        Code.Label capped = code.label();
+        code.abc(Op.LT, tooMany, max, times);
+        code.jumpUnless(tooMany, capped);
+        code.abc(Op.MOVE, times, max, 0);
+        code.bind(capped);
+        code.release(max);
+        int done = code.allocate();
+        code.load(done, 0L);
+        int one = code.allocate();
+        code.load(one, 1L);
+        int next = code.allocate();
+        int more = code.allocate();
+        Code.Label top = code.label();
+        Code.Label finished = code.label();
+        code.bind(top);
+        code.abc(Op.ADD, next, done, one);
+        code.abc(Op.LE, more, next, times);
+        code.jumpUnless(more, finished);
+        // what the player sees after a run: the next run's blocks, or what comes after the loop
+        blocks(block.body, isVisible(block.body, visibleAfter));
+        code.abc(Op.MOVE, done, next, 0);
+        code.jump(top);
+        code.bind(finished);
+        code.release(times);
     }
 
     private void dialog(Dialog dialog, boolean visibleAfter) {

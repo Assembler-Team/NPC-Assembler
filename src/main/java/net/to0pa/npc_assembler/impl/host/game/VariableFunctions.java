@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 // Global variables (Set / Get global variable) in the world's command storage, see GlobalVariables.
-// Chat session variables live inside the VM itself (GETV / SETV / GETVN / SETVN).
+// Chat session variables live inside the VM itself (reserved registers, session slots, and the vars map).
 @ApiStatus.Internal
 public final class VariableFunctions {
     // how many global variables the blocks create (commands and mods can add more)
@@ -60,9 +60,11 @@ public final class VariableFunctions {
                     }
                     MinecraftServer server = context.blockContext().server();
                     Optional<Tag> tag = toTag(args[1]);
-                    if (tag.isPresent() && GlobalVariables.get(server, name).isEmpty()
-                            && GlobalVariables.all(server).size() >= MAX_GLOBALS) {
-                        return HostResult.nil();
+                    if (tag.isPresent()) {
+                        CompoundTag storage = server.getCommandStorage().get(GlobalVariables.STORAGE);
+                        if (!storage.contains(name) && storage.size() >= MAX_GLOBALS) {
+                            return HostResult.nil();
+                        }
                     }
                     GlobalVariables.set(server, name, tag.orElse(null));
                     return HostResult.nil();
@@ -77,9 +79,6 @@ public final class VariableFunctions {
         if (value instanceof Long number) {
             return Optional.of(number >= Integer.MIN_VALUE && number <= Integer.MAX_VALUE
                     ? IntTag.valueOf(number.intValue()) : LongTag.valueOf(number));
-        }
-        if (value instanceof Integer number) {
-            return Optional.of(IntTag.valueOf(number));
         }
         if (value instanceof Number number) {
             return Optional.of(DoubleTag.valueOf(number.doubleValue()));

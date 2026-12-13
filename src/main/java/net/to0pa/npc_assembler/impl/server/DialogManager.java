@@ -58,7 +58,7 @@ public final class DialogManager {
                     case MOVE, COPY -> NpcWandItem.pickNpc(serverPlayer, held, target);
                     case COPY_PROGRAM -> NpcWandItem.copyProgram(serverPlayer, held, target);
                     case REMOVE -> removeEntity(serverPlayer, target);
-                    case NARRATORS -> openNarrators(serverPlayer, "");
+                    case NARRATORS -> openNarrators(serverPlayer);
                 }
             }
             return true;
@@ -106,19 +106,13 @@ public final class DialogManager {
             // its skin and pose now, until changed in the editor
             MannequinSettings.fill(mannequin, info);
         }
-        Set<String> unknownOnServer = new TreeSet<>();
-        opened.program().forEachBlock(block -> {
-            if (block instanceof Unknown unknown) {
-                unknownOnServer.add(unknown.type());
-            }
-        });
-        PacketDistributor.sendToPlayer(player, new ClientboundSyncSoundPacks(SoundPacks.all()));
-        PacketDistributor.sendToPlayer(player, new ClientboundSyncThemes(Themes.all()));
-        Bundle.sync(player);
-        PacketDistributor.sendToPlayer(player, new ClientboundOpenEditor(target.getId(), "", opened,
-                NpcTemplates.list(), List.copyOf(unknownOnServer)));
+        sendEditor(player, target.getId(), "", opened);
         NpcHolder.get(target).flatMap(CompiledNpc::lastFailure).ifPresent(failure -> PacketDistributor.sendToPlayer(player,
                 new ClientboundProgramError(target.getId(), failure.block(), failure.message())));
+    }
+
+    public static void openNarrators(ServerPlayer player) {
+        openNarrators(player, "");
     }
 
     // The Narrators screen (the NPC Wand's Narrators mode): the list of narrators. The problem is why the last
@@ -128,7 +122,7 @@ public final class DialogManager {
             player.displayClientMessage(Component.translatable("npc_assembler.message.no_permission"), true);
             return;
         }
-        PacketDistributor.sendToPlayer(player, new ClientboundNarratorList(Narrators.ids(player.server), problem));
+        PacketDistributor.sendToPlayer(player, new ClientboundNarratorList(Narrators.ids(player.serverLevel().getServer()), problem));
     }
 
     static void openNarratorEditor(ServerPlayer player, String id) {
@@ -136,13 +130,17 @@ public final class DialogManager {
             player.displayClientMessage(Component.translatable("npc_assembler.message.no_permission"), true);
             return;
         }
-        Optional<CompiledNpc> narrator = Narrators.get(player.server, id);
+        Optional<CompiledNpc> narrator = Narrators.get(player.serverLevel().getServer(), id);
         if (narrator.isEmpty()) {
-            openNarrators(player, "npc_assembler.narrators.missing");
+            openNarrators(player, Narrators.MISSING_PROBLEM);
             return;
         }
+        sendEditor(player, -1, id, narrator.get());
+    }
+
+    private static void sendEditor(ServerPlayer player, int entityId, String narrator, CompiledNpc compiled) {
         Set<String> unknownOnServer = new TreeSet<>();
-        narrator.get().program().forEachBlock(block -> {
+        compiled.program().forEachBlock(block -> {
             if (block instanceof Unknown unknown) {
                 unknownOnServer.add(unknown.type());
             }
@@ -150,22 +148,23 @@ public final class DialogManager {
         PacketDistributor.sendToPlayer(player, new ClientboundSyncSoundPacks(SoundPacks.all()));
         PacketDistributor.sendToPlayer(player, new ClientboundSyncThemes(Themes.all()));
         Bundle.sync(player);
-        PacketDistributor.sendToPlayer(player, new ClientboundOpenEditor(-1, id, narrator.get(),
+        PacketDistributor.sendToPlayer(player, new ClientboundOpenEditor(entityId, narrator, compiled,
                 NpcTemplates.list(), List.copyOf(unknownOnServer)));
     }
 
-    // Starts a narrator's dialog for the player. False when there is no such narrator.
-    static boolean startNarrator(ServerPlayer player, String id) {
-        Optional<CompiledNpc> narrator = Narrators.get(player.server, id);
-        if (narrator.isEmpty()) {
-            return false;
-        }
-        begin(player, new DialogSession(player, narrator.get().copy(), null, id, false));
-        return true;
+    // Starts a narrator's dialog for the player using an already loaded narrator.
+    static void startNarrator(ServerPlayer player, String id, CompiledNpc narrator) {
+        begin(player, new DialogSession(player, narrator.copy(), null, id, false));
     }
 
     static void startNarratorTest(ServerPlayer player, CompiledNpc program, String id) {
         begin(player, new DialogSession(player, program.copy(), null, id, true));
+    }
+
+    static void onNarratorRenamed(String oldId, String newId) {
+        for (DialogSession session : SESSIONS.values()) {
+            session.renameNarrator(oldId, newId);
+        }
     }
 
     // an entity that is not an NPC yet starts with a hello dialog

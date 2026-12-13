@@ -15,12 +15,13 @@ import net.minecraft.world.phys.Vec3;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.impl.ClientPacketHandler;
 import net.to0pa.npc_assembler.client.impl.ScreenOverlays;
-import net.to0pa.npc_assembler.client.impl.Slice;
 import net.to0pa.npc_assembler.client.impl.SelectedTextures;
+import net.to0pa.npc_assembler.client.impl.Slice;
 import net.to0pa.npc_assembler.client.impl.WandModeBar;
 import net.to0pa.npc_assembler.client.impl.dialog.ClientDialog;
 import net.to0pa.npc_assembler.client.impl.dialog.DialogHud;
 import net.to0pa.npc_assembler.client.impl.dialog.ItemPopup;
+import net.to0pa.npc_assembler.client.impl.editor.EditorSkin;
 import net.to0pa.npc_assembler.client.impl.editor.PositionPicker;
 import net.to0pa.npc_assembler.impl.network.PacketRegistry;
 import org.jetbrains.annotations.ApiStatus;
@@ -67,6 +68,7 @@ public final class ClientHooks {
         PlatformClient.INSTANCE.registerClientResourceReloadListener(Slice.class, Slice::reload);
         PlatformClient.INSTANCE.registerClientResourceReloadListener(SelectedTextures.class, SelectedTextures::reload);
         PlatformClient.INSTANCE.registerClientResourceReloadListener(BlockEditors.class, manager -> BlockEditors.clearShapeCache());
+        PlatformClient.INSTANCE.registerClientResourceReloadListener(EditorSkin.class, manager -> EditorSkin.clearCategoryIcons());
         // client-side packet buffers (sendToServer size checks, split-packet reassembly). Needs Minecraft, so it lives here
         PacketRegistry.setClientBufferFactory(() -> {
             ClientLevel level = Minecraft.getInstance().level;

@@ -63,7 +63,7 @@ public final class EffectFunctions {
                 .impl((context, args) -> blockId(args[0])
                         .map(id -> HostResult.value(id.toString()))
                         .orElseGet(HostResult::nil)));
-        registry.register(function("item.by_id", Effect.READ)
+        registry.register(function("item.by_id", Effect.PURE)
                 .description("One of the item with this id (\"diamond\" or \"minecraft:diamond\"), nil when there is none.")
                 .param("id", Type.STR.orNil()).returns(Functions.ITEM.orNil())
                 .impl((context, args) -> {

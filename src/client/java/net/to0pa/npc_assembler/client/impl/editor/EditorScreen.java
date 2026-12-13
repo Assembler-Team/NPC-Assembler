@@ -2,17 +2,18 @@ package net.to0pa.npc_assembler.client.impl.editor;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
-import org.jetbrains.annotations.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -24,19 +25,6 @@ import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
-import net.to0pa.npc_assembler.impl.block.DataCondition;
-import net.to0pa.npc_assembler.impl.block.DataValue;
-import net.to0pa.npc_assembler.impl.block.Variables;
-import net.to0pa.npc_assembler.impl.block.TargetHolder;
-import net.to0pa.npc_assembler.impl.block.EntityPositionValue;
-import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
-import net.to0pa.npc_assembler.impl.block.SlotValue;
-import net.to0pa.npc_assembler.impl.block.BlockCategories;
-import net.minecraft.util.FormattedCharSequence;
-import net.to0pa.npc_assembler.impl.block.IfCondition;
-import net.to0pa.npc_assembler.impl.block.InlineValue;
-import net.to0pa.npc_assembler.impl.block.BlockKinds;
-import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.api.EditorSkinScreen;
@@ -45,17 +33,32 @@ import net.to0pa.npc_assembler.client.impl.GuiUtil;
 import net.to0pa.npc_assembler.client.impl.KeyIcons;
 import net.to0pa.npc_assembler.client.impl.Slice;
 import net.to0pa.npc_assembler.client.impl.dialog.DialogHud;
+import net.to0pa.npc_assembler.impl.block.BlockKinds;
+import net.to0pa.npc_assembler.impl.block.BlockPin;
+import net.to0pa.npc_assembler.impl.block.BlockValue;
+import net.to0pa.npc_assembler.impl.block.DataCondition;
+import net.to0pa.npc_assembler.impl.block.DataValue;
+import net.to0pa.npc_assembler.impl.block.EntityPositionValue;
 import net.to0pa.npc_assembler.impl.block.Equipment;
+import net.to0pa.npc_assembler.impl.block.GetVariable;
 import net.to0pa.npc_assembler.impl.block.Goto;
+import net.to0pa.npc_assembler.impl.block.IfCondition;
+import net.to0pa.npc_assembler.impl.block.InlineValue;
+import net.to0pa.npc_assembler.impl.block.NarratorRules;
+import net.to0pa.npc_assembler.impl.block.NotValue;
+import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
+import net.to0pa.npc_assembler.impl.block.SlotValue;
+import net.to0pa.npc_assembler.impl.block.TargetHolder;
+import net.to0pa.npc_assembler.impl.block.Variables;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundProgramError;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundSaveResult;
-import net.to0pa.npc_assembler.impl.network.serverbound.ServerboundRemoveNpc;
 import net.to0pa.npc_assembler.impl.network.serverbound.ServerboundNarrator;
-import net.to0pa.npc_assembler.impl.block.NarratorRules;
+import net.to0pa.npc_assembler.impl.network.serverbound.ServerboundRemoveNpc;
 import net.to0pa.npc_assembler.impl.registry.NpcAssemblerContent;
 import net.to0pa.npc_assembler.impl.server.NpcTemplates;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
@@ -95,8 +98,18 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     private static final int DISCORD_BUTTON_X = 8;
     private static final String DISCORD_URL = "https://discord.gg/k3fGJwJqzu";
     // Where a palette block's name starts and how wide it may be before it scrolls (inside the content).
+    private static final int PALETTE_MARGIN = 8;
+    private static final int PALETTE_INNER_W = PALETTE_CONTENT_W - PALETTE_MARGIN * 2;
     private static final int PALETTE_NAME_X = 14;
-    private static final int PALETTE_NAME_W = PALETTE_CONTENT_W - 8 - 5 - PALETTE_NAME_X;
+    private static final int PALETTE_NAME_W = PALETTE_CONTENT_W - PALETTE_MARGIN - 5 - PALETTE_NAME_X;
+    private static final int PALETTE_LIST_TOP_OFFSET = 20;
+    private static final int PALETTE_CONTENT_TOP_OFFSET = 24;
+    private static final int VALUE_ROW_GAP = 5;
+    private static final int BLOCK_ROW_GAP = 6;
+    private static final int UNDO_LIMIT = 64;
+    private static final int UNSNAP_OFFSET = 6;
+    private static final int MENU_BUTTON_H = 16;
+    private static final int MENU_ROW_STEP = 18;
     private static final int STATUS_H = 15;
     private static final int OPEN_ANIMATION_MS = 450;
     private static final int SNAP_DISTANCE = 22;
@@ -126,7 +139,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     private Object lastEdited;
     private NpcProgram program;
     // the variable type locks of the last sync (see Variables.sync), so the first value set keeps its lock
-    private Map<String, net.to0pa.npc_assembler.api.value.ValueType<?>> variableLocks;
+    private @Nullable Map<String, ValueType<?>> variableLocks;
     private EditorLayout layout;
     private double panX;
     private double panY;
@@ -189,9 +202,9 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     // First frame time, for the opening animation (kept when returning from a picker).
     private long openedAt;
 
-    public EditorScreen(int entityId, NpcProgram program) {
-        this(entityId, "", program);
-    }
+    // Cached wrapped bundle notice and Discord button width (recomputed in init()).
+    private List<FormattedCharSequence> bundleNoticeLines = List.of();
+    private int discordButtonW;
 
     public EditorScreen(int entityId, String narrator, NpcProgram program) {
         super(Component.translatable("npc_assembler.editor.title"));
@@ -206,7 +219,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     private @Nullable Program failed;
 
     public void warnNotBlocks() {
-        setStatus(Component.translatable("npc_assembler.editor.not_blocks"), true);
+        setWarning(Component.translatable("npc_assembler.editor.not_blocks"));
     }
 
     // the answer to Save, or why Test could not start
@@ -215,14 +228,18 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             return;
         }
         if (result.problem().isEmpty()) {
-            setStatus(Component.translatable("npc_assembler.editor.saved"), false);
+            setStatus(Component.translatable("npc_assembler.editor.saved"));
         } else {
             // closing must still warn that the changes were not kept
             dirty |= saving;
             // a narrator's block it can't use comes as the block's name key
-            Object detail = NarratorRules.INCOMPATIBLE_PROBLEM.equals(result.problem())
-                    ? Component.translatable(result.detail()) : result.detail();
-            setStatus(Component.translatable(result.problem(), detail), true);
+            Object detail;
+            if (NarratorRules.INCOMPATIBLE_PROBLEM.equals(result.problem())) {
+                detail = Component.translatable(result.detail());
+            } else {
+                detail = result.detail();
+            }
+            setWarning(Component.translatable(result.problem(), detail));
         }
         saving = false;
     }
@@ -233,7 +250,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         }
         blockAt(error.path()).ifPresent(block -> {
             failed = block;
-            setStatus(Component.translatable("npc_assembler.editor.program_stopped", error.message()), true);
+            setWarning(Component.translatable("npc_assembler.editor.program_stopped", error.message()));
         });
     }
 
@@ -279,8 +296,18 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         return isNarrator() && !NarratorRules.compatible(kind);
     }
 
-    private boolean unusable(PinnedBlocks.Pin pin) {
-        return isNarrator() && !pin.blocks().stream().allMatch(NarratorRules::deepCompatible);
+    private boolean unusable(BlockPin pin) {
+        if (!isNarrator()) {
+            return false;
+        }
+        if (pin.hasData()) {
+            return !pin.blocks().stream().allMatch(NarratorRules::deepCompatible);
+        }
+        return pin.kind().map(this::unusable).orElse(false);
+    }
+
+    private boolean unusable(PaletteHit hit) {
+        return hit.pin() != null ? unusable(hit.pin()) : unusable(hit.kind());
     }
 
     // a narrator's program with a block it can't use (pasted, loaded from a file or a template) is not sent
@@ -291,8 +318,8 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         Optional<Program> incompatible = NarratorRules.firstIncompatible(program);
         incompatible.ifPresent(block -> {
             failed = block;
-            setStatus(Component.translatable(NarratorRules.INCOMPATIBLE_PROBLEM,
-                    Component.translatable(block.kind().translationKey())), true);
+            setWarning(Component.translatable(NarratorRules.INCOMPATIBLE_PROBLEM,
+                    Component.translatable(block.kind().translationKey())));
         });
         return incompatible.isPresent();
     }
@@ -399,18 +426,31 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         }
     }
 
-    // Locks / frees the variables (Set / Get variable blocks) after a change: a Set variable hole and the Get
-    // variable blocks of a name follow the type of the first value set in it. Call unsnapMismatched after it.
-    private void syncVariables() {
-        if (variableLocks == null) {
-            variableLocks = Variables.savedLocks(program);
+    // Locks / frees variables and pops out any value blocks whose hole no longer accepts their type, cascading until
+    // no more blocks move (e.g. popping GetVariable y out of SetVariable x unlocks x).
+    private void syncAndUnsnapVariables() {
+        boolean anyMoved = false;
+        for (int pass = 0; pass < 16; pass++) {
+            if (variableLocks == null) {
+                variableLocks = Variables.savedLocks(program);
+            }
+            variableLocks = Variables.sync(program, variableLocks);
+            if (!unsnapMismatched()) {
+                break;
+            }
+            anyMoved = true;
         }
-        variableLocks = Variables.sync(program, variableLocks);
+        if (anyMoved) {
+            layout = EditorLayout.of(program);
+            if (inspector != null) {
+                rebuildInspector(); // a popup follows its block; the owner's locked field unlocks
+            }
+        }
     }
 
-    // A value block whose value type changed while in a hole (Check entity data value's "Returns") no longer fits
-    // there: it pops out, loose just under the hole, like a value replaced by a drop. Part of the same undo step.
-    private void unsnapMismatched() {
+    // A value block whose value type changed while in a hole (DataValue "Returns" or unlocked variable) no longer fits
+    // there: it pops out, loose just under the hole, like a value replaced by a drop.
+    private boolean unsnapMismatched() {
         EditorLayout fresh = EditorLayout.of(program);
         boolean moved = false;
         for (EditorLayout.BlockNode node : fresh.blocks) {
@@ -420,19 +460,15 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 continue;
             }
             hole.owner().setInput(hole.setting().key(), null);
-            program.loose.add(new NpcProgram.LooseStack(hole.x() + 6, hole.y() + hole.h() + 6, new ArrayList<>(List.of(value))));
+            program.loose.add(new NpcProgram.LooseStack(hole.x() + UNSNAP_OFFSET, hole.y() + hole.h() + UNSNAP_OFFSET,
+                    new ArrayList<>(List.of(value))));
             moved = true;
         }
-        if (moved) {
-            layout = EditorLayout.of(program);
-            if (inspector != null) {
-                rebuildInspector(); // a popup follows its block; the owner's locked field unlocks
-            }
-        }
+        return moved;
     }
 
     void markDirty() {
-        syncVariables();
+        syncAndUnsnapVariables();
         dirty = true;
         lastEdited = null;
         shadow = program.toJson();
@@ -442,8 +478,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     void markEdited() {
         failed = null;
         dirty = true;
-        syncVariables();
-        unsnapMismatched();
+        syncAndUnsnapVariables();
         String now = program.toJson();
         if (now.equals(shadow)) {
             return;
@@ -452,7 +487,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         if (field == null || field != lastEdited) {
             if (undo.isEmpty() || !undo.peek().equals(shadow)) {
                 undo.push(shadow);
-                while (undo.size() > 64) {
+                while (undo.size() > UNDO_LIMIT) {
                     undo.removeLast();
                 }
             }
@@ -469,7 +504,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             return;
         }
         undo.push(snapshot);
-        while (undo.size() > 64) {
+        while (undo.size() > UNDO_LIMIT) {
             undo.removeLast();
         }
         redo.clear();
@@ -523,8 +558,9 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     // The multi-selection (Shift / Ctrl + click on blocks), drawn with a blue outline. Right-click one of its
     // blocks to copy, pin or delete them together; Delete / Backspace deletes them, Esc or a plain click clears it.
     private final List<Program> multi = new ArrayList<>();
-    // the block a Shift + click selects from (the last one clicked)
-    private Program multiAnchor;
+    // the block a Shift + click selects from (the last one clicked), and the blocks added by the last Shift range
+    private @Nullable Program multiAnchor;
+    private final List<Program> multiRange = new ArrayList<>();
 
     public void setTemplates(List<NpcTemplates.TemplateEntry> list) {
         templates.clear();
@@ -533,7 +569,11 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     @Override
     protected void init() {
-        EditorSkin.clearCategoryIcons(); // re-checked on open, in case resource packs changed
+        bundleNoticeLines = font.split(Component.translatable("npc_assembler.editor.palette.bundle.notice",
+                Component.translatable("npc_assembler.editor.palette.bundle.notice_bold").withStyle(ChatFormatting.BOLD)),
+                PALETTE_INNER_W);
+        discordButtonW = EditorSkin.DISCORD_SIZE + 6
+                + font.width(Component.translatable("npc_assembler.editor.palette.discord").withStyle(ChatFormatting.BOLD));
         layout = EditorLayout.of(program);
         closeBlockMenu();
         if (popup != null) {
@@ -654,7 +694,6 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         Theme theme = Theme.get();
         animateZoom();
         layout = EditorLayout.of(program);
-        pruneMulti();
         // drop target is found on the normal layout. The drawing opens room for the dragged stack there
         Optional<EditorLayout.DropTarget> dropTarget = findTarget(mouseX, mouseY);
         Optional<ValueSnap> holeTarget = findHole(mouseX, mouseY);
@@ -680,39 +719,41 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         graphics.pose().translate(PALETTE_W + panX, TOP_H + panY, 0);
         graphics.pose().scale(zoom, zoom, 1);
         // the selected block is drawn last, so its white outline is not covered by its neighbours
+        String hatTitleKey = isNarrator() ? "npc_assembler.editor.base_narrator" : "npc_assembler.editor.base";
         boolean hatSelected = inspector != null && inspector.target == Inspector.BASE;
         if (!hatSelected) {
-            BlockPainter.drawHat(graphics, font, program, view.hatX, view.hatY, false);
+            BlockPainter.drawHat(graphics, font, program, view.hatX, view.hatY, BlockPainter.Selection.NONE, hatTitleKey);
         }
         EditorLayout.BlockNode selectedNode = null;
         Object selected = menuBlock != null ? menuBlock : inspector != null ? inspector.target : null;
-        List<EditorLayout.BlockNode> multiNodes = new ArrayList<>();
+        List<EditorLayout.BlockNode> multiNodes = multi.isEmpty() ? List.of() : new ArrayList<>();
         for (EditorLayout.BlockNode node : view.blocks) {
             if (selected != null && selected == node.block()) {
                 selectedNode = node;
                 continue;
             }
-            if (isMulti(node.block())) {
-                multiNodes.add(node); // drawn after the others, with its blue outline
-                continue;
-            }
             if (node.hole() != null || !onScreen(node)) {
                 continue; // a value block in a hole is drawn with the block that holds it
             }
-            BlockPainter.drawBlock(graphics, font, node.block(), node.x(), node.y(), program, false);
+            if (!multi.isEmpty() && isMulti(node.block())) {
+                multiNodes.add(node); // drawn after the others, with its blue outline
+                continue;
+            }
+            BlockPainter.drawBlock(graphics, font, node.block(), node.x(), node.y(), program, BlockPainter.Selection.NONE);
             graphics.flush(); // text is batched. Flush so the next block covers it properly
         }
         for (EditorLayout.BlockNode node : multiNodes) {
-            BlockPainter.drawBlockBlue(graphics, font, node.block(), node.x(), node.y(), program);
+            BlockPainter.drawBlock(graphics, font, node.block(), node.x(), node.y(), program, BlockPainter.Selection.MULTI);
             graphics.flush();
         }
         if (selectedNode != null) {
-            BlockPainter.drawBlock(graphics, font, selectedNode.block(), selectedNode.x(), selectedNode.y(), program, true);
+            BlockPainter.drawBlock(graphics, font, selectedNode.block(), selectedNode.x(), selectedNode.y(), program,
+                    BlockPainter.Selection.SELECTED);
             graphics.flush();
         }
         outlineFailed(graphics, view);
         if (hatSelected) {
-            BlockPainter.drawHat(graphics, font, program, view.hatX, view.hatY, true);
+            BlockPainter.drawHat(graphics, font, program, view.hatX, view.hatY, BlockPainter.Selection.SELECTED, hatTitleKey);
             graphics.flush();
         }
         if (holeTarget.isPresent()) {
@@ -733,11 +774,12 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 ValueBlock<?> inHole = hole.owner().input(hole.setting().key());
                 if (inHole != null && snap.fits()) {
                     // the value in the hole is about to be replaced: white outline around it
-                    BlockPainter.drawBlock(graphics, font, inHole, hole.x(), hole.y() + 1, program, true);
+                    BlockPainter.drawBlock(graphics, font, inHole, hole.x(), hole.y() + 1, program,
+                            BlockPainter.Selection.SELECTED);
                 } else {
                     // white: it fits; red: it doesn't (the tooltip tells what the hole takes)
-                    BlockPainter.drawHole(graphics, hole.owner(), EditorLayout.holeType(hole.owner(), hole.setting()), hole.x(), hole.y(), hole.w(), hole.h(),
-                            snap.fits(), !snap.fits());
+                    BlockPainter.drawHole(graphics, hole.owner(), EditorLayout.holeType(hole.owner(), hole.setting()),
+                            hole.x(), hole.y(), hole.w(), hole.h(), snap.fits(), !snap.fits());
                 }
             }
             graphics.flush();
@@ -779,9 +821,10 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             RenderSystem.depthMask(true);
         }
         float hidden = 1.0F - opening; // how far the bars still are from their place
+        int paletteSlide = Math.round(-hidden * PALETTE_W);
         graphics.pose().pushPose();
-        graphics.pose().translate(-hidden * PALETTE_W, 0, 0);
-        drawPalette(graphics, theme, mouseX, mouseY);
+        graphics.pose().translate(paletteSlide, 0, 0);
+        drawPalette(graphics, theme, mouseX, mouseY, paletteSlide);
         graphics.flush();
         graphics.pose().popPose();
         leaving.removeIf(Inspector::closed);
@@ -941,7 +984,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 offset -> graphics.drawString(font, name, nameX - offset, textY, color, shadow));
     }
 
-    private void drawPalette(GuiGraphics graphics, Theme theme, int mouseX, int mouseY) {
+    private void drawPalette(GuiGraphics graphics, Theme theme, int mouseX, int mouseY, int slideOffset) {
         long now = System.nanoTime();
         double seconds = paletteFrame == 0 ? 0 : Math.min(0.1, (now - paletteFrame) / 1.0E9);
         paletteShown = ease(paletteShown, paletteTarget, seconds);
@@ -954,13 +997,15 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         GuiUtil.slicedShadowed(graphics, EditorSkin.SIDE_BAR, 0, TOP_H, PALETTE_W, height - STATUS_H - TOP_H);
         drawCategoryStrip(graphics, theme);
         graphics.pose().translate(PALETTE_STRIP_W, 0, 0);
-        drawPaletteContent(graphics, theme, shift + PALETTE_STRIP_W);
+        drawPaletteContent(graphics, theme, slideOffset + shift + PALETTE_STRIP_W);
         graphics.flush();
         graphics.pose().popPose();
-        if (isNarrator() && dragStack == null && categoryPanelRight() <= 0 && mouseX >= PALETTE_STRIP_W && mouseX < PALETTE_W) {
+        if (isNarrator() && dragStack == null && !menuOpen && blockMenuButtons.isEmpty()
+                && categoryPanelRight() <= 0 && mouseX >= PALETTE_STRIP_W && mouseX < PALETTE_W) {
             paletteAt(mouseX, mouseY)
-                    .filter(hit -> hit.pin() != null ? unusable(hit.pin()) : unusable(hit.kind()))
-                    .ifPresent(hit -> showTooltip(ItemStack.EMPTY, Component.translatable("npc_assembler.narrators.incompatible_tooltip")));
+                    .filter(this::unusable)
+                    .ifPresent(hit -> showTooltip(ItemStack.EMPTY,
+                            Component.translatable("npc_assembler.narrators.incompatible_tooltip")));
         }
         if (categoryPanelRight() > 0) {
             // on top of the side bar: it goes further than the side bar and stops on the strip's line (parallax)
@@ -975,82 +1020,87 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     // The side bar's own blocks list, drawn from x 0 (left is where it starts on screen, for the scissor).
     private void drawPaletteContent(GuiGraphics graphics, Theme theme, int left) {
         EditorSkin.drawTitle(graphics, font, Component.translatable("npc_assembler.editor.palette"),
-                8, TOP_H + 5, theme.sidebarText);
-        int listTop = TOP_H + 20;
+                PALETTE_MARGIN, TOP_H + 5, theme.sidebarText);
+        int listTop = TOP_H + PALETTE_LIST_TOP_OFFSET;
         int listBottom = height - STATUS_H;
-        clampPaletteScroll();
-        graphics.enableScissor(left, listTop, left + PALETTE_CONTENT_W, listBottom);
-        int y = TOP_H + 24 - paletteScroll;
-        for (PaletteSection section : paletteSections()) {
+        List<PaletteSection> sections = paletteSections();
+        int content = paletteHeight(sections);
+        clampPaletteScroll(content);
+        graphics.enableScissor(Math.max(0, left), listTop, left + PALETTE_CONTENT_W, listBottom);
+        int y = TOP_H + PALETTE_CONTENT_TOP_OFFSET - paletteScroll;
+        for (PaletteSection section : sections) {
             y += PALETTE_CATEGORY_MARGIN;
-            Component title = Component.translatable(section.key()).withStyle(ChatFormatting.BOLD);
-            EditorSkin.FoldButton.drawArrow(graphics, 8, y,
-                    EditorSkin.FoldArrow.of(FOLDED_PALETTE.contains(section.key())));
-            int titleX = 8 + EditorSkin.FoldButton.ARROW_SIZE + 3;
-            if (section.pinned()) {
-                // the pin icon between the arrow and the title
-                RenderSystem.enableBlend();
-                graphics.blit(EditorSkin.PIN, titleX, y - 1, 0, 0, EditorSkin.PIN_W, EditorSkin.PIN_H, EditorSkin.PIN_W, EditorSkin.PIN_H);
-                RenderSystem.disableBlend();
-                titleX += EditorSkin.PIN_W + 3;
-            } else if (section.bundle()) {
-                drawBundleIcon(graphics, titleX, y);
-                titleX += EditorSkin.BUNDLE_SIZE + 3;
+            boolean folded = FOLDED_PALETTE.contains(section.key());
+            if (y + PALETTE_CATEGORY_H > listTop && y < listBottom) {
+                Component title = Component.translatable(section.key()).withStyle(ChatFormatting.BOLD);
+                EditorSkin.FoldButton.drawArrow(graphics, PALETTE_MARGIN, y, EditorSkin.FoldArrow.of(folded));
+                int titleX = PALETTE_MARGIN + EditorSkin.FoldButton.ARROW_SIZE + 3;
+                if (section.kind() == SectionKind.PINNED) {
+                    drawPinIcon(graphics, titleX, y - 1);
+                    titleX += EditorSkin.PIN_W + 3;
+                } else if (section.kind() == SectionKind.BUNDLE) {
+                    drawBundleIcon(graphics, titleX, y);
+                    titleX += EditorSkin.BUNDLE_SIZE + 3;
+                }
+                graphics.drawString(font, title, titleX, y, theme.sidebarText, false);
+                int lineX = titleX + font.width(title) + 4;
+                graphics.fill(lineX, y + 4, PALETTE_CONTENT_W - PALETTE_MARGIN, y + 5, theme.sidebarText);
             }
-            graphics.drawString(font, title, titleX, y, theme.sidebarText, false);
-            int lineX = titleX + font.width(title) + 4;
-            graphics.fill(lineX, y + 4, PALETTE_CONTENT_W - 8, y + 5, theme.sidebarText);
             y += PALETTE_CATEGORY_H;
-            if (!FOLDED_PALETTE.contains(section.key())) {
-                for (FormattedCharSequence line : noticeLines(section)) {
-                    graphics.drawString(font, line, 8, y, section.bundle() ? theme.sidebarText : NOTICE_COLOR, false);
-                    y += font.lineHeight;
+            if (!folded) {
+                List<FormattedCharSequence> notice = noticeLines(section);
+                if (!notice.isEmpty()) {
+                    for (FormattedCharSequence line : notice) {
+                        if (y + font.lineHeight > listTop && y < listBottom) {
+                            graphics.drawString(font, line, PALETTE_MARGIN, y, theme.sidebarText, false);
+                        }
+                        y += font.lineHeight;
+                    }
+                    y += NOTICE_GAP;
                 }
-                y += noticeHeight(section) > 0 ? NOTICE_GAP : 0;
             }
-            for (PinnedBlocks.Pin pin : shownPins(section)) {
-                boolean gray = pin.hasData() ? unusable(pin) : unusable(pin.kind());
-                grayIf(graphics, gray);
-                if (pin.hasData()) {
-                    drawDataPin(graphics, theme, pin, y, section.bundle());
-                } else {
-                    drawKindEntry(graphics, theme, pin.kind(), y);
+            PinBadge badge = section.kind() == SectionKind.BUNDLE ? PinBadge.BUNDLE : PinBadge.PIN;
+            for (BlockPin pin : shownPins(section)) {
+                int step = pinStep(pin);
+                if (y + step > listTop && y < listBottom) {
+                    int entryY = y;
+                    Runnable draw = () -> {
+                        if (pin.hasData()) {
+                            drawDataPin(graphics, theme, pin, entryY, badge);
+                        } else {
+                            pin.kind().ifPresent(kind -> drawKindEntry(graphics, theme, kind, entryY));
+                        }
+                    };
+                    drawPaletteEntry(graphics, unusable(pin), draw);
                 }
-                ungray(graphics, gray);
-                y += pinStep(pin);
+                y += step;
             }
             for (BlockKind kind : shownKinds(section)) {
-                boolean gray = unusable(kind);
-                grayIf(graphics, gray);
-                drawKindEntry(graphics, theme, kind, y);
-                ungray(graphics, gray);
-                y += entryStep(kind);
+                int step = entryStep(kind);
+                if (y + step > listTop && y < listBottom) {
+                    int entryY = y;
+                    drawPaletteEntry(graphics, unusable(kind), () -> drawKindEntry(graphics, theme, kind, entryY));
+                }
+                y += step;
             }
         }
         graphics.disableScissor();
-        int content = paletteHeight();
         int shown = listBottom - listTop;
         if (content > shown) {
             int barH = Math.max(12, shown * shown / content);
             int barY = listTop + (int) ((shown - barH) * (double) paletteScroll / (content - shown));
-            graphics.fill(PALETTE_CONTENT_W - 5, barY, PALETTE_CONTENT_W - 3, barY + barH, (theme.sidebarText & 0xFFFFFF) | 0xC0000000);
+            int scrollbarColor = (theme.sidebarText & 0xFFFFFF) | 0xC0000000;
+            graphics.fill(PALETTE_CONTENT_W - 5, barY, PALETTE_CONTENT_W - 3, barY + barH, scrollbarColor);
         }
     }
 
     // A palette entry a narrator can't use is drawn through a gray filter: everything in it (skin, holes, text) is
-    // multiplied by UNUSABLE_TINT (opaque, so the overlapping slices show no seams).
-    private static void grayIf(GuiGraphics graphics, boolean gray) {
-        if (gray) {
-            graphics.flush();
-            RenderSystem.enableBlend();
-            GuiUtil.tint(UNUSABLE_TINT, UNUSABLE_TINT, UNUSABLE_TINT, UNUSABLE_ALPHA);
-        }
-    }
-
-    private static void ungray(GuiGraphics graphics, boolean gray) {
-        if (gray) {
-            graphics.flush();
-            GuiUtil.untint();
+    // multiplied by UNUSABLE_TINT (opaque, so overlapping slices show no seams).
+    private static void drawPaletteEntry(GuiGraphics graphics, boolean grayed, Runnable draw) {
+        if (grayed) {
+            GuiUtil.withTint(graphics, UNUSABLE_TINT, UNUSABLE_TINT, UNUSABLE_TINT, UNUSABLE_ALPHA, draw);
+        } else {
+            draw.run();
         }
     }
 
@@ -1148,13 +1198,12 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         return count[0];
     }
 
-
     // A block at canvas (x, y) drawn with its white (selected) outline, but only inside the canvas rectangle
     // (x0, y0)-(x1, y1): the part of the outline where a block is about to connect.
     private void drawOutlinePart(GuiGraphics graphics, Program block, int x, int y, int x0, int y0, int x1, int y1) {
         graphics.flush();
         graphics.enableScissor(sx(x0), sy(y0), sx(x1), sy(y1)); // the scissor is in screen coordinates
-        BlockPainter.drawBlock(graphics, font, block, x, y, program, true);
+        BlockPainter.drawBlock(graphics, font, block, x, y, program, BlockPainter.Selection.SELECTED);
         graphics.flush();
         graphics.disableScissor();
     }
@@ -1326,7 +1375,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 }
                 return true;
             }
-            if (hit.isPresent() && button == 0 && (hit.get().pin() != null ? unusable(hit.get().pin()) : unusable(hit.get().kind()))) {
+            if (hit.isPresent() && button == 0 && unusable(hit.get())) {
                 return true; // grayed out in a narrator's editor
             }
             if (hit.isPresent() && button == 0) {
@@ -1345,11 +1394,12 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                     // The NPC becomes The player, the NPC's look and held item are off
                     stack.forEach(NarratorRules::adapt);
                 }
+                clearMulti();
                 pushUndo();
                 dragStack = stack;
                 dragOrigin = null;
                 dragLeftPalette = false;
-                dragOffX = (mouseX - PALETTE_STRIP_W - 8) * zoom;
+                dragOffX = (mouseX - PALETTE_STRIP_W - PALETTE_MARGIN) * zoom;
                 int top = hit.get().y();
                 dragOffY = (mouseY - top) * zoom;
                 closeInspector();
@@ -1397,7 +1447,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (popup != null) {
-            return true;
+            return popup.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         }
         if (super.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
             return true;
@@ -1436,7 +1486,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (popup != null) {
-            return true;
+            return popup.mouseReleased(mouseX, mouseY, button);
         }
         if (dragStack != null) {
             if (holdCopy) {
@@ -1567,7 +1617,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         zoomCanvasY = cy(mouseY);
         targetZoom = zooms[next];
         zoomTime = System.nanoTime();
-        setStatus(Component.translatable("npc_assembler.editor.zoom", Math.round(targetZoom * 100)), false);
+        setStatus(Component.translatable("npc_assembler.editor.zoom", Math.round(targetZoom * 100)));
         if (inspector != null) {
             rebuildInspector();
         }
@@ -1576,15 +1626,16 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     // One block type of the palette, its row starting at y.
     private void drawKindEntry(GuiGraphics graphics, Theme theme, BlockKind kind, int y) {
-        Program preview = preview(kind);
-        if (preview != null) {
+        Optional<Program> preview = preview(kind);
+        if (preview.isPresent()) {
             // drawn like on the canvas, holes included (Condition with its first output only)
             // scaled down when wider than the palette (e.g. Compare items)
-            float scale = previewScale(preview);
+            Program sample = preview.get();
+            float scale = previewScale(sample);
             graphics.pose().pushPose();
-            graphics.pose().translate(8, y, 0);
+            graphics.pose().translate(PALETTE_MARGIN, y, 0);
             graphics.pose().scale(scale, scale, 1);
-            BlockPainter.drawPreview(graphics, font, preview, 0, 0, PALETTE_CONTENT_W - 16);
+            BlockPainter.drawPreview(graphics, font, sample, 0, 0, PALETTE_INNER_W);
             graphics.flush();
             graphics.pose().popPose();
             graphics.flush();
@@ -1592,57 +1643,85 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         }
         if (isSlotKind(kind)) {
             // value blocks with an item slot keep their size, the name on their right
-            GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), 8, y, EditorLayout.SLOT_VALUE_W, EditorLayout.SLOT_VALUE_H);
-            graphics.drawString(font, Component.translatable(kind.translationKey()), 8 + EditorLayout.SLOT_VALUE_W + 4,
+            GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), PALETTE_MARGIN, y,
+                    EditorLayout.SLOT_VALUE_W, EditorLayout.SLOT_VALUE_H);
+            graphics.drawString(font, Component.translatable(kind.translationKey()),
+                    PALETTE_MARGIN + EditorLayout.SLOT_VALUE_W + 4,
                     y + (EditorLayout.SLOT_VALUE_H - 8) / 2, theme.sidebarText, false);
             return;
         }
         if (isValueKind(kind)) {
             // value blocks are thinner and have no bump: centred in the row
-            int top = y;
             int entryH = valueEntryH(kind);
-            GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), 8, top, PALETTE_CONTENT_W - 16, entryH);
-            // (Check entity data value: after the coloured strip on its left)
-            int inset = kind == BlockKinds.DATA_VALUE || kind == BlockKinds.SCOREBOARD_VALUE || kind == BlockKinds.GET_VARIABLE || kind == BlockKinds.GET_GLOBAL_VARIABLE ? EditorLayout.DATA_VALUE_TEXT_X - EditorLayout.VALUE_TEXT_X : 0;
-            drawPaletteName(graphics, theme, kind, top + (entryH - 8) / 2, PALETTE_NAME_X + 2 + inset, PALETTE_NAME_W - 8 - inset);
+            GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), PALETTE_MARGIN, y, PALETTE_INNER_W, entryH);
+            int inset = EditorLayout.hasColorStrip(kind) ? EditorLayout.DATA_VALUE_TEXT_X - EditorLayout.VALUE_TEXT_X : 0;
+            drawPaletteName(graphics, theme, kind, y + (entryH - 8) / 2,
+                    PALETTE_NAME_X + 2 + inset, PALETTE_NAME_W - PALETTE_MARGIN - inset);
             return;
         }
-        GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), 8, y, PALETTE_CONTENT_W - 16, PALETTE_ENTRY_H + EditorLayout.OVERLAP);
+        GuiUtil.slicedShadowed(graphics, BlockPainter.skin(kind), PALETTE_MARGIN, y,
+                PALETTE_INNER_W, PALETTE_ENTRY_H + EditorLayout.OVERLAP);
         drawPaletteName(graphics, theme, kind, y + EditorLayout.TEXT_Y);
     }
 
+    private enum PinBadge {
+        PIN,
+        BUNDLE
+    }
+
     // Pinned blocks with their data (Pin with data): a bar with the first block's skin and name in italics, and the
-    // pin icon on its right. A group shows "+N" after the name and the next block's bar peeking out under it. A
-    // single value block is drawn like the palette's value blocks.
-    // (bundle: an entry of the Bundle category, with the bundle icon instead of the pin)
-    private void drawDataPin(GuiGraphics graphics, Theme theme, PinnedBlocks.Pin pin, int y, boolean bundle) {
+    // pin/bundle icon on its right. A group shows "+N" after the name and the next block's bar peeking out under it.
+    private void drawDataPin(GuiGraphics graphics, Theme theme, BlockPin pin, int y, PinBadge badge) {
         List<Program> blocks = pin.blocks();
         Program first = blocks.get(0);
         // the name typed when it was pinned, in italics (pinned types show theirs upright)
-        Component name = (pin.name().isEmpty() ? dataPinLabel(blocks) : Component.literal(pin.name())).copy().withStyle(ChatFormatting.ITALIC);
+        Component baseName = pin.name().isEmpty() ? dataPinLabel(blocks) : Component.literal(pin.name());
+        Component name = baseName.copy().withStyle(ChatFormatting.ITALIC);
         int color = BlockEditors.get(first.kind()).textColor(theme);
-        int iconW = bundle ? EditorSkin.BUNDLE_SIZE : EditorSkin.PIN_W;
-        int iconH = bundle ? EditorSkin.BUNDLE_SIZE : EditorSkin.PIN_H;
-        int pinX = PALETTE_CONTENT_W - 8 - 5 - iconW;
+        int iconW = badge == PinBadge.BUNDLE ? EditorSkin.BUNDLE_SIZE : EditorSkin.PIN_W;
+        int iconH = badge == PinBadge.BUNDLE ? EditorSkin.BUNDLE_SIZE : EditorSkin.PIN_H;
+        int pinX = PALETTE_CONTENT_W - PALETTE_MARGIN - 5 - iconW;
+        if (first instanceof SlotValue slot && blocks.size() == 1) {
+            GuiUtil.slicedShadowed(graphics, BlockPainter.valueSkin(slot), PALETTE_MARGIN, y,
+                    EditorLayout.SLOT_VALUE_W, EditorLayout.SLOT_VALUE_H);
+            HolderLookup.Provider registries = minecraft != null && minecraft.level != null
+                    ? minecraft.level.registryAccess() : HolderLookup.Provider.create(Stream.empty());
+            ItemStack icon = slot instanceof BlockValue ? BlockIcons.icon(slot.item.id) : slot.item.stack(registries);
+            graphics.renderItem(icon, PALETTE_MARGIN + EditorLayout.SLOT_ITEM_X, y + EditorLayout.SLOT_ITEM_Y);
+            int textX = PALETTE_MARGIN + EditorLayout.SLOT_VALUE_W + 4;
+            int textW = Math.max(0, pinX - textX - 3);
+            drawPaletteName(graphics, theme, name, theme.sidebarText, y + (EditorLayout.SLOT_VALUE_H - 8) / 2, textX, textW);
+            drawBadgeIcon(graphics, pinX, y + (EditorLayout.SLOT_VALUE_H - iconH) / 2, badge);
+            return;
+        }
         if (first instanceof ValueBlock<?> value && blocks.size() == 1) {
             int entryH = valueEntryH(first.kind());
-            GuiUtil.slicedShadowed(graphics, BlockPainter.valueSkin(value), 8, y, PALETTE_CONTENT_W - 16, entryH);
-            drawPaletteName(graphics, theme, name, color, y + (entryH - 8) / 2, PALETTE_NAME_X + 2, pinX - PALETTE_NAME_X - 5);
-            drawPinIcon(graphics, pinX, y + (entryH - iconH) / 2, bundle);
+            int inset = EditorLayout.hasColorStrip(value) ? EditorLayout.DATA_VALUE_TEXT_X - EditorLayout.VALUE_TEXT_X : 0;
+            GuiUtil.slicedShadowed(graphics, BlockPainter.valueSkin(value), PALETTE_MARGIN, y, PALETTE_INNER_W, entryH);
+            int textX = PALETTE_NAME_X + 2 + inset;
+            drawPaletteName(graphics, theme, name, color, y + (entryH - 8) / 2, textX, Math.max(0, pinX - textX - 3));
+            drawBadgeIcon(graphics, pinX, y + (entryH - iconH) / 2, badge);
             return;
         }
         if (blocks.size() > 1) {
             // the next block's bar, a little lower and to the right, as if the group were a pile
-            GuiUtil.slicedShadowed(graphics, BlockPainter.skin(blocks.get(1).kind()), 11, y + DATA_PIN_PILE, PALETTE_CONTENT_W - 19,
-                    PALETTE_ENTRY_H + EditorLayout.OVERLAP);
+            GuiUtil.slicedShadowed(graphics, BlockPainter.skin(blocks.get(1).kind()), PALETTE_MARGIN + 3,
+                    y + DATA_PIN_PILE, PALETTE_INNER_W - 3, PALETTE_ENTRY_H + EditorLayout.OVERLAP);
             graphics.flush();
         }
-        GuiUtil.slicedShadowed(graphics, BlockPainter.skin(first.kind()), 8, y, PALETTE_CONTENT_W - 16, PALETTE_ENTRY_H + EditorLayout.OVERLAP);
+        GuiUtil.slicedShadowed(graphics, BlockPainter.skin(first.kind()), PALETTE_MARGIN, y,
+                PALETTE_INNER_W, PALETTE_ENTRY_H + EditorLayout.OVERLAP);
         drawPaletteName(graphics, theme, name, color, y + EditorLayout.TEXT_Y, PALETTE_NAME_X, pinX - PALETTE_NAME_X - 3);
-        drawPinIcon(graphics, pinX, y + EditorLayout.TEXT_Y - 1 + (EditorSkin.PIN_H - iconH) / 2, bundle);
+        drawBadgeIcon(graphics, pinX, y + EditorLayout.TEXT_Y - 1 + (EditorSkin.PIN_H - iconH) / 2, badge);
     }
 
     private static final int DATA_PIN_PILE = 3;
+
+    private static void drawPinIcon(GuiGraphics graphics, int x, int y) {
+        RenderSystem.enableBlend();
+        graphics.blit(EditorSkin.PIN, x, y, 0, 0, EditorSkin.PIN_W, EditorSkin.PIN_H, EditorSkin.PIN_W, EditorSkin.PIN_H);
+        RenderSystem.disableBlend();
+    }
 
     private static void drawBundleIcon(GuiGraphics graphics, int x, int y) {
         int size = EditorSkin.BUNDLE_SIZE;
@@ -1651,39 +1730,47 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         RenderSystem.disableBlend();
     }
 
-    private void drawPinIcon(GuiGraphics graphics, int x, int y, boolean bundle) {
-        if (bundle) {
+    private static void drawBadgeIcon(GuiGraphics graphics, int x, int y, PinBadge badge) {
+        if (badge == PinBadge.BUNDLE) {
             drawBundleIcon(graphics, x, y);
-            return;
+        } else {
+            drawPinIcon(graphics, x, y);
         }
-        RenderSystem.enableBlend();
-        graphics.blit(EditorSkin.PIN, x, y, 0, 0, EditorSkin.PIN_W, EditorSkin.PIN_H, EditorSkin.PIN_W, EditorSkin.PIN_H);
-        RenderSystem.disableBlend();
     }
 
     // Row height of a pinned entry, and from it to the next one.
-    private static int pinEntryH(PinnedBlocks.Pin pin) {
+    private static int pinEntryH(BlockPin pin) {
         if (!pin.hasData()) {
-            return entryH(pin.kind());
+            return pin.kind().map(EditorScreen::entryH).orElse(PALETTE_ENTRY_H);
         }
         List<Program> blocks = pin.blocks();
+        if (blocks.size() == 1 && blocks.get(0) instanceof SlotValue) {
+            return EditorLayout.SLOT_VALUE_H;
+        }
         if (blocks.size() == 1 && blocks.get(0) instanceof ValueBlock<?>) {
             return valueEntryH(blocks.get(0).kind());
         }
         return PALETTE_ENTRY_H + (blocks.size() > 1 ? DATA_PIN_PILE : 0);
     }
 
-    private static int pinStep(PinnedBlocks.Pin pin) {
+    private static int pinStep(BlockPin pin) {
         if (!pin.hasData()) {
-            return entryStep(pin.kind());
+            return pin.kind().map(EditorScreen::entryStep).orElse(PALETTE_ENTRY_H + BLOCK_ROW_GAP);
         }
         List<Program> blocks = pin.blocks();
-        return pinEntryH(pin) + (blocks.size() == 1 && blocks.get(0) instanceof ValueBlock<?> ? 5 : 6);
+        int gap = blocks.size() == 1 && blocks.get(0) instanceof ValueBlock<?> ? VALUE_ROW_GAP : BLOCK_ROW_GAP;
+        return pinEntryH(pin) + gap;
     }
 
     private static int entryH(BlockKind kind) {
-        return preview(kind) != null ? previewEntryH(preview(kind))
-                : isSlotKind(kind) ? EditorLayout.SLOT_VALUE_H : isValueKind(kind) ? valueEntryH(kind) : PALETTE_ENTRY_H;
+        Optional<Program> sample = preview(kind);
+        if (sample.isPresent()) {
+            return previewEntryH(sample.get());
+        }
+        if (isSlotKind(kind)) {
+            return EditorLayout.SLOT_VALUE_H;
+        }
+        return isValueKind(kind) ? valueEntryH(kind) : PALETTE_ENTRY_H;
     }
 
     // Palette categories folded with their title's arrow (by translation key: BlockCategory is a record that only
@@ -1693,49 +1780,37 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     // the Bundle "category" (see BundleBlocks): not a BlockCategory, it is listed under the real ones in the panel
     private static final String BUNDLE_KEY = "npc_assembler.editor.palette.bundle";
 
-    // One titled group of the palette: a block category, or the pinned blocks (see PinnedBlocks).
-    // (the Pinned section lists pins: pinned types and pinned blocks with their data, in pinning order)
-    // (bundle: the Bundle category's section, its pins are the server-wide bundle's entries)
-    private record PaletteSection(String key, List<BlockKind> kinds, boolean pinned, List<PinnedBlocks.Pin> pins, boolean bundle) {
-        PaletteSection(String key, List<BlockKind> kinds, boolean pinned, List<PinnedBlocks.Pin> pins) {
-            this(key, kinds, pinned, pins, false);
-        }
+    private enum SectionKind {
+        CATEGORY,
+        PINNED,
+        BUNDLE
     }
 
-    // A red warning under a section's title: the Legacy category tells its blocks will be removed.
-    private static final int NOTICE_COLOR = 0xFFB02020;
+    // One titled group of the palette: a block category, the pinned blocks, or the server-wide bundle.
+    private record PaletteSection(String key, SectionKind kind, List<BlockKind> kinds, List<BlockPin> pins) {
+    }
+
     private static final int NOTICE_GAP = 4;
 
     private List<FormattedCharSequence> noticeLines(PaletteSection section) {
-        if (section.bundle()) {
-            // how to fill it, with "server wide" in bold (theme's text colour, not red)
-            return font.split(Component.translatable("npc_assembler.editor.palette.bundle.notice",
-                    Component.translatable("npc_assembler.editor.palette.bundle.notice_bold").withStyle(ChatFormatting.BOLD)),
-                    PALETTE_CONTENT_W - 16);
-        }
-        if (!section.key().equals(BlockCategories.LEGACY.translationKey())) {
-            return List.of();
-        }
-        return font.split(Component.translatable("npc_assembler.editor.palette.legacy.notice"), PALETTE_CONTENT_W - 16);
-    }
-
-    private int noticeHeight(PaletteSection section) {
-        int lines = noticeLines(section).size();
-        return lines == 0 ? 0 : lines * font.lineHeight;
+        return section.kind() == SectionKind.BUNDLE ? bundleNoticeLines : List.of();
     }
 
     // The notice's height with its gap, or 0 while the section is folded.
     private int shownNoticeHeight(PaletteSection section) {
-        int h = noticeHeight(section);
-        return h == 0 || FOLDED_PALETTE.contains(section.key()) ? 0 : h + NOTICE_GAP;
+        if (FOLDED_PALETTE.contains(section.key())) {
+            return 0;
+        }
+        int lines = noticeLines(section).size();
+        return lines == 0 ? 0 : lines * font.lineHeight + NOTICE_GAP;
     }
 
     // A palette entry under the mouse, with the top of its row (a pinned type is in the palette twice).
     // pin: set for pinned blocks with their data (kind is null then)
     // bundle: the entry is in the Bundle category
-    private record PaletteHit(BlockKind kind, PinnedBlocks.Pin pin, int y, boolean bundle) {
-        PaletteHit(BlockKind kind, PinnedBlocks.Pin pin, int y) {
-            this(kind, pin, y, false);
+    private record PaletteHit(@Nullable BlockKind kind, @Nullable BlockPin pin, int y, boolean bundle) {
+        PaletteHit(BlockKind kind, int y) {
+            this(kind, null, y, false);
         }
     }
 
@@ -1743,13 +1818,13 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         return FOLDED_PALETTE.contains(section.key()) ? List.of() : section.kinds();
     }
 
-    private static List<PinnedBlocks.Pin> shownPins(PaletteSection section) {
+    private static List<BlockPin> shownPins(PaletteSection section) {
         return FOLDED_PALETTE.contains(section.key()) ? List.of() : section.pins();
     }
 
-    private static int pinsHeight(List<PinnedBlocks.Pin> pins) {
+    private static int pinsHeight(List<BlockPin> pins) {
         int h = 0;
-        for (PinnedBlocks.Pin pin : pins) {
+        for (BlockPin pin : pins) {
             h += pinStep(pin);
         }
         return h;
@@ -1758,10 +1833,11 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     // The palette section whose title row is under the mouse, if any (by its translation key).
     private Optional<String> paletteTitleAt(double mouseX, double mouseY) {
         mouseX -= PALETTE_STRIP_W;
-        if (mouseY < TOP_H + 20 || mouseY >= height - STATUS_H || mouseX < 4 || mouseX >= PALETTE_CONTENT_W - 4) {
+        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= height - STATUS_H
+                || mouseX < 4 || mouseX >= PALETTE_CONTENT_W - 4) {
             return Optional.empty();
         }
-        int y = TOP_H + 24 - paletteScroll;
+        int y = TOP_H + PALETTE_CONTENT_TOP_OFFSET - paletteScroll;
         for (PaletteSection section : paletteSections()) {
             y += PALETTE_CATEGORY_MARGIN;
             if (mouseY >= y - 2 && mouseY < y + 10) {
@@ -1777,17 +1853,18 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     private static List<PaletteSection> paletteSections() {
         List<PaletteSection> shown = new ArrayList<>();
         if (bundleShown()) {
-            shown.add(new PaletteSection(BUNDLE_KEY, List.of(), false, BundleBlocks.pins(), true));
+            shown.add(new PaletteSection(BUNDLE_KEY, SectionKind.BUNDLE, List.of(), BundleBlocks.pins()));
             return shown;
         }
-        List<PinnedBlocks.Pin> pinned = PinnedBlocks.pins();
+        List<BlockPin> pinned = PinnedBlocks.pins();
         if (!pinned.isEmpty()) {
-            shown.add(new PaletteSection(PINNED_KEY, List.of(), true, pinned));
+            shown.add(new PaletteSection(PINNED_KEY, SectionKind.PINNED, List.of(), pinned));
         }
-        BlockCategory category = shownCategory();
-        if (category == null) {
+        Optional<BlockCategory> current = shownCategory();
+        if (current.isEmpty()) {
             return shown;
         }
+        BlockCategory category = current.get();
         // blocks without a subcategory under the category's own title, then one titled section per subcategory
         List<BlockKind> loose = new ArrayList<>();
         Map<BlockSubcategory, List<BlockKind>> groups = new LinkedHashMap<>();
@@ -1799,18 +1876,18 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             }
         }
         if (!loose.isEmpty() || groups.isEmpty()) {
-            shown.add(new PaletteSection(category.translationKey(), loose, false, List.of()));
+            shown.add(new PaletteSection(category.translationKey(), SectionKind.CATEGORY, loose, List.of()));
         }
         List<BlockSubcategory> subs = new ArrayList<>(groups.keySet());
         subs.sort(Comparator.comparingInt(BlockSubcategory::weight).reversed()); // stable: equal weights keep their order
         for (BlockSubcategory sub : subs) {
-            shown.add(new PaletteSection(sub.translationKey(), groups.get(sub), false, List.of()));
+            shown.add(new PaletteSection(sub.translationKey(), SectionKind.CATEGORY, groups.get(sub), List.of()));
         }
         return shown;
     }
 
     // The category the side bar shows (by translation key, see FOLDED_PALETTE), kept while the game runs.
-    private static String shownCategoryKey;
+    private static @Nullable String shownCategoryKey;
 
     // Every category that has blocks, in palette order (what the category panel lists).
     private static List<BlockCategory> paletteCategories() {
@@ -1824,17 +1901,23 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     }
 
     // The picked category, or the first one when none was picked yet (or it is gone).
-    private static BlockCategory shownCategory() {
+    private static Optional<BlockCategory> shownCategory() {
         if (bundleShown()) {
-            return null;
+            return Optional.empty();
         }
-        List<BlockCategory> categories = paletteCategories();
+        return shownCategory(paletteCategories());
+    }
+
+    private static Optional<BlockCategory> shownCategory(List<BlockCategory> categories) {
+        if (bundleShown()) {
+            return Optional.empty();
+        }
         for (BlockCategory category : categories) {
             if (category.translationKey().equals(shownCategoryKey)) {
-                return category;
+                return Optional.of(category);
             }
         }
-        return categories.isEmpty() ? null : categories.get(0);
+        return categories.isEmpty() ? Optional.empty() : Optional.of(categories.get(0));
     }
 
     private static boolean bundleShown() {
@@ -1920,33 +2003,37 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         int titleW = Math.round(font.width(EditorSkin.title(panelTitle)) * EditorSkin.TITLE_SCALE);
         EditorSkin.drawTitle(graphics, font, panelTitle,
                 x + (CATEGORY_PANEL_W - CATEGORY_PANEL_EDGE - titleW) / 2, TOP_H + 5, theme.sidebarText);
-        graphics.enableScissor(Math.max(0, x), TOP_H, x + CATEGORY_PANEL_W, height - STATUS_H);
-        BlockCategory shown = shownCategory();
-        Optional<BlockCategory> hovered = categoryAt(mouseX, mouseY);
-        int y = categoryListTop();
+        List<BlockCategory> categories = paletteCategories();
+        Optional<BlockCategory> shown = shownCategory(categories);
+        int listTop = categoryListTop(categories);
+        int listBottom = height - STATUS_H - CATEGORY_FOOTER_H;
+        Optional<BlockCategory> hovered = categoryAt(categories, listTop, mouseX, mouseY);
+        graphics.enableScissor(Math.max(0, x), TOP_H, x + CATEGORY_PANEL_W, Math.max(TOP_H, listBottom));
+        int y = listTop;
         boolean anyIcon = false;
-        for (BlockCategory category : paletteCategories()) {
+        for (BlockCategory category : categories) {
             ResourceLocation id = category.id();
-            anyIcon |= id != null && EditorSkin.categoryIcon(id) != null;
+            anyIcon |= id != null && EditorSkin.categoryIcon(id).isPresent();
         }
-        for (BlockCategory category : paletteCategories()) {
-            boolean picked = category == shown;
+        int rowHighlight = theme.sidebarText & 0xFFFFFF;
+        for (BlockCategory category : categories) {
+            boolean picked = shown.isPresent() && category == shown.get();
             if (picked || hovered.isPresent() && hovered.get() == category) {
                 graphics.fill(x + 4, y, x + CATEGORY_PANEL_W - 6, y + CATEGORY_ROW_H,
-                        (theme.sidebarText & 0xFFFFFF) | (picked ? 0x30000000 : 0x18000000));
+                        rowHighlight | (picked ? 0x30000000 : 0x18000000));
             }
             Component name = Component.translatable(category.translationKey());
             if (picked) {
                 name = name.copy().withStyle(ChatFormatting.BOLD);
             }
-            int textX = x + 8;
+            int textX = x + PALETTE_MARGIN;
             if (anyIcon) {
                 ResourceLocation id = category.id();
-                ResourceLocation icon = id == null ? null : EditorSkin.categoryIcon(id);
-                if (icon != null) {
+                Optional<ResourceLocation> icon = id == null ? Optional.empty() : EditorSkin.categoryIcon(id);
+                if (icon.isPresent()) {
                     int size = EditorSkin.CATEGORY_ICON_SIZE;
                     RenderSystem.enableBlend();
-                    graphics.blit(icon, textX, y + (CATEGORY_ROW_H - size) / 2, 0, 0, size, size, size, size);
+                    graphics.blit(icon.get(), textX, y + (CATEGORY_ROW_H - size) / 2, 0, 0, size, size, size, size);
                     RenderSystem.disableBlend();
                 }
                 textX += EditorSkin.CATEGORY_ICON_SIZE + 4; // names stay aligned, with or without an icon
@@ -1955,22 +2042,25 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             y += CATEGORY_ROW_H;
         }
         // a thin line, then the Bundle (it is not a real category)
-        graphics.fill(x + 8, y + BUNDLE_SEPARATOR_H / 2, x + CATEGORY_PANEL_W - CATEGORY_PANEL_EDGE - 8, y + BUNDLE_SEPARATOR_H / 2 + 1,
-                (theme.sidebarText & 0xFFFFFF) | 0x80000000);
+        int separatorY = y + BUNDLE_SEPARATOR_H / 2;
+        graphics.fill(x + PALETTE_MARGIN, separatorY, x + CATEGORY_PANEL_W - CATEGORY_PANEL_EDGE - PALETTE_MARGIN,
+                separatorY + 1, rowHighlight | 0x80000000);
         y += BUNDLE_SEPARATOR_H;
         boolean bundlePicked = bundleShown();
-        if (bundlePicked || isOnBundleRow(mouseX, mouseY)) {
+        if (bundlePicked || isOnBundleRow(categories, listTop, mouseX, mouseY)) {
             graphics.fill(x + 4, y, x + CATEGORY_PANEL_W - 6, y + CATEGORY_ROW_H,
-                    (theme.sidebarText & 0xFFFFFF) | (bundlePicked ? 0x30000000 : 0x18000000));
+                    rowHighlight | (bundlePicked ? 0x30000000 : 0x18000000));
         }
-        drawBundleIcon(graphics, x + 8 + (EditorSkin.CATEGORY_ICON_SIZE - EditorSkin.BUNDLE_SIZE) / 2,
+        drawBundleIcon(graphics, x + PALETTE_MARGIN + (EditorSkin.CATEGORY_ICON_SIZE - EditorSkin.BUNDLE_SIZE) / 2,
                 y + (CATEGORY_ROW_H - EditorSkin.BUNDLE_SIZE) / 2);
         Component bundleName = Component.translatable(BUNDLE_KEY);
         if (bundlePicked) {
             bundleName = bundleName.copy().withStyle(ChatFormatting.BOLD);
         }
-        graphics.drawString(font, bundleName, x + 8 + EditorSkin.CATEGORY_ICON_SIZE + 4, y + (CATEGORY_ROW_H - 8) / 2,
-                theme.sidebarText, false);
+        graphics.drawString(font, bundleName, x + PALETTE_MARGIN + EditorSkin.CATEGORY_ICON_SIZE + 4,
+                y + (CATEGORY_ROW_H - 8) / 2, theme.sidebarText, false);
+        graphics.disableScissor();
+        graphics.enableScissor(Math.max(0, x), TOP_H, x + CATEGORY_PANEL_W, height - STATUS_H);
         drawCategoryFooter(graphics, x, mouseX, mouseY);
         graphics.disableScissor();
     }
@@ -1990,8 +2080,9 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         graphics.pose().popPose();
 
         boolean hovered = isOnDiscordButton(mouseX, mouseY);
-        Component link = Component.translatable("npc_assembler.editor.palette.discord")
-                .withStyle(hovered ? new ChatFormatting[]{ChatFormatting.BOLD, ChatFormatting.UNDERLINE} : new ChatFormatting[]{ChatFormatting.BOLD});
+        Component link = hovered
+                ? Component.translatable("npc_assembler.editor.palette.discord").withStyle(ChatFormatting.BOLD, ChatFormatting.UNDERLINE)
+                : Component.translatable("npc_assembler.editor.palette.discord").withStyle(ChatFormatting.BOLD);
         int rowX = x + DISCORD_BUTTON_X;
         RenderSystem.enableBlend();
         graphics.blit(EditorSkin.DISCORD, rowX, logoY, 0, 0, EditorSkin.DISCORD_SIZE, EditorSkin.DISCORD_SIZE,
@@ -2011,15 +2102,13 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             return false;
         }
         int left = categoryPanelRight() - CATEGORY_PANEL_W + DISCORD_BUTTON_X;
-        int w = EditorSkin.DISCORD_SIZE + 6
-                + font.width(Component.translatable("npc_assembler.editor.palette.discord").withStyle(ChatFormatting.BOLD));
         int top = discordButtonY();
-        return mouseX >= left && mouseX < left + w && mouseY >= top && mouseY < top + EditorSkin.DISCORD_SIZE;
+        return mouseX >= left && mouseX < left + discordButtonW && mouseY >= top && mouseY < top + EditorSkin.DISCORD_SIZE;
     }
 
     // Asks (vanilla link prompt) before opening the Discord invite, then comes back to the editor.
     private void openDiscord() {
-        minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmLinkScreen(open -> {
+        minecraft.setScreen(new ConfirmLinkScreen(open -> {
             if (open) {
                 Util.getPlatform().openUri(DISCORD_URL);
             }
@@ -2028,30 +2117,42 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     }
 
     // The top of the category list: centred on where the mouse was when the panel opened, kept inside the panel.
-    private int categoryListTop() {
-        int listH = (paletteCategories().size() + 1) * CATEGORY_ROW_H + BUNDLE_SEPARATOR_H; // + the line and the Bundle
+    private int categoryListTop(List<BlockCategory> categories) {
+        int listH = (categories.size() + 1) * CATEGORY_ROW_H + BUNDLE_SEPARATOR_H; // + the line and the Bundle
         int top = categoriesAnchorY - listH / 2;
         return Math.max(TOP_H + 22, Math.min(top, height - STATUS_H - CATEGORY_FOOTER_H - 4 - listH));
     }
 
     // Whether the mouse is on the panel's Bundle row, under the line after the categories.
     private boolean isOnBundleRow(double mouseX, double mouseY) {
+        List<BlockCategory> categories = paletteCategories();
+        return isOnBundleRow(categories, categoryListTop(categories), mouseX, mouseY);
+    }
+
+    private boolean isOnBundleRow(List<BlockCategory> categories, int listTop, double mouseX, double mouseY) {
         int x = categoryPanelRight() - CATEGORY_PANEL_W;
-        if (categoryPanelRight() <= 0 || mouseX < x + 4 || mouseX >= x + CATEGORY_PANEL_W - 6) {
+        if (categoryPanelRight() <= 0 || mouseX < x + 4 || mouseX >= x + CATEGORY_PANEL_W - 6
+                || mouseY >= height - STATUS_H - CATEGORY_FOOTER_H) {
             return false;
         }
-        int y = categoryListTop() + paletteCategories().size() * CATEGORY_ROW_H + BUNDLE_SEPARATOR_H;
+        int y = listTop + categories.size() * CATEGORY_ROW_H + BUNDLE_SEPARATOR_H;
         return mouseY >= y && mouseY < y + CATEGORY_ROW_H;
     }
 
     // The category row of the panel under the mouse (only while the panel is out).
     private Optional<BlockCategory> categoryAt(double mouseX, double mouseY) {
+        List<BlockCategory> categories = paletteCategories();
+        return categoryAt(categories, categoryListTop(categories), mouseX, mouseY);
+    }
+
+    private Optional<BlockCategory> categoryAt(List<BlockCategory> categories, int listTop, double mouseX, double mouseY) {
         int x = categoryPanelRight() - CATEGORY_PANEL_W;
-        if (categoryPanelRight() <= 0 || mouseX < x + 4 || mouseX >= x + CATEGORY_PANEL_W - 6) {
+        if (categoryPanelRight() <= 0 || mouseX < x + 4 || mouseX >= x + CATEGORY_PANEL_W - 6
+                || mouseY >= height - STATUS_H - CATEGORY_FOOTER_H) {
             return Optional.empty();
         }
-        int y = categoryListTop();
-        for (BlockCategory category : paletteCategories()) {
+        int y = listTop;
+        for (BlockCategory category : categories) {
             if (mouseY >= y && mouseY < y + CATEGORY_ROW_H) {
                 return Optional.of(category);
             }
@@ -2060,9 +2161,9 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         return Optional.empty();
     }
 
-    private int paletteHeight() {
+    private int paletteHeight(List<PaletteSection> sections) {
         int h = 4;
-        for (PaletteSection section : paletteSections()) {
+        for (PaletteSection section : sections) {
             h += PALETTE_CATEGORY_MARGIN + PALETTE_CATEGORY_H + shownNoticeHeight(section) + pinsHeight(shownPins(section))
                     + kindsHeight(shownKinds(section));
         }
@@ -2070,8 +2171,12 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     }
 
     private void clampPaletteScroll() {
-        int shown = height - STATUS_H - TOP_H - 20;
-        int max = Math.max(0, paletteHeight() - shown);
+        clampPaletteScroll(paletteHeight(paletteSections()));
+    }
+
+    private void clampPaletteScroll(int content) {
+        int shown = height - STATUS_H - TOP_H - PALETTE_LIST_TOP_OFFSET;
+        int max = Math.max(0, content - shown);
         paletteTarget = Mth.clamp(paletteTarget, 0, max);
         paletteShown = Mth.clamp(paletteShown, 0, max);
         paletteScroll = (int) Math.round(paletteShown);
@@ -2079,23 +2184,29 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     private Optional<PaletteHit> paletteAt(double mouseX, double mouseY) {
         mouseX -= PALETTE_STRIP_W;
-        if (mouseY < TOP_H + 20 || mouseY >= height - STATUS_H) {
+        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= height - STATUS_H) {
             return Optional.empty();
         }
-        int y = TOP_H + 24 - paletteScroll;
+        int y = TOP_H + PALETTE_CONTENT_TOP_OFFSET - paletteScroll;
         for (PaletteSection section : paletteSections()) {
+            boolean isBundle = section.kind() == SectionKind.BUNDLE;
             y += PALETTE_CATEGORY_MARGIN + PALETTE_CATEGORY_H + shownNoticeHeight(section);
-            for (PinnedBlocks.Pin pin : shownPins(section)) {
-                if (mouseX >= 8 && mouseX < PALETTE_CONTENT_W - 8 && mouseY >= y && mouseY < y + pinEntryH(pin)) {
-                    return Optional.of(pin.hasData() ? new PaletteHit(null, pin, y, section.bundle())
-                            : new PaletteHit(pin.kind(), null, y, section.bundle()));
+            for (BlockPin pin : shownPins(section)) {
+                if (mouseX >= PALETTE_MARGIN && mouseX < PALETTE_CONTENT_W - PALETTE_MARGIN
+                        && mouseY >= y && mouseY < y + pinEntryH(pin)) {
+                    if (pin.hasData()) {
+                        return Optional.of(new PaletteHit(null, pin, y, isBundle));
+                    }
+                    int hitY = y;
+                    return pin.kind().map(kind -> new PaletteHit(kind, null, hitY, isBundle));
                 }
                 y += pinStep(pin);
             }
             for (BlockKind kind : shownKinds(section)) {
                 int entryH = entryH(kind);
-                if (mouseX >= 8 && mouseX < PALETTE_CONTENT_W - 8 && mouseY >= y && mouseY < y + entryH) {
-                    return Optional.of(new PaletteHit(kind, null, y));
+                if (mouseX >= PALETTE_MARGIN && mouseX < PALETTE_CONTENT_W - PALETTE_MARGIN
+                        && mouseY >= y && mouseY < y + entryH) {
+                    return Optional.of(new PaletteHit(kind, y));
                 }
                 y += entryStep(kind);
             }
@@ -2104,6 +2215,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     }
 
     private void pickUp(EditorLayout.BlockNode node) {
+        clearMulti();
         pushUndo();
         dragOrigin = program.toJson();
         if (node.hole() != null) {
@@ -2130,6 +2242,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     }
 
     private void pickUpCopy(EditorLayout.BlockNode node) {
+        clearMulti();
         pushUndo();
         Program copy = node.block().duplicate();
         dragStack = new ArrayList<>(List.of(copy));
@@ -2148,13 +2261,14 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         dragOrigin = null;
         if (trash) {
             markDirty();
-            setStatus(KeyIcons.translate("npc_assembler.editor.deleted"), false);
+            setStatus(KeyIcons.translate("npc_assembler.editor.deleted"));
             return;
         }
         if (mouseX < PALETTE_W) {
             // a new block dropped back on the side bar without reaching the canvas: nothing changes
             if (origin != null) {
                 program = NpcProgram.fromJson(origin);
+                variableLocks = null;
             }
             if (!undo.isEmpty() && undo.peek().equals(program.toJson())) {
                 undo.pop();
@@ -2162,10 +2276,10 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             layout = EditorLayout.of(program);
             return;
         }
-        markDirty();
         layout = EditorLayout.of(program);
         Optional<ValueSnap> snap = findHole(mouseX, mouseY, stack).filter(ValueSnap::fits);
         Optional<EditorLayout.DropTarget> target = findTarget(mouseX, mouseY, stack);
+        boolean snappedIntoHole = false;
         if (snap.isPresent()) {
             ValueBlock<?> value = (ValueBlock<?>) stack.get(0);
             if (snap.get().wrap() != null) {
@@ -2176,17 +2290,14 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 hole.owner().setInput(hole.setting().key(), value);
                 if (replaced != null) {
                     // the value that was in the hole pops out, loose just under it
-                    program.loose.add(new NpcProgram.LooseStack(hole.x() + 6, hole.y() + hole.h() + 6, new ArrayList<>(List.of(replaced))));
+                    program.loose.add(new NpcProgram.LooseStack(hole.x() + UNSNAP_OFFSET, hole.y() + hole.h() + UNSNAP_OFFSET,
+                            new ArrayList<>(List.of(replaced))));
                 }
             }
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
                     NpcAssemblerContent.SOUND_SNAP.get(), 1.0F, 0.8F));
             fixAutoCoordinates();
-            syncVariables(); // a value set in a Set variable hole locks its variable to its type
-            unsnapMismatched();
-            if (inspector != null) {
-                rebuildInspector(); // the setting's field is locked while its hole is filled
-            }
+            snappedIntoHole = true;
         } else if (target.isPresent()) {
             target.get().list().addAll(target.get().index(), stack);
             if (target.get().above() != null) {
@@ -2201,6 +2312,11 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             int x = (int) cx(mouseX - dragOffX);
             int y = (int) cy(mouseY - dragOffY);
             program.loose.add(new NpcProgram.LooseStack(x, y, stack));
+        }
+        markDirty();
+        layout = EditorLayout.of(program);
+        if (snappedIntoHole && inspector != null) {
+            rebuildInspector(); // the setting's field is locked while its hole is filled
         }
     }
 
@@ -2489,45 +2605,54 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     // The right-click menu of the multi-selection: its blocks are copied, pinned (as one palette entry) or deleted
     // together. Copy and Pin need a stack (see groupStack), so they are left out for several value blocks alone.
     private void openGroupMenu(double mouseX, double mouseY) {
-        int count = multiRoots().size();
+        List<Program> roots = multiRoots();
+        int stackCount = groupStackSize(roots);
         List<MenuEntry> entries = new ArrayList<>();
-        if (!groupStack().isEmpty()) {
-            entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.copy_selection", count), "button",
-                    () -> holdCopy(groupStack())));
-            entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.pin_selection", count), "button",
-                    () -> pinData(groupStack())));
-            entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.bundle_add_selection", count), "button",
-                    () -> bundleData(groupStack())));
+        if (stackCount > 0) {
+            entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.copy_selection", stackCount), "button",
+                    () -> holdCopy(groupStack(roots))));
+            entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.pin_selection", stackCount), "button",
+                    () -> pinData(groupStack(roots))));
+            entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.bundle_add_selection", stackCount), "button",
+                    () -> bundleData(groupStack(roots))));
         }
-        entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.delete_selection", count), "button_danger", this::deleteMulti));
+        entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.delete_selection", roots.size()),
+                "button_danger", this::deleteMulti));
         openMenu(entries, mouseX, mouseY);
     }
 
     // The right-click menu of pinned blocks with their data in the palette: Rename, Unpin and Add to the bundle.
-    private void openPinMenu(PinnedBlocks.Pin pin, double mouseX, double mouseY) {
+    private void openPinMenu(BlockPin pin, double mouseX, double mouseY) {
         List<MenuEntry> entries = new ArrayList<>();
         entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.rename"), "button", () -> renamePin(pin)));
         entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.unpin"), "button", () -> {
             PinnedBlocks.unpin(pin);
             clampPaletteScroll();
-            setStatus(Component.translatable("npc_assembler.editor.unpinned"), false);
+            setStatus(Component.translatable("npc_assembler.editor.unpinned"));
         }));
         if (!BundleBlocks.contains(pin)) {
             entries.add(new MenuEntry(Component.translatable("npc_assembler.editor.menu.bundle_add"), "button", () -> {
                 BundleBlocks.add(pin);
-                setStatus(Component.translatable("npc_assembler.editor.bundled"), false);
+                setStatus(Component.translatable("npc_assembler.editor.bundled"));
             }));
         }
         openMenu(entries, mouseX, mouseY);
     }
 
     // The right-click menu of blocks with their data in the Bundle category: Rename and Remove from the bundle.
-    private void openBundleMenu(PinnedBlocks.Pin pin, double mouseX, double mouseY) {
+    private void openBundleMenu(BlockPin pin, double mouseX, double mouseY) {
         openMenu(List.of(new MenuEntry(Component.translatable("npc_assembler.editor.menu.rename"), "button", () -> renameBundled(pin)),
                 new MenuEntry(Component.translatable("npc_assembler.editor.menu.bundle_remove"), "button", () -> {
             BundleBlocks.remove(pin);
-            setStatus(Component.translatable("npc_assembler.editor.unbundled"), false);
+            setStatus(Component.translatable("npc_assembler.editor.unbundled"));
         })), mouseX, mouseY);
+    }
+
+    private void askPinName(String titleKey, String confirmKey, String initial, Consumer<String> onConfirm) {
+        Popup ask = Popup.of(Component.translatable(titleKey)).input(initial, BlockPin.MAX_NAME_LENGTH);
+        ask.button(Component.translatable(confirmKey), () -> onConfirm.accept(ask.text().strip()))
+                .button(Component.translatable("npc_assembler.editor.cancel"), null);
+        showPopup(ask);
     }
 
     // Add to the bundle (canvas blocks): asks for a name like Pin with data, then sends the blocks with their settings
@@ -2537,33 +2662,29 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             return;
         }
         if (BundleBlocks.containsData(blocks)) {
-            setStatus(Component.translatable("npc_assembler.editor.already_bundled"), false);
+            setStatus(Component.translatable("npc_assembler.editor.already_bundled"));
             return;
         }
-        Popup ask = Popup.of(Component.translatable("npc_assembler.editor.bundle_name"))
-                .input(dataPinLabel(blocks).getString(), PIN_NAME_MAX);
-        ask.button(Component.translatable("npc_assembler.editor.bundle_confirm"), () -> {
-            BundleBlocks.addData(blocks, ask.text().strip());
-            setStatus(Component.translatable("npc_assembler.editor.bundled"), false);
-        }).button(Component.translatable("npc_assembler.editor.cancel"), null);
-        showPopup(ask);
+        askPinName("npc_assembler.editor.bundle_name", "npc_assembler.editor.bundle_confirm",
+                dataPinLabel(blocks).getString(), name -> {
+            BundleBlocks.addData(blocks, name);
+            setStatus(Component.translatable("npc_assembler.editor.bundled"));
+        });
     }
 
-    private void renameBundled(PinnedBlocks.Pin pin) {
-        Popup ask = Popup.of(Component.translatable("npc_assembler.editor.bundle_name"))
-                .input(pin.name().isEmpty() ? dataPinLabel(pin.blocks()).getString() : pin.name(), PIN_NAME_MAX);
-        ask.button(Component.translatable("npc_assembler.editor.pin_rename_confirm"), () -> BundleBlocks.rename(pin, ask.text().strip()))
-                .button(Component.translatable("npc_assembler.editor.cancel"), null);
-        showPopup(ask);
+    private void renameBundled(BlockPin pin) {
+        String initial = pin.name().isEmpty() ? dataPinLabel(pin.blocks()).getString() : pin.name();
+        askPinName("npc_assembler.editor.bundle_name", "npc_assembler.editor.pin_rename_confirm",
+                initial, name -> BundleBlocks.rename(pin, name));
     }
 
     private void toggleBundle(BlockKind kind) {
         if (BundleBlocks.contains(kind)) {
             BundleBlocks.remove(kind);
-            setStatus(Component.translatable("npc_assembler.editor.unbundled"), false);
+            setStatus(Component.translatable("npc_assembler.editor.unbundled"));
         } else {
             BundleBlocks.add(kind);
-            setStatus(Component.translatable("npc_assembler.editor.bundled"), false);
+            setStatus(Component.translatable("npc_assembler.editor.bundled"));
         }
     }
 
@@ -2577,7 +2698,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             textW = Math.max(textW, font.width(entry.label()));
         }
         blockMenuW = Math.max(64, textW + 16 + MENU_PAD * 2);
-        blockMenuH = MENU_PAD * 2 + entries.size() * 18 - 2;
+        blockMenuH = MENU_PAD * 2 + entries.size() * MENU_ROW_STEP - 2;
         int x = (int) mouseX;
         int y = (int) mouseY;
         if (x + blockMenuW > width - 2) {
@@ -2590,8 +2711,9 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         blockMenuY = Mth.clamp(y, TOP_H + 2, Math.max(TOP_H + 2, height - STATUS_H - blockMenuH - 2));
         for (int i = 0; i < entries.size(); i++) {
             MenuEntry entry = entries.get(i);
-            blockMenuButtons.add(new EditorSkin.SkinnedButton(entry.texture(), blockMenuX + MENU_PAD, blockMenuY + MENU_PAD + i * 18,
-                    blockMenuW - MENU_PAD * 2, 16, entry.label(), value -> {
+            blockMenuButtons.add(new EditorSkin.SkinnedButton(entry.texture(), blockMenuX + MENU_PAD,
+                    blockMenuY + MENU_PAD + i * MENU_ROW_STEP, blockMenuW - MENU_PAD * 2, MENU_BUTTON_H,
+                    entry.label(), value -> {
                 closeBlockMenu();
                 entry.action().run();
             }));
@@ -2605,27 +2727,21 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             return;
         }
         if (PinnedBlocks.isDataPinned(blocks)) {
-            setStatus(Component.translatable("npc_assembler.editor.already_pinned"), false);
+            setStatus(Component.translatable("npc_assembler.editor.already_pinned"));
             return;
         }
-        Popup ask = Popup.of(Component.translatable("npc_assembler.editor.pin_name"))
-                .input(dataPinLabel(blocks).getString(), PIN_NAME_MAX);
-        ask.button(Component.translatable("npc_assembler.editor.pin_confirm"), () -> {
-            PinnedBlocks.pinData(blocks, ask.text().strip());
+        askPinName("npc_assembler.editor.pin_name", "npc_assembler.editor.pin_confirm",
+                dataPinLabel(blocks).getString(), name -> {
+            PinnedBlocks.pinData(blocks, name);
             clampPaletteScroll();
-            setStatus(Component.translatable("npc_assembler.editor.pinned_data"), false);
-        }).button(Component.translatable("npc_assembler.editor.cancel"), null);
-        showPopup(ask);
+            setStatus(Component.translatable("npc_assembler.editor.pinned_data"));
+        });
     }
 
-    private static final int PIN_NAME_MAX = 48;
-
-    private void renamePin(PinnedBlocks.Pin pin) {
-        Popup ask = Popup.of(Component.translatable("npc_assembler.editor.pin_name"))
-                .input(pin.name().isEmpty() ? dataPinLabel(pin.blocks()).getString() : pin.name(), PIN_NAME_MAX);
-        ask.button(Component.translatable("npc_assembler.editor.pin_rename_confirm"), () -> PinnedBlocks.rename(pin, ask.text().strip()))
-                .button(Component.translatable("npc_assembler.editor.cancel"), null);
-        showPopup(ask);
+    private void renamePin(BlockPin pin) {
+        String initial = pin.name().isEmpty() ? dataPinLabel(pin.blocks()).getString() : pin.name();
+        askPinName("npc_assembler.editor.pin_name", "npc_assembler.editor.pin_rename_confirm",
+                initial, name -> PinnedBlocks.rename(pin, name));
     }
 
     // The name pinned blocks get when none was typed: the first block's name, "+N" for the others.
@@ -2645,12 +2761,12 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     private void clearMulti() {
         multi.clear();
+        multiRange.clear();
         multiAnchor = null;
     }
 
-    // Shift / Ctrl + click on a block. Ctrl adds it to the multi-selection or takes it out; Shift adds it, and every
-    // block between it and the last clicked one when both are in the same stack. The block selected before (its
-    // settings panel open) joins the selection first.
+    // Shift / Ctrl + click on a block. Ctrl adds it to the multi-selection or takes it out; Shift selects the range
+    // between it and the anchor when both are in the same stack (replacing any earlier Shift range from that anchor).
     private void selectMulti(EditorLayout.BlockNode node) {
         Program block = node.block();
         if (multi.isEmpty() && inspector != null && inspector.target instanceof Program current && current != block) {
@@ -2661,11 +2777,18 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         if (hasShiftDown() && !hasControlDown() && multiAnchor != null && multiAnchor != block && node.hole() == null) {
             for (EditorLayout.BlockNode anchor : layout.blocks) {
                 if (anchor.block() == multiAnchor && anchor.hole() == null && anchor.list() == node.list()) {
+                    // Remove only the blocks added by the previous Shift range from this anchor, then apply the new range
+                    for (Program previous : multiRange) {
+                        multi.removeIf(selected -> selected == previous);
+                    }
+                    multiRange.clear();
                     int from = Math.min(anchor.index(), node.index());
                     int to = Math.max(anchor.index(), node.index());
                     for (int i = from; i <= to && i < node.list().size(); i++) {
-                        if (!isMulti(node.list().get(i))) {
-                            multi.add(node.list().get(i));
+                        Program entry = node.list().get(i);
+                        if (!isMulti(entry)) {
+                            multi.add(entry);
+                            multiRange.add(entry);
                         }
                     }
                     showMultiStatus();
@@ -2673,20 +2796,28 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 }
             }
         }
+        multiRange.clear();
         if (isMulti(block)) {
             if (hasControlDown()) {
                 multi.removeIf(selected -> selected == block);
+                if (multi.isEmpty()) {
+                    multiAnchor = null;
+                } else if (multiAnchor == block) {
+                    multiAnchor = multi.get(multi.size() - 1);
+                }
+            } else {
+                multiAnchor = block;
             }
         } else {
             multi.add(block);
+            multiAnchor = block;
         }
-        multiAnchor = block;
         showMultiStatus();
     }
 
     private void showMultiStatus() {
         if (!multi.isEmpty()) {
-            setStatus(KeyIcons.translate("npc_assembler.editor.selection_hint", multi.size()), false);
+            setStatus(KeyIcons.translate("npc_assembler.editor.selection_hint", multi.size()));
         }
     }
 
@@ -2700,8 +2831,9 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             shown.add(node.block());
         }
         multi.removeIf(block -> !shown.contains(block));
+        multiRange.removeIf(block -> !shown.contains(block));
         if (multiAnchor != null && !shown.contains(multiAnchor)) {
-            multiAnchor = null;
+            multiAnchor = multi.isEmpty() ? null : multi.get(multi.size() - 1);
         }
     }
 
@@ -2739,12 +2871,31 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         }
     }
 
+    // How many blocks groupStack(roots) will contain without duplicating anything.
+    private static int groupStackSize(List<Program> roots) {
+        int count = 0;
+        boolean hasCap = false;
+        for (Program block : roots) {
+            if (block instanceof ValueBlock<?>) {
+                continue;
+            }
+            if (block.isCap()) {
+                hasCap = true;
+            } else {
+                count++;
+            }
+        }
+        if (hasCap) {
+            count++;
+        }
+        return count == 0 && roots.size() == 1 ? 1 : count;
+    }
+
     // The multi-selection as one stack of copies (settings included), for Copy and Pin with data: its blocks in
     // canvas order, one under the other. A value block alone in a hole only comes along inside its selected holder
     // (a stack can't mix them), except when it is the only selected block. A block that ends a stack (Goto...)
     // goes last, and only the last one of them is kept.
-    private List<Program> groupStack() {
-        List<Program> roots = multiRoots();
+    private static List<Program> groupStack(List<Program> roots) {
         List<Program> stack = new ArrayList<>();
         Program cap = null;
         for (Program block : roots) {
@@ -2780,7 +2931,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                     if (node.hole() != null) {
                         node.hole().owner().setInput(node.hole().setting().key(), null);
                     } else {
-                        node.list().removeIf(b -> b == block);
+                        node.list().removeIf(candidate -> candidate == block);
                     }
                     break;
                 }
@@ -2791,7 +2942,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         closeInspector();
         markDirty();
         layout = EditorLayout.of(program);
-        setStatus(KeyIcons.translate("npc_assembler.editor.deleted"), false);
+        setStatus(KeyIcons.translate("npc_assembler.editor.deleted"));
     }
 
     // Clean canvas: every stack not connected to the base block flies into the trash (undoable).
@@ -2809,7 +2960,8 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         cleanStart = Util.getMillis();
         markDirty();
         layout = EditorLayout.of(program);
-        setStatus(KeyIcons.translate("npc_assembler.editor.canvas_cleaned"), false);
+        pruneMulti();
+        setStatus(KeyIcons.translate("npc_assembler.editor.canvas_cleaned"));
     }
 
     // The stacks of Clean canvas on their way to the trash: they speed up and shrink into its opening.
@@ -2862,6 +3014,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
 
     // These copies hang from the mouse until the next click (Copy of a block or of the multi-selection).
     private void holdCopy(List<Program> copies) {
+        clearMulti();
         pushUndo();
         dragStack = new ArrayList<>(copies);
         dragOrigin = null;
@@ -2870,7 +3023,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         dragOffY = menuGrabY;
         holdCopy = true;
         closeInspector();
-        setStatus(KeyIcons.translate("npc_assembler.editor.copy_hint"), false);
+        setStatus(KeyIcons.translate("npc_assembler.editor.copy_hint"));
     }
 
     private void cancelHeldCopy() {
@@ -2895,21 +3048,21 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     // type shown as a bar with its name.
     // A palette preview wider than the palette is drawn smaller.
     private static float previewScale(Program preview) {
-        return preview instanceof ValueBlock<?> value ? Math.min(1.0F, (PALETTE_CONTENT_W - 16) / (float) EditorLayout.valueWidth(value)) : 1.0F;
+        return preview instanceof ValueBlock<?> value ? Math.min(1.0F, PALETTE_INNER_W / (float) EditorLayout.valueWidth(value)) : 1.0F;
     }
 
     private static int previewEntryH(Program preview) {
         return Mth.ceil(BlockPainter.previewHeight(preview) * previewScale(preview));
     }
 
-    private static Program preview(BlockKind kind) {
+    private static Optional<Program> preview(BlockKind kind) {
         return PREVIEWS.computeIfAbsent(kind, type -> {
             Program block = type.create();
-            // (the value blocks with an Entity choice are inline only for their UUID hole: listed by name like before)
+            // (the value blocks with an Entity choice or variable name are inline only for their holes: listed by name)
             boolean inline = block instanceof InlineValue<?> && !(block instanceof DataValue || block instanceof ScoreboardValue
-                    || block instanceof EntityPositionValue || block instanceof net.to0pa.npc_assembler.impl.block.GetVariable);
+                    || block instanceof EntityPositionValue || block instanceof GetVariable);
             return inline || block instanceof IfCondition ? Optional.of(block) : Optional.empty();
-        }).orElse(null);
+        });
     }
 
     private static final Map<BlockKind, Integer> VALUE_ENTRY_H = new HashMap<>();
@@ -2927,16 +3080,17 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         return SLOT_KINDS.computeIfAbsent(kind, type -> type.create() instanceof SlotValue);
     }
 
-    // From one palette entry to the next: value blocks are thinner and only 5 px apart.
+    // From one palette entry to the next: value blocks are thinner and only VALUE_ROW_GAP px apart.
     private static int entryStep(BlockKind kind) {
-        Program preview = preview(kind);
-        if (preview != null) {
-            return previewEntryH(preview) + (preview instanceof ValueBlock<?> ? 5 : 6);
+        Optional<Program> sample = preview(kind);
+        if (sample.isPresent()) {
+            int gap = sample.get() instanceof ValueBlock<?> ? VALUE_ROW_GAP : BLOCK_ROW_GAP;
+            return previewEntryH(sample.get()) + gap;
         }
         if (isSlotKind(kind)) {
-            return EditorLayout.SLOT_VALUE_H + 5;
+            return EditorLayout.SLOT_VALUE_H + VALUE_ROW_GAP;
         }
-        return isValueKind(kind) ? valueEntryH(kind) + 5 : PALETTE_ENTRY_H + 6;
+        return isValueKind(kind) ? valueEntryH(kind) + VALUE_ROW_GAP : PALETTE_ENTRY_H + BLOCK_ROW_GAP;
     }
 
     private static int kindsHeight(List<BlockKind> kinds) {
@@ -3073,8 +3227,13 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 block.setExternal(setting.key(), true);
                 if (block.input(setting.key()) == null) {
                     // the Entity choice starts with NPC UUID / Player UUID / a Text block holding the custom UUID
-                    block.setInput(setting.key(), entity ? TargetHolder.externalBlock((TargetHolder) block)
-                            : valueBlockFor(setting, block.ownValue(setting)));
+                    ValueBlock<?> initial;
+                    if (entity) {
+                        initial = TargetHolder.externalBlock((TargetHolder) block);
+                    } else {
+                        initial = valueBlockFor(setting, block.ownValue(setting));
+                    }
+                    block.setInput(setting.key(), initial);
                 }
             } else if (entity) {
                 TargetHolder.takeBack((TargetHolder) block, block.setExternal(setting.key(), false));
@@ -3106,7 +3265,7 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
     private void togglePin(BlockKind kind) {
         boolean pinned = PinnedBlocks.toggle(kind);
         clampPaletteScroll();
-        setStatus(Component.translatable(pinned ? "npc_assembler.editor.pinned" : "npc_assembler.editor.unpinned"), false);
+        setStatus(Component.translatable(pinned ? "npc_assembler.editor.pinned" : "npc_assembler.editor.unpinned"));
     }
 
     private void deleteBlock(Program block) {
@@ -3121,7 +3280,9 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
                 program.loose.removeIf(stack -> stack.blocks.isEmpty());
                 closeInspector();
                 markDirty();
-                setStatus(KeyIcons.translate("npc_assembler.editor.deleted"), false);
+                layout = EditorLayout.of(program);
+                pruneMulti();
+                setStatus(KeyIcons.translate("npc_assembler.editor.deleted"));
                 return;
             }
         }
@@ -3131,19 +3292,19 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         if (narratorBlocked()) {
             return;
         }
-        program.info.boxHeight = DialogHud.measure(program, isNarrator());
-        ClientPacketDistributor.sendProgram(false, entityId, narrator, program.save());
+        program.info.boxHeight = isNarrator() ? DialogHud.measureNarrator(program) : DialogHud.measure(program);
+        ClientPacketDistributor.saveProgram(entityId, narrator, program.save());
         dirty = false;
         saving = true;
-        setStatus(Component.translatable("npc_assembler.editor.saving"), false);
+        setStatus(Component.translatable("npc_assembler.editor.saving"));
     }
 
     private void test() {
         if (narratorBlocked()) {
             return;
         }
-        program.info.boxHeight = DialogHud.measure(program, isNarrator());
-        ClientPacketDistributor.sendProgram(true, entityId, narrator, program.save());
+        program.info.boxHeight = isNarrator() ? DialogHud.measureNarrator(program) : DialogHud.measure(program);
+        ClientPacketDistributor.testProgram(entityId, narrator, program.save());
     }
 
     void removeNpc() {
@@ -3179,9 +3340,12 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             program.loose = loaded.loose;
             program.baseX = loaded.baseX;
             program.baseY = loaded.baseY;
+            variableLocks = null;
             closeInspector();
             markDirty();
-            setStatus(KeyIcons.translate("npc_assembler.editor.template_loaded", name.getString()), false);
+            layout = EditorLayout.of(program);
+            pruneMulti();
+            setStatus(KeyIcons.translate("npc_assembler.editor.template_loaded", name.getString()));
         });
     }
 
@@ -3214,10 +3378,10 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             }
             Path path = Path.of(chosen);
             Files.writeString(path, program.toJson());
-            setStatus(Component.translatable("npc_assembler.editor.file_saved", path.getFileName().toString()), false);
+            setStatus(Component.translatable("npc_assembler.editor.file_saved", path.getFileName().toString()));
         } catch (Exception | LinkageError e) {
             NpcAssembler.LOGGER.warn("Could not save the NPC file", e);
-            setStatus(Component.translatable("npc_assembler.editor.file_save_failed"), true);
+            setWarning(Component.translatable("npc_assembler.editor.file_save_failed"));
         }
     }
 
@@ -3239,13 +3403,16 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
             confirmReplace(() -> {
                 pushUndo();
                 program = loaded;
+                variableLocks = null;
                 closeInspector();
                 markDirty();
-                setStatus(KeyIcons.translate("npc_assembler.editor.file_loaded", path.getFileName().toString()), false);
+                layout = EditorLayout.of(program);
+                pruneMulti();
+                setStatus(KeyIcons.translate("npc_assembler.editor.file_loaded", path.getFileName().toString()));
             });
         } catch (Exception | LinkageError e) {
             NpcAssembler.LOGGER.warn("Could not load the NPC file", e);
-            setStatus(Component.translatable("npc_assembler.editor.file_load_failed"), true);
+            setWarning(Component.translatable("npc_assembler.editor.file_load_failed"));
         }
     }
 
@@ -3256,9 +3423,12 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         redo.push(program.toJson());
         closeBlockMenu();
         program = NpcProgram.fromJson(undo.pop());
+        variableLocks = null;
         closeInspector();
         setFocused(null);
         markDirty();
+        layout = EditorLayout.of(program);
+        pruneMulti();
     }
 
     private void redo() {
@@ -3268,9 +3438,12 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         undo.push(program.toJson());
         closeBlockMenu();
         program = NpcProgram.fromJson(redo.pop());
+        variableLocks = null;
         closeInspector();
         setFocused(null);
         markDirty();
+        layout = EditorLayout.of(program);
+        pruneMulti();
     }
 
     static boolean isLetter(int keyCode, int scanCode, char letter) {
@@ -3299,9 +3472,15 @@ public class EditorScreen extends Screen implements EditorSkinScreen {
         next.layout(font, width, height);
     }
 
-    private void setStatus(Component text, boolean warning) {
+    private void setStatus(Component text) {
         status = text;
-        statusWarning = warning;
+        statusWarning = false;
+        statusTime = Util.getMillis();
+    }
+
+    private void setWarning(Component text) {
+        status = text;
+        statusWarning = true;
         statusTime = Util.getMillis();
     }
 }

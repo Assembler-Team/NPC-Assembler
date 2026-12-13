@@ -22,13 +22,13 @@ import net.to0pa.npc_assembler.impl.vm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
 import static net.to0pa.npc_assembler.impl.host.game.Functions.ENTITY;
 import static net.to0pa.npc_assembler.impl.host.game.Functions.ITEM;
 import static net.to0pa.npc_assembler.impl.host.game.Functions.function;
-import java.util.Optional;
-import java.util.UUID;
 
 @ApiStatus.Internal
 public final class NpcFunctions {

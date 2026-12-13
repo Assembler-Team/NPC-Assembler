@@ -54,15 +54,15 @@ public final class NpcCommand {
     // /npc narrator <id> [players]: starts a narrator's dialog for the players (the one running it by default)
     private static int narrate(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> players) {
         String id = StringArgumentType.getString(ctx, "id");
-        if (!Narrators.exists(ctx.getSource().getServer(), id)) {
+        Optional<CompiledNpc> narrator = Narrators.get(ctx.getSource().getServer(), id);
+        if (narrator.isEmpty()) {
             ctx.getSource().sendFailure(Component.translatable("npc_assembler.command.no_narrator", id));
             return 0;
         }
         int started = 0;
         for (ServerPlayer player : players) {
-            if (DialogManager.startNarrator(player, id)) {
-                started++;
-            }
+            DialogManager.startNarrator(player, id, narrator.get());
+            started++;
         }
         return started;
     }

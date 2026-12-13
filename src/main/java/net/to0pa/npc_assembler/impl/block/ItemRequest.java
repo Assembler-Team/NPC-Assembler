@@ -125,7 +125,7 @@ public final class ItemRequest extends Program {
     }
 
     @Override
-    protected int savedBranchCount() {
+    public int savedBranchCount() {
         return 3;
     }
 

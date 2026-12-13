@@ -12,8 +12,8 @@ import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -26,7 +26,9 @@ import java.util.regex.Pattern;
 public final class Narrators {
     public static final ResourceLocation STORAGE = NpcAssembler.id("narrators");
     public static final int MAX_ID_LENGTH = 32;
+    public static final int MAX_WIRE_ID_LENGTH = MAX_ID_LENGTH * 2;
     public static final int MAX_NARRATORS = 256;
+    public static final String MISSING_PROBLEM = "npc_assembler.narrators.missing";
     // one word, so the command takes it without quotes
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_.-]{1," + MAX_ID_LENGTH + "}");
     private static final String PROGRAM_KEY = "npc";
@@ -40,13 +42,19 @@ public final class Narrators {
     }
 
     public static List<String> ids(MinecraftServer server) {
-        List<String> ids = new ArrayList<>(all(server).getAllKeys());
+        CompoundTag stored = storage(server);
+        List<String> ids = new ArrayList<>();
+        for (String key : stored.getAllKeys()) {
+            if (stored.contains(key, Tag.TAG_COMPOUND)) {
+                ids.add(key);
+            }
+        }
         ids.sort(String.CASE_INSENSITIVE_ORDER);
         return ids;
     }
 
     public static boolean exists(MinecraftServer server, String id) {
-        return all(server).contains(id, Tag.TAG_COMPOUND);
+        return storage(server).contains(id, Tag.TAG_COMPOUND);
     }
 
     /**
@@ -56,8 +64,8 @@ public final class Narrators {
         if (!validId(id)) {
             return Optional.of("npc_assembler.narrators.invalid_id");
         }
-        CompoundTag all = all(server);
-        if (all.contains(id)) {
+        CompoundTag all = copyStorage(server);
+        if (all.contains(id, Tag.TAG_COMPOUND)) {
             return Optional.of("npc_assembler.narrators.exists");
         }
         if (all.size() >= MAX_NARRATORS) {
@@ -68,6 +76,7 @@ public final class Narrators {
         CompoundTag entry = new CompoundTag();
         entry.put(PROGRAM_KEY, CompiledNpc.compile(program).save());
         all.put(id, entry);
+        MEMORY.remove(id);
         server.getCommandStorage().set(STORAGE, all);
         return Optional.empty();
     }
@@ -80,14 +89,14 @@ public final class Narrators {
         if (!validId(newId)) {
             return Optional.of("npc_assembler.narrators.invalid_id");
         }
-        CompoundTag all = all(server);
+        CompoundTag all = copyStorage(server);
         if (!all.contains(id, Tag.TAG_COMPOUND)) {
-            return Optional.of("npc_assembler.narrators.missing");
+            return Optional.of(MISSING_PROBLEM);
         }
         if (newId.equals(id)) {
             return Optional.empty();
         }
-        if (all.contains(newId)) {
+        if (all.contains(newId, Tag.TAG_COMPOUND)) {
             return Optional.of("npc_assembler.narrators.exists");
         }
         all.put(newId, all.getCompound(id));
@@ -97,12 +106,13 @@ public final class Narrators {
             MEMORY.put(newId, memory);
         }
         server.getCommandStorage().set(STORAGE, all);
+        DialogManager.onNarratorRenamed(id, newId);
         return Optional.empty();
     }
 
     public static void delete(MinecraftServer server, String id) {
-        CompoundTag all = all(server);
-        if (all.contains(id)) {
+        CompoundTag all = copyStorage(server);
+        if (all.contains(id, Tag.TAG_COMPOUND)) {
             all.remove(id);
             MEMORY.remove(id);
             server.getCommandStorage().set(STORAGE, all);
@@ -110,7 +120,11 @@ public final class Narrators {
     }
 
     public static Optional<CompiledNpc> get(MinecraftServer server, String id) {
-        CompoundTag entry = all(server).getCompound(id);
+        CompoundTag stored = storage(server);
+        if (!stored.contains(id, Tag.TAG_COMPOUND)) {
+            return Optional.empty();
+        }
+        CompoundTag entry = stored.getCompound(id);
         if (!entry.contains(PROGRAM_KEY, Tag.TAG_COMPOUND)) {
             return Optional.empty();
         }
@@ -124,7 +138,7 @@ public final class Narrators {
 
     // only an existing narrator is changed: one deleted while its editor was open is not brought back
     public static boolean set(MinecraftServer server, String id, CompiledNpc npc) {
-        CompoundTag all = all(server);
+        CompoundTag all = copyStorage(server);
         if (!all.contains(id, Tag.TAG_COMPOUND)) {
             return false;
         }
@@ -135,8 +149,12 @@ public final class Narrators {
 
     // one instance per narrator while the server runs, so players talking to it at once share it
     public static MemoryStore memory(MinecraftServer server, String id) {
+        CompoundTag stored = storage(server);
+        if (!stored.contains(id, Tag.TAG_COMPOUND)) {
+            return new MemoryStore();
+        }
         return MEMORY.computeIfAbsent(id, key -> {
-            CompoundTag entry = all(server).getCompound(key);
+            CompoundTag entry = stored.getCompound(key);
             if (entry.contains(MEMORY_KEY, Tag.TAG_COMPOUND)) {
                 Optional<MemoryStore> read = MemoryStore.CODEC.parse(NbtOps.INSTANCE, entry.getCompound(MEMORY_KEY))
                         .resultOrPartial(NpcAssembler.LOGGER::warn);
@@ -153,7 +171,7 @@ public final class Narrators {
     }
 
     public static void setMemory(MinecraftServer server, String id, MemoryStore memory) {
-        CompoundTag all = all(server);
+        CompoundTag all = copyStorage(server);
         if (!all.contains(id, Tag.TAG_COMPOUND)) {
             return;
         }
@@ -164,8 +182,13 @@ public final class Narrators {
                 });
     }
 
-    // a copy: change it, then set it back
-    private static CompoundTag all(MinecraftServer server) {
-        return server.getCommandStorage().get(STORAGE).copy();
+    // Read-only view of the storage (never mutate directly).
+    private static CompoundTag storage(MinecraftServer server) {
+        return server.getCommandStorage().get(STORAGE);
+    }
+
+    // Mutable copy: change it, then set it back on command storage.
+    private static CompoundTag copyStorage(MinecraftServer server) {
+        return storage(server).copy();
     }
 }

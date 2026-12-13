@@ -7,8 +7,8 @@ import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 
 // What a narrator (a dialog with no entity, see impl.server.Narrators) may use: no block that needs the NPC's entity
 // (BlockKind#needsEntity), and no block aimed at "The NPC". The narrator editor grays the others out and hides the
@@ -18,6 +18,7 @@ public final class NarratorRules {
     // the save problem (see ClientboundSaveResult) of a narrator with a block it can't use; its detail is the block's
     // name key
     public static final String INCOMPATIBLE_PROBLEM = "npc_assembler.narrators.incompatible_block";
+
     private NarratorRules() {}
 
     public static boolean compatible(BlockKind kind) {
@@ -33,49 +34,62 @@ public final class NarratorRules {
                 || block.input(DataCondition.ENTITY_SETTING.key()) != null;
     }
 
-    // The first block (value blocks in holes included) a narrator can't use, if any.
+    // The first block (value blocks in holes and hidden branches included) a narrator can't use, if any.
     public static Optional<Program> firstIncompatible(NpcProgram program) {
-        AtomicReference<Program> found = new AtomicReference<>();
-        program.forEachBlock(block -> {
-            if (found.get() == null) {
-                find(block, found);
+        Optional<Program> inScript = firstIncompatibleIn(program.script);
+        if (inScript.isPresent()) {
+            return inScript;
+        }
+        for (NpcProgram.LooseStack loose : program.loose) {
+            Optional<Program> inLoose = firstIncompatibleIn(loose.blocks);
+            if (inLoose.isPresent()) {
+                return inLoose;
             }
-        });
-        return Optional.ofNullable(found.get());
+        }
+        return Optional.empty();
     }
 
     // The block, the value blocks in its holes and every block in its outputs (e.g. pinned blocks) can be used.
     public static boolean deepCompatible(Program block) {
-        AtomicReference<Program> found = new AtomicReference<>();
-        find(block, found);
-        for (int i = 0; i < block.branchCount() && found.get() == null; i++) {
-            for (Program child : block.branch(i)) {
-                if (!deepCompatible(child)) {
-                    return false;
-                }
-            }
-        }
-        return found.get() == null;
+        return findIncompatible(block).isEmpty();
     }
 
-    private static void find(Program block, AtomicReference<Program> found) {
+    private static Optional<Program> firstIncompatibleIn(List<Program> blocks) {
+        for (Program block : blocks) {
+            Optional<Program> found = findIncompatible(block);
+            if (found.isPresent()) {
+                return found;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<Program> findIncompatible(Program block) {
         if (!compatible(block)) {
-            found.set(block);
-            return;
+            return Optional.of(block);
         }
         for (ExternalSetting<?> setting : block.externalSettings()) {
             ValueBlock<?> value = block.input(setting.key());
-            if (value != null && found.get() == null) {
-                find(value, found);
+            if (value != null) {
+                Optional<Program> found = findIncompatible(value);
+                if (found.isPresent()) {
+                    return found;
+                }
             }
         }
+        for (int i = 0; i < block.savedBranchCount(); i++) {
+            Optional<Program> found = firstIncompatibleIn(block.branch(i));
+            if (found.isPresent()) {
+                return found;
+            }
+        }
+        return Optional.empty();
     }
 
-    // Turns the NPC options of a new block (and the value blocks in its holes) into ones a narrator can use: The NPC
-    // becomes The player, and the NPC's look/swing and held item are switched off.
+    // Turns the NPC options of a new block (and the value blocks in its holes and branches) into ones a narrator can
+    // use: The NPC becomes The player, and the NPC's look/swing and held item are switched off.
     public static void adapt(Program block) {
-        if (block instanceof TargetHolder holder && holder.target() == DataCondition.Target.NPC
-                && block.input(DataCondition.ENTITY_SETTING.key()) == null) {
+        if (block instanceof TargetHolder holder && holder.target() == DataCondition.Target.NPC) {
             holder.setTarget(DataCondition.Target.PLAYER);
         }
         if (block instanceof WorldBlock world) {
@@ -96,7 +110,7 @@ public final class NarratorRules {
                 adapt(value);
             }
         }
-        for (int i = 0; i < block.branchCount(); i++) {
+        for (int i = 0; i < block.savedBranchCount(); i++) {
             for (Program child : block.branch(i)) {
                 adapt(child);
             }

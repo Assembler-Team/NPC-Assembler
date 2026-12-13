@@ -28,9 +28,20 @@ import java.util.function.Consumer;
 // that name takes only that type and every Get variable of that name gives it. The lock lasts while at least one
 // Set variable block of that name (in the script or loose on the canvas) holds a value; once none does, the
 // variable takes anything again. The editor calls sync after each change. Blocks whose name is external (a Text
-// hole) are left out: their variable is only known while the program runs.
+// hole) or empty are left out: their variable is not known at edit time.
 @ApiStatus.Internal
 public final class Variables {
+    public enum Scope {
+        CHAT("chat:"),
+        GLOBAL("global:");
+
+        private final String prefix;
+
+        Scope(String prefix) {
+            this.prefix = prefix;
+        }
+    }
+
     public static final int MAX_NAME_LENGTH = 32;
 
     private Variables() {}
@@ -60,9 +71,9 @@ public final class Variables {
         Map<String, List<ValueType<?>>> held = new LinkedHashMap<>();
         for (SetVariable set : sets) {
             ValueBlock<?> value = set.input(SetVariable.VALUE_KEY);
-            // a name from a hole is only known while the program runs: it locks nothing
-            if (value != null && !set.hasExternalName() && ValueType.ANY.accepts(value.valueType())) {
-                held.computeIfAbsent(key(set.global, set.name), name -> new ArrayList<>()).add(value.valueType());
+            // a name from a hole or an empty name locks nothing
+            if (value != null && !set.hasExternalName() && !set.name.isEmpty() && ValueType.ANY.accepts(value.valueType())) {
+                held.computeIfAbsent(key(set.scope(), set.name), name -> new ArrayList<>()).add(value.valueType());
             }
         }
         Map<String, ValueType<?>> locks = new HashMap<>();
@@ -71,10 +82,12 @@ public final class Variables {
             locks.put(entry.getKey(), before != null && entry.getValue().contains(before) ? before : entry.getValue().get(0));
         }
         for (SetVariable set : sets) {
-            set.type = set.hasExternalName() ? ValueType.ANY : locks.getOrDefault(key(set.global, set.name), ValueType.ANY);
+            set.type = set.hasExternalName() || set.name.isEmpty()
+                    ? ValueType.ANY : locks.getOrDefault(key(set.scope(), set.name), ValueType.ANY);
         }
         for (GetVariable get : gets) {
-            get.type = get.hasExternalName() ? ValueType.ANY : locks.getOrDefault(key(get.global, get.name), ValueType.ANY);
+            get.type = get.hasExternalName() || get.name.isEmpty()
+                    ? ValueType.ANY : locks.getOrDefault(key(get.scope(), get.name), ValueType.ANY);
         }
         return locks;
     }
@@ -85,8 +98,8 @@ public final class Variables {
     public static Map<String, ValueType<?>> savedLocks(NpcProgram program) {
         Map<String, ValueType<?>> locks = new HashMap<>();
         forEachBlock(program, block -> {
-            if (block instanceof SetVariable set && set.type != ValueType.ANY && !set.hasExternalName()) {
-                locks.putIfAbsent(key(set.global, set.name), set.type);
+            if (block instanceof SetVariable set && set.type != ValueType.ANY && !set.hasExternalName() && !set.name.isEmpty()) {
+                locks.putIfAbsent(key(set.scope(), set.name), set.type);
             }
         });
         return locks;
@@ -95,18 +108,18 @@ public final class Variables {
     /**
      * The key of a variable in the lock maps: chat and global variables of one name are different variables.
      */
-    public static String key(boolean global, String name) {
-        return (global ? "global:" : "chat:") + name;
+    public static String key(Scope scope, String name) {
+        return scope.prefix + name;
     }
 
     /**
-     * The names of the chat (or global) variables set somewhere in {@code program}, in program order.
+     * The names of the variables in {@code scope} set somewhere in {@code program}, in program order.
      */
-    public static List<String> names(@Nullable NpcProgram program, boolean global) {
+    public static List<String> names(@Nullable NpcProgram program, Scope scope) {
         Set<String> names = new LinkedHashSet<>();
         if (program != null) {
             forEachBlock(program, block -> {
-                if (block instanceof SetVariable set && set.global == global && !set.name.isEmpty() && !set.hasExternalName()) {
+                if (block instanceof SetVariable set && set.scope() == scope && !set.name.isEmpty() && !set.hasExternalName()) {
                     names.add(set.name);
                 }
             });
@@ -119,9 +132,7 @@ public final class Variables {
      */
     public static List<String> chatNames(List<Program> blocks) {
         Set<String> names = new LinkedHashSet<>();
-        NpcProgram program = new NpcProgram();
-        program.script = blocks;
-        forEachBlock(program, block -> {
+        forEachIn(blocks, block -> {
             if (block instanceof SetVariable set && !set.global && !set.hasExternalName()) {
                 names.add(set.name);
             } else if (block instanceof GetVariable get && !get.global && !get.hasExternalName()) {
@@ -135,21 +146,49 @@ public final class Variables {
      * Whether any chat Set / Get variable block in {@code blocks} gets its name from a hole at run time.
      */
     public static boolean hasExternalChatName(List<Program> blocks) {
-        boolean[] found = {false};
-        NpcProgram program = new NpcProgram();
-        program.script = blocks;
-        forEachBlock(program, block -> {
-            if (block instanceof SetVariable set && !set.global && set.hasExternalName()
-                    || block instanceof GetVariable get && !get.global && get.hasExternalName()) {
-                found[0] = true;
+        for (Program block : blocks) {
+            if (containsExternalChatName(block)) {
+                return true;
             }
-        });
-        return found[0];
+        }
+        return false;
+    }
+
+    private static boolean containsExternalChatName(Program block) {
+        if (block instanceof SetVariable set && !set.global && set.hasExternalName()
+                || block instanceof GetVariable get && !get.global && get.hasExternalName()) {
+            return true;
+        }
+        for (ExternalSetting<?> setting : block.externalSettings()) {
+            ValueBlock<?> value = block.input(setting.key());
+            if (value != null && containsExternalChatName(value)) {
+                return true;
+            }
+        }
+        for (int i = 0; i < block.savedBranchCount(); i++) {
+            if (hasExternalChatName(block.branch(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // every block, value blocks in holes included
     private static void forEachBlock(NpcProgram program, Consumer<Program> visitor) {
         program.forEachBlock(block -> visitWithValues(block, visitor));
+    }
+
+    private static void forEachIn(List<Program> blocks, Consumer<Program> visitor) {
+        for (Program block : blocks) {
+            visitTree(block, visitor);
+        }
+    }
+
+    private static void visitTree(Program block, Consumer<Program> visitor) {
+        visitWithValues(block, visitor);
+        for (int i = 0; i < block.savedBranchCount(); i++) {
+            forEachIn(block.branch(i), visitor);
+        }
     }
 
     private static void visitWithValues(Program block, Consumer<Program> visitor) {

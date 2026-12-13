@@ -16,30 +16,52 @@ import net.to0pa.npc_assembler.impl.block.SetVariable;
 import net.to0pa.npc_assembler.impl.block.Variables;
 import net.to0pa.npc_assembler.impl.block.Wait;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 // Editors of the variable blocks (see Variables for the type lock).
-// Skins: block_set_variable.png = To0pa's orange action block (Edit data's shape); block_get_variable*.png = To0pa's
-// orange value block whose left strip has the colour of the type the variable is locked to (like Entity data):
-// no suffix Number (To0pa's mockup), _logic (pointy), _text, _item, _block, _time_unit, _any (grey, not locked yet).
+// Skins: block_set_variable.png = orange action block; block_get_variable*.png = orange value block whose left strip
+// has the color of the type the variable is locked to: no suffix Number, _logic (pointy), _text, _item, _block,
+// _time_unit, _any (grey, not locked yet).
 @ApiStatus.Internal
 final class VariableEditors {
     private static final int NAME_SHOWN = 18;
+    private static final ResourceLocation LOCAL_ANY = getTex("variable_any");
+    private static final ResourceLocation GLOBAL_ANY = getTex("global_variable_any");
+    private static final Map<ValueType<?>, ResourceLocation> LOCAL_TEXTURES = Map.of(
+            ValueType.NUMBER, getTex("variable"),
+            ValueType.BOOLEAN, getTex("variable_logic"),
+            ValueType.TEXT, getTex("variable_text"),
+            ValueType.ITEM, getTex("variable_item"),
+            ValueType.BLOCK, getTex("variable_block"),
+            Wait.UNIT_VALUE, getTex("variable_time_unit"));
+    private static final Map<ValueType<?>, ResourceLocation> GLOBAL_TEXTURES = Map.of(
+            ValueType.NUMBER, getTex("global_variable"),
+            ValueType.BOOLEAN, getTex("global_variable_logic"),
+            ValueType.TEXT, getTex("global_variable_text"),
+            ValueType.ITEM, getTex("global_variable_item"),
+            ValueType.BLOCK, getTex("global_variable_block"),
+            Wait.UNIT_VALUE, getTex("global_variable_time_unit"));
 
     private VariableEditors() {}
 
-    private static @Nullable NpcProgram editedProgram() {
-        return Minecraft.getInstance().screen instanceof EditorScreen editor ? editor.program() : null;
+    private static ResourceLocation getTex(String name) {
+        return NpcAssembler.id("textures/gui/editor/block_get_" + name + ".png");
+    }
+
+    private static Optional<NpcProgram> editedProgram() {
+        return Minecraft.getInstance().screen instanceof EditorScreen editor
+                ? Optional.of(editor.program()) : Optional.empty();
     }
 
     private static String shown(String name) {
         if (name.isEmpty()) {
             return "?";
         }
-        return name.length() > NAME_SHOWN ? name.substring(0, NAME_SHOWN - 1) + "…" : name;
+        return name.length() > NAME_SHOWN ? name.substring(0, NAME_SHOWN - 1) + "\u2026" : name;
     }
 
     private static Component typeName(ValueType<?> type) {
@@ -78,7 +100,8 @@ final class VariableEditors {
 
             @Override
             public void buildPanel(BlockPanel panel, SetVariable block) {
-                panel.label(Component.translatable(block.global ? "npc_assembler.editor.set_global_variable_help" : "npc_assembler.editor.set_variable_help"));
+                panel.label(Component.translatable(block.global
+                        ? "npc_assembler.editor.set_global_variable_help" : "npc_assembler.editor.set_variable_help"));
                 // renaming re-syncs the locks (EditorScreen.markEdited): a value of another type pops out
                 panel.external(SetVariable.NAME_SETTING.key());
                 panel.textField("npc_assembler.editor.variable_name", block.name, Variables.MAX_NAME_LENGTH,
@@ -101,30 +124,15 @@ final class VariableEditors {
             @Override
             public ResourceLocation texture(BlockKind kind) {
                 // the palette shows a variable not locked yet
-                return NpcAssembler.id(kind == BlockKinds.GET_GLOBAL_VARIABLE
-                        ? "textures/gui/editor/block_get_global_variable_any.png" : "textures/gui/editor/block_get_variable_any.png");
+                return kind == BlockKinds.GET_GLOBAL_VARIABLE ? GLOBAL_ANY : LOCAL_ANY;
             }
 
             @Override
             public ResourceLocation blockTexture(GetVariable block) {
                 ValueType<?> type = block.valueType();
-                String suffix;
-                if (type == ValueType.NUMBER) {
-                    suffix = "";
-                } else if (type == ValueType.BOOLEAN) {
-                    suffix = "_logic";
-                } else if (type == ValueType.TEXT) {
-                    suffix = "_text";
-                } else if (type == ValueType.ITEM) {
-                    suffix = "_item";
-                } else if (type == ValueType.BLOCK) {
-                    suffix = "_block";
-                } else if (type == Wait.UNIT_VALUE) {
-                    suffix = "_time_unit";
-                } else {
-                    suffix = "_any"; // not locked, or a type of an addon
-                }
-                return NpcAssembler.id("textures/gui/editor/block_get_" + (block.global ? "global_" : "") + "variable" + suffix + ".png");
+                return block.global
+                        ? GLOBAL_TEXTURES.getOrDefault(type, GLOBAL_ANY)
+                        : LOCAL_TEXTURES.getOrDefault(type, LOCAL_ANY);
             }
 
             @Override
@@ -133,23 +141,18 @@ final class VariableEditors {
             }
 
             @Override
-            public boolean warning(GetVariable block, NpcProgram program) {
-                NpcProgram shownIn = program != null ? program : editedProgram();
-                // (a global variable can be set by another NPC, a command or a mod)
-                return !block.hasExternalName() && !block.global && shownIn != null && !Variables.names(shownIn, false).contains(block.name);
-            }
-
-            @Override
             public void onCreated(GetVariable block) {
                 // taken from the palette: the first variable of the program, with its type so it fits its holes
-                NpcProgram program = editedProgram();
-                List<String> names = Variables.names(program, block.global);
-                if (block.name.isEmpty() && !names.isEmpty()) {
-                    block.name = names.get(0);
-                }
-                if (program != null) {
-                    block.type = Variables.savedLocks(program).getOrDefault(Variables.key(block.global, block.name), ValueType.ANY);
-                }
+                editedProgram().ifPresent(program -> {
+                    List<String> names = Variables.names(program, block.scope());
+                    if (block.name.isEmpty() && !names.isEmpty()) {
+                        block.name = names.get(0);
+                    }
+                    if (!block.name.isEmpty()) {
+                        block.type = Variables.savedLocks(program)
+                                .getOrDefault(Variables.key(block.scope(), block.name), ValueType.ANY);
+                    }
+                });
             }
 
             @Override
@@ -171,7 +174,7 @@ final class VariableEditors {
                     panel.label(Component.translatable("npc_assembler.editor.get_variable_external_name"));
                     return;
                 }
-                List<String> names = new ArrayList<>(Variables.names(panel.program(), false));
+                List<String> names = new ArrayList<>(Variables.names(panel.program(), Variables.Scope.CHAT));
                 if (names.isEmpty()) {
                     panel.external(SetVariable.NAME_SETTING.key());
                     panel.textField("npc_assembler.editor.variable_name", block.name, Variables.MAX_NAME_LENGTH,
@@ -179,7 +182,8 @@ final class VariableEditors {
                     panel.label(Component.translatable("npc_assembler.editor.get_variable_none"));
                     return;
                 }
-                if (!names.contains(block.name)) {
+                boolean known = names.contains(block.name);
+                if (!known) {
                     names.add(0, block.name); // a name no Set variable uses (any more): shown, with a warning
                 }
                 // a new name re-syncs its type (EditorScreen.markEdited): it pops out of a hole of another type
@@ -191,7 +195,7 @@ final class VariableEditors {
                         });
                 panel.label(Component.translatable(block.type == ValueType.ANY
                         ? "npc_assembler.editor.variable_unlocked" : "npc_assembler.editor.variable_locked", typeName(block.type)));
-                if (!Variables.names(panel.program(), false).contains(block.name)) {
+                if (!known) {
                     panel.warning(Component.translatable("npc_assembler.editor.get_variable_unknown"));
                 }
             }

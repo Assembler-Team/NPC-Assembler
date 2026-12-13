@@ -130,7 +130,7 @@ public final class BlockPainter {
         palette = true;
         try {
             if (block instanceof ValueBlock<?> value) {
-                drawValue(graphics, font, value, x, y, false, true);
+                drawValue(graphics, font, value, x, y, Selection.NONE, true);
                 return;
             }
             Theme theme = Theme.get();
@@ -189,10 +189,16 @@ public final class BlockPainter {
         });
     }
 
-    static void drawHat(GuiGraphics graphics, Font font, NpcProgram program, int x, int y, boolean selected) {
+    enum Selection {
+        NONE,
+        SELECTED,
+        MULTI
+    }
+
+    static void drawHat(GuiGraphics graphics, Font font, NpcProgram program, int x, int y, Selection selection, String titleKey) {
         Theme theme = Theme.get();
-        GuiUtil.slicedShadowed(graphics, look(BASE, selected), x, y, EditorLayout.BLOCK_W, EditorLayout.HAT_H + EditorLayout.OVERLAP);
-        graphics.drawString(font, Component.translatable("npc_assembler.editor.base"), x + 6, y + 6, theme.blockText, theme.blockTextShadow != 0);
+        GuiUtil.slicedShadowed(graphics, look(BASE, selection), x, y, EditorLayout.BLOCK_W, EditorLayout.HAT_H + EditorLayout.OVERLAP);
+        graphics.drawString(font, Component.translatable(titleKey), x + 6, y + 6, theme.blockText, theme.blockTextShadow != 0);
         graphics.fill(x + 6, y + 18, x + 14, y + 26, 0xFF000000);
         graphics.fill(x + 7, y + 19, x + 13, y + 25, 0xFF000000 | program.info.nameColor);
         graphics.drawString(font, font.plainSubstrByWidth(program.info.name, EditorLayout.BLOCK_W - 24), x + 18, y + 18,
@@ -201,7 +207,7 @@ public final class BlockPainter {
 
     static void drawStack(GuiGraphics graphics, Font font, List<Program> stack, int x, int y, NpcProgram program) {
         for (Program block : stack) {
-            drawBlock(graphics, font, block, x, y, program, false);
+            drawBlock(graphics, font, block, x, y, program, Selection.NONE);
             graphics.flush();
             if (block.branchCount() > 0) {
                 int cy = y + EditorLayout.headerHeight(block);
@@ -215,23 +221,10 @@ public final class BlockPainter {
         }
     }
 
-    // while true, the selected look is the multi-selection's blue outline instead of the white one
-    private static boolean blue;
-
-    // A block of the multi-selection (Shift / Ctrl + click): drawn with a blue outline.
-    static void drawBlockBlue(GuiGraphics graphics, Font font, Program block, int x, int y, NpcProgram program) {
-        blue = true;
-        try {
-            drawBlock(graphics, font, block, x, y, program, true);
-        } finally {
-            blue = false;
-        }
-    }
-
-    static void drawBlock(GuiGraphics graphics, Font font, Program block, int x, int y, NpcProgram program, boolean selected) {
+    static void drawBlock(GuiGraphics graphics, Font font, Program block, int x, int y, NpcProgram program, Selection selection) {
         Theme theme = Theme.get();
         if (block instanceof ValueBlock<?> value) {
-            drawValue(graphics, font, value, x, y, selected, true);
+            drawValue(graphics, font, value, x, y, selection, true);
             return;
         }
         int w = EditorLayout.width(block);
@@ -241,19 +234,19 @@ public final class BlockPainter {
             ResourceLocation[] shape = BlockEditors.shape(block.kind());
             int overlap = EditorLayout.OVERLAP;
             int header = EditorLayout.headerHeight(block);
-            GuiUtil.slicedShadowed(graphics, look(shape[0], selected), x, y, w, header + overlap);
+            GuiUtil.slicedShadowed(graphics, look(shape[0], selection), x, y, w, header + overlap);
             if (EditorLayout.titleless(block)) {
-                drawBarBottom(graphics, look(shape[3], selected), x, y, w, header + overlap);
+                drawBarBottom(graphics, look(shape[3], selection), x, y, w, header + overlap);
             }
-            GuiUtil.slicedShadowed(graphics, look(shape[1], selected), x, y + header, EditorLayout.ARM_W,
+            GuiUtil.slicedShadowed(graphics, look(shape[1], selection), x, y + header, EditorLayout.ARM_W,
                     h - header - EditorLayout.FOOTER_H);
-            GuiUtil.slicedShadowed(graphics, look(shape[2], selected), x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap);
+            GuiUtil.slicedShadowed(graphics, look(shape[2], selection), x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap);
             int cy = y + header;
             for (int branch = 0; branch < block.branchCount(); branch++) {
                 cy += EditorLayout.answerTop(branch);
                 int barH = EditorLayout.barHeight(block, branch);
                 if (barH > 0) {
-                    GuiUtil.slicedShadowed(graphics, look(shape[3], selected), x, cy, w, barH + overlap);
+                    GuiUtil.slicedShadowed(graphics, look(shape[3], selection), x, cy, w, barH + overlap);
                 }
                 List<List<ExternalSetting<?>>> barLines = block.externalLines(branch);
                 if (barLines.isEmpty()) {
@@ -269,7 +262,7 @@ public final class BlockPainter {
                 cy += barH + EditorLayout.bodyHeight(block.branch(branch));
             }
         } else {
-            GuiUtil.slicedShadowed(graphics, look(skin, selected), x, y, w, h + EditorLayout.OVERLAP);
+            GuiUtil.slicedShadowed(graphics, look(skin, selection), x, y, w, h + EditorLayout.OVERLAP);
         }
         if (EditorLayout.titleless(block)) {
             return; // its first output's bar is its top row
@@ -284,18 +277,18 @@ public final class BlockPainter {
         String summary = hidden ? "" : summary(block, program);
         boolean warn;
         try {
-            warn = BlockEditors.of(block).warning(block, program);
+            warn = editor.warning(block, program);
         } catch (RuntimeException e) {
             warn = true;
         }
         graphics.drawString(font, font.plainSubstrByWidth(summary, w - titleW - 18), x + titleW + 12, y + EditorLayout.TEXT_Y,
                 warn ? theme.colorWarning : editor.summaryColor(theme), false);
-        drawLines(graphics, font, block, x, y, program, editor.textColor(theme));
+        drawLines(graphics, font, block, x, y, editor.textColor(theme));
     }
 
     // The external settings' lines: the line's name, then its holes. A value block sits on its hole, whose
     // outline it overlaps (the hole's shading still shows around it).
-    private static void drawLines(GuiGraphics graphics, Font font, Program block, int x, int y, NpcProgram program, int color) {
+    private static void drawLines(GuiGraphics graphics, Font font, Program block, int x, int y, int color) {
         List<List<ExternalSetting<?>>> lines = block.externalLines();
         if (!lines.isEmpty()) {
             drawLineList(graphics, font, block, lines, x + EditorLayout.LINE_TEXT_X, x + EditorLayout.holeColumn(block),
@@ -327,7 +320,7 @@ public final class BlockPainter {
         ValueBlock<?> value = block.input(setting.key());
         if (value != null) {
             // no drop shadow in a hole: it would cover the hole's shading
-            drawValue(graphics, font, value, x, y + 1, false, false);
+            drawValue(graphics, font, value, x, y + 1, Selection.NONE, false);
             graphics.flush();
         }
     }
@@ -382,7 +375,8 @@ public final class BlockPainter {
         blitHole(graphics, shape, shape.dark(), x, y, w, rows, shading[0]);
         blitHole(graphics, shape, shape.light(), x, y, w, rows, shading[1]);
         // the red outline: the white one tinted
-        blitHole(graphics, shape, look(shape.outline(), highlighted || wrong), x, y, w, rows, wrong ? WRONG_COLOR : 0xFFFFFF);
+        Selection outline = highlighted || wrong ? Selection.SELECTED : Selection.NONE;
+        blitHole(graphics, shape, look(shape.outline(), outline), x, y, w, rows, wrong ? WRONG_COLOR : 0xFFFFFF);
         RenderSystem.disableBlend();
     }
 
@@ -544,11 +538,11 @@ public final class BlockPainter {
         SHADING.clear();
     }
 
-    private static void drawValue(GuiGraphics graphics, Font font, ValueBlock<?> value, int x, int y, boolean selected, boolean shadow) {
+    private static void drawValue(GuiGraphics graphics, Font font, ValueBlock<?> value, int x, int y, Selection selection, boolean shadow) {
         Theme theme = Theme.get();
         int w = value instanceof NotValue not ? EditorLayout.notOwnWidth(not) : EditorLayout.valueWidth(value);
         int h = EditorLayout.valueHeight(value);
-        ResourceLocation skin = look(valueSkin(value), selected);
+        ResourceLocation skin = look(valueSkin(value), selection);
         if (shadow) {
             GuiUtil.withShadow(graphics, () -> drawValueSkin(graphics, skin, x, y, w, h));
         } else {
@@ -562,7 +556,7 @@ public final class BlockPainter {
             ValueBlock<?> child = not.input(NotValue.INPUT.key());
             if (child != null) {
                 graphics.flush();
-                drawValue(graphics, font, child, x + EditorLayout.notChildX(not), y, false, false);
+                drawValue(graphics, font, child, x + EditorLayout.notChildX(not), y, Selection.NONE, false);
             }
             return;
         }
@@ -570,20 +564,19 @@ public final class BlockPainter {
             // [prefix] [hole] (symbol [hole]...)
             graphics.flush();
             List<ExternalSetting<?>> holes = calc.holes();
-            BlockEditor<Program> textEditor = BlockEditors.of(value);
-            for (int i = 0; i < holes.size(); i++) {
-                ExternalSetting<?> setting = holes.get(i);
-                if (EditorLayout.isTextSlot(calc, setting)) {
-                    // a setting that isn't external: its value as text
-                    graphics.drawString(font, calc.inlineText(setting), x + EditorLayout.calcHoleX(calc, i),
-                            y + EditorLayout.valueTextY(value), textEditor.textColor(theme), theme.blockTextShadow != 0);
-                    continue;
-                }
-                drawFilledHole(graphics, font, calc, setting, x + EditorLayout.calcHoleX(calc, i),
-                        y + EditorLayout.calcHoleY(calc, setting), EditorLayout.slotWidth(calc, setting));
-            }
             BlockEditor<Program> editor = BlockEditors.of(value);
             int textY = y + EditorLayout.valueTextY(value);
+            for (int i = 0; i < holes.size(); i++) {
+                ExternalSetting<?> setting = holes.get(i);
+                int holeX = x + EditorLayout.calcHoleX(calc, i);
+                if (EditorLayout.isTextSlot(calc, setting)) {
+                    // a setting that isn't external: its value as text
+                    graphics.drawString(font, calc.inlineText(setting), holeX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
+                    continue;
+                }
+                drawFilledHole(graphics, font, calc, setting, holeX,
+                        y + EditorLayout.calcHoleY(calc, setting), EditorLayout.slotWidth(calc, setting));
+            }
             Component prefix = calc.prefix();
             if (prefix != null) {
                 graphics.drawString(font, prefix, x + EditorLayout.padLeft(calc), textY,
@@ -603,14 +596,15 @@ public final class BlockPainter {
             return;
         }
         BlockEditor<Program> editor = BlockEditors.of(value);
-        BlockEditor.ValueIcon icon = valueIcon(value);
+        Optional<BlockEditor.ValueIcon> icon = valueIcon(value);
         int textX = x + EditorLayout.valueTextX(value);
         int textY = y + EditorLayout.valueTextY(value);
-        if (icon != null) {
+        if (icon.isPresent()) {
             // the icon on the text's middle line, then the text
-            int iy = textY + (8 - icon.height()) / 2;
-            graphics.blit(icon.texture(), textX, iy, 0, 0, icon.width(), icon.height(), icon.width(), icon.height());
-            textX += icon.width() + EditorLayout.VALUE_ICON_GAP;
+            BlockEditor.ValueIcon valueIcon = icon.get();
+            int iy = textY + (8 - valueIcon.height()) / 2;
+            graphics.blit(valueIcon.texture(), textX, iy, 0, 0, valueIcon.width(), valueIcon.height(), valueIcon.width(), valueIcon.height());
+            textX += valueIcon.width() + EditorLayout.VALUE_ICON_GAP;
         }
         graphics.drawString(font, valueText(value), textX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
     }
@@ -640,13 +634,13 @@ public final class BlockPainter {
         }
     }
 
-    // The picture a value block shows instead of its text (see BlockEditor#valueIcon), or null.
-    static BlockEditor.ValueIcon valueIcon(ValueBlock<?> value) {
+    // The picture a value block shows instead of its text (see BlockEditor#valueIcon), if any.
+    static Optional<BlockEditor.ValueIcon> valueIcon(ValueBlock<?> value) {
         try {
             BlockEditor<Program> editor = BlockEditors.of(value);
-            return editor.valueIcon(value);
+            return Optional.ofNullable(editor.valueIcon(value));
         } catch (RuntimeException e) {
-            return null;
+            return Optional.empty();
         }
     }
 
@@ -708,8 +702,12 @@ public final class BlockPainter {
         return Optional.ofNullable(DIALOGS.get(id));
     }
 
-    // The selected look (white outline) is made in game from the normal texture, see SelectedTextures.
-    private static ResourceLocation look(ResourceLocation tex, boolean selected) {
-        return !selected ? tex : blue ? SelectedTextures.blue(tex) : SelectedTextures.of(tex);
+    // The selected look (white or blue outline) is made in game from the normal texture, see SelectedTextures.
+    private static ResourceLocation look(ResourceLocation tex, Selection selection) {
+        return switch (selection) {
+            case NONE -> tex;
+            case SELECTED -> SelectedTextures.of(tex);
+            case MULTI -> SelectedTextures.blue(tex);
+        };
     }
 }

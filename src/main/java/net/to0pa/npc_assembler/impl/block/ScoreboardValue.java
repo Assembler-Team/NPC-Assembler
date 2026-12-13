@@ -1,14 +1,15 @@
 package net.to0pa.npc_assembler.impl.block;
 
+import net.minecraft.network.chat.Component;
 import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
-import net.minecraft.network.chat.Component;
-import net.to0pa.npc_assembler.api.block.ExternalSetting;
-import org.jspecify.annotations.Nullable;
-import java.util.List;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 
 // Number value block "Get score": the NPC's or the player's score in a scoreboard objective (like
 // /scoreboard players get). The objective name can use ${player} like commands. No objective, or no score in it:
@@ -106,10 +107,7 @@ public final class ScoreboardValue extends InlineValue<Double> implements Target
 
     @Override
     protected void write(ValueOutput output) {
-        output.store("target", DataCondition.Target.CODEC, target);
-        if (target == DataCondition.Target.UUID && !uuid.isEmpty()) {
-            output.putString("uuid", uuid);
-        }
+        DataCondition.writeTarget(output, target, DataCondition.Target.PLAYER, uuid);
         output.putString("objective", objective);
     }
 

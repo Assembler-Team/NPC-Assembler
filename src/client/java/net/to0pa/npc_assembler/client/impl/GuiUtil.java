@@ -14,22 +14,33 @@ public final class GuiUtil {
     private GuiUtil() {}
 
     // A color everything drawn with the mod's textures is multiplied by, e.g. the gray of a palette block a narrator
-    // can't use (see tint). Code that sets the shader color for a moment goes back to it (resetShaderColor).
+    // can't use (see withTint). Code that sets the shader color for a moment goes back to it (resetShaderColor).
     private static float tintR = 1.0F;
     private static float tintG = 1.0F;
     private static float tintB = 1.0F;
     private static float tintA = 1.0F;
 
-    public static void tint(float r, float g, float b, float a) {
-        tintR = r;
-        tintG = g;
-        tintB = b;
-        tintA = a;
-        RenderSystem.setShaderColor(r, g, b, a);
-    }
-
-    public static void untint() {
-        tint(1.0F, 1.0F, 1.0F, 1.0F);
+    public static void withTint(GuiGraphics graphics, float red, float green, float blue, float alpha, Runnable draw) {
+        float prevR = tintR;
+        float prevG = tintG;
+        float prevB = tintB;
+        float prevA = tintA;
+        graphics.flush();
+        tintR = red;
+        tintG = green;
+        tintB = blue;
+        tintA = alpha;
+        RenderSystem.setShaderColor(red, green, blue, alpha);
+        try {
+            draw.run();
+        } finally {
+            graphics.flush();
+            tintR = prevR;
+            tintG = prevG;
+            tintB = prevB;
+            tintA = prevA;
+            RenderSystem.setShaderColor(prevR, prevG, prevB, prevA);
+        }
     }
 
     public static void resetShaderColor() {
@@ -37,8 +48,8 @@ public final class GuiUtil {
     }
 
     // a shader color for a moment, times the tint
-    public static void shaderColor(float r, float g, float b, float a) {
-        RenderSystem.setShaderColor(r * tintR, g * tintG, b * tintB, a * tintA);
+    public static void shaderColor(float red, float green, float blue, float alpha) {
+        RenderSystem.setShaderColor(red * tintR, green * tintG, blue * tintB, alpha * tintA);
     }
 
     // Depth the shadows are drawn at. Anything drawn in front of it hides them.
@@ -73,7 +84,7 @@ public final class GuiUtil {
             // the depth test, so overlapping shadows don't get darker
             RenderSystem.depthFunc(GL11.GL_LESS);
             RenderSystem.setShaderColor(((color >> 16) & 0xFF) / 255F,
-                    ((color >> 8) & 0xFF) / 255F, (color & 0xFF) / 255F, (color >>> 24) / 255F);
+                    ((color >> 8) & 0xFF) / 255F, (color & 0xFF) / 255F, ((color >>> 24) / 255F) * tintA);
             draw.run();
             graphics.flush();
             resetShaderColor();

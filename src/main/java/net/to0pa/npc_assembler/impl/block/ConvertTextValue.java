@@ -6,6 +6,7 @@ import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
+import net.to0pa.npc_assembler.impl.vm.Values;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -13,7 +14,7 @@ import java.util.List;
 
 // Text value block "Convert to text": text [any value]. Like Not, one hole that it changes the value of, but the
 // hole takes a value block of any type (ValueType.ANY) and gives it as text: a number without a trailing .0,
-// true / false, a text as it is, a block's id, an item's name. An empty hole (or a value block that finds
+// true / false, a text as it is, a block's id, an item's id. An empty hole (or a value block that finds
 // nothing) gives an empty text.
 @ApiStatus.Internal
 public final class ConvertTextValue extends InlineValue<String> {
@@ -44,15 +45,23 @@ public final class ConvertTextValue extends InlineValue<String> {
     // the text of a constant in the hole (a value block that is only known while the program runs: none)
     @Override
     public @Nullable String preview() {
+        if (input(INPUT.key()) == null) {
+            return "";
+        }
         Object value = previewOf(INPUT, null);
         if (value == null) {
             return null;
         }
-        if (value instanceof Double number) {
-            double x = number;
-            return x == Math.rint(x) && Math.abs(x) < 1e15 ? Long.toString((long) x) : Double.toString(x);
+        if (value instanceof ItemSpec item) {
+            return item.id;
         }
-        return value instanceof ItemSpec item ? item.id : value.toString();
+        if (value instanceof Wait.Unit unit) {
+            return Long.toString(unit.ticks);
+        }
+        if (value instanceof String || value instanceof Double || value instanceof Long || value instanceof Boolean) {
+            return Values.text(value);
+        }
+        return value.toString();
     }
 
     @Override

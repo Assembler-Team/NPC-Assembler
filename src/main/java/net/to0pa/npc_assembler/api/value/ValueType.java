@@ -9,6 +9,7 @@ import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -52,15 +53,27 @@ public final class ValueType<T> {
     private @Nullable BlockKind blockKind;
 
     public ValueType(String name) {
-        this.name = name;
-        BY_NAME.putIfAbsent(name, this);
+        this(name, null, true);
+    }
+
+    private ValueType(String name, @Nullable Codec<T> codec, boolean register) {
+        this.name = Objects.requireNonNull(name, "name");
+        this.codec = codec;
+        if (register) {
+            BY_NAME.putIfAbsent(name, this);
+        }
     }
 
     /**
      * The type with this {@link #name()}, or null when none was made (yet). Used to read the type a variable
      * block was locked to.
+     *
+     * @param name the type name
+     * @return the registered type, or null when none has that name
      */
     public static @Nullable ValueType<?> byName(String name) {
+        Objects.requireNonNull(name, "name");
+
         return BY_NAME.get(name);
     }
 
@@ -74,15 +87,23 @@ public final class ValueType<T> {
      * }</pre>
      *
      * @param name namespaced, like {@code mymod:region}
+     * @param codec how values of this type are serialized
+     * @return the newly registered saved value type
      * @throws IllegalArgumentException when the name is taken or has no namespace
      */
     public static <T> ValueType<T> saved(String name, Codec<T> codec) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(codec, "codec");
+
         if (name.indexOf(':') < 0) {
             throw new IllegalArgumentException("A saved value type needs a namespaced name, not " + name);
         }
-        ValueType<T> type = new ValueType<>(name);
-        type.codec = codec;
+        if (BY_NAME.containsKey(name)) {
+            throw new IllegalArgumentException("Value type name is already taken: " + name);
+        }
+        ValueType<T> type = new ValueType<>(name, codec, false);
         AddonFunctions.register(type);
+        BY_NAME.putIfAbsent(name, type);
         return type;
     }
 
@@ -135,11 +156,16 @@ public final class ValueType<T> {
     }
 
     /**
-     * Whether a value block giving {@code type} fits in a hole of this type: the same type, or any type for
-     * {@link #ANY}.
+     * Whether a value block giving {@code type} fits in a hole of this type: the same type, or any non-entity,
+     * non-wildcard type for {@link #ANY}.
+     *
+     * @param type the value block's type
+     * @return true when a value block of {@code type} fits in a hole of this type
      */
     public boolean accepts(ValueType<?> type) {
-        return this == type || this == ANY && type != ENTITY && type != ANY;
+        Objects.requireNonNull(type, "type");
+
+        return this == ANY ? type != ENTITY && type != ANY : this == type;
     }
 
     public String name() {

@@ -25,6 +25,7 @@ import net.to0pa.npc_assembler.impl.vm.Vm;
 import net.to0pa.npc_assembler.impl.vm.VmError;
 import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -39,9 +40,9 @@ final class DialogSession {
     private final ServerPlayer player;
     private final CompiledNpc compiled;
     private final NpcInfo info;
-    private final Entity npc;
+    private final @Nullable Entity npc;
     // the narrator's id for a narrator's dialog (then npc is null), else null
-    private final String narrator;
+    private @Nullable String narrator;
     private final boolean test;
     private final Level level;
     private ProgramRun<MinecraftHostContext> running;
@@ -53,7 +54,7 @@ final class DialogSession {
     private int sequence;
     private boolean finished;
 
-    DialogSession(ServerPlayer player, CompiledNpc compiled, Entity npc, String narrator, boolean test) {
+    DialogSession(ServerPlayer player, CompiledNpc compiled, @Nullable Entity npc, @Nullable String narrator, boolean test) {
         this.player = player;
         this.compiled = compiled;
         this.info = compiled.info();
@@ -63,11 +64,17 @@ final class DialogSession {
         this.level = player.level();
     }
 
+    void renameNarrator(String oldId, String newId) {
+        if (oldId.equals(narrator)) {
+            narrator = newId;
+        }
+    }
+
     UUID playerId() {
         return player.getUUID();
     }
 
-    Entity npc() {
+    @Nullable Entity npc() {
         return npc;
     }
 
@@ -148,8 +155,9 @@ final class DialogSession {
         });
     }
 
-    private void fail(String reason, RuntimeException cause) {
-        NpcAssembler.LOGGER.error("NPC program of {} stopped: {}", info.name, reason, cause);
+    private void fail(String reason, @Nullable RuntimeException cause) {
+        String label = !info.name.isEmpty() ? info.name : narrator != null ? "narrator:" + narrator : "unnamed";
+        NpcAssembler.LOGGER.error("NPC program of {} stopped: {}", label, reason, cause);
         // the author testing it should see why
         if (test) {
             player.sendSystemMessage(Component.translatable("npc_assembler.program.failed", reason));
@@ -204,7 +212,7 @@ final class DialogSession {
         }
 
         @Override
-        public Entity npc() {
+        public @Nullable Entity npc() {
             return npc;
         }
 
@@ -268,14 +276,14 @@ final class DialogSession {
 
         private MemoryStore store() {
             if (!test && narrator != null) {
-                return Narrators.memory(player.server, narrator);
+                return Narrators.memory(player.serverLevel().getServer(), narrator);
             }
             return test || npc == null ? testMemory : NpcHolder.memory(npc);
         }
 
         private void save(MemoryStore store) {
             if (!test && narrator != null) {
-                Narrators.setMemory(player.server, narrator, store);
+                Narrators.setMemory(player.serverLevel().getServer(), narrator, store);
             } else if (!test && npc != null) {
                 // the memory is an attachment: re-attach it so the change is saved
                 NpcHolder.setMemory(npc, store);

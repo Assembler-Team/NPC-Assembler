@@ -13,8 +13,6 @@ public final class BlockCategories {
     public static final BlockCategory BASIC = Registry.register(NpcAssemblerRegistries.BLOCK_CATEGORIES, NpcAssembler.id("basic"), new BlockCategory(10));
     public static final BlockCategory ADVANCED = Registry.register(NpcAssemblerRegistries.BLOCK_CATEGORIES, NpcAssembler.id("advanced"), new BlockCategory(10));
     public static final BlockCategory DATA = Registry.register(NpcAssemblerRegistries.BLOCK_CATEGORIES, NpcAssembler.id("data"), new BlockCategory(10));
-    // blocks that will be removed: last in the category panel, with a warning on top of their blocks
-    public static final BlockCategory LEGACY = Registry.register(NpcAssemblerRegistries.BLOCK_CATEGORIES, NpcAssembler.id("legacy"), new BlockCategory(-100));
 
     // Advanced's and Data's titled groups, in palette order.
     public static final BlockSubcategory CHAT = sub("advanced.chat", 30);

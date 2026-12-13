@@ -307,7 +307,7 @@ public final class BuiltinEditors {
         BlockEditors.register(BlockKinds.SCOREBOARD_MODIFY, new BlockEditor<ScoreboardModify>() {
             @Override
             public String summary(ScoreboardModify block, NpcProgram program) {
-                String who = Component.translatable(TargetChoice.whoKey(block.target)).getString();
+                String who = DataCondition.whoName(block.target);
                 String objective = block.isExternal(ScoreboardModify.OBJECTIVE_SETTING.key()) ? "?" : block.objective;
                 String amount = block.isExternal(ScoreboardModify.AMOUNT_SETTING.key()) ? "?" : String.valueOf(block.amount);
                 return Component.translatable("npc_assembler.editor.scoreboard_summary." + block.operation.getSerializedName(),
@@ -322,7 +322,7 @@ public final class BuiltinEditors {
             @Override
             public void buildPanel(BlockPanel panel, ScoreboardModify block) {
                 panel.label(Component.translatable("npc_assembler.editor.scoreboard_modify_help"));
-                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
+                TargetChoice.build(panel, block);
                 panel.external(ScoreboardModify.OBJECTIVE_SETTING.key());
                 panel.textField("npc_assembler.editor.scoreboard_objective", block.objective, Scoreboards.MAX_OBJECTIVE_LENGTH,
                         value -> block.objective = value);
@@ -408,7 +408,7 @@ public final class BuiltinEditors {
                         panel.rebuild();
                     });
                 }
-                if (!block.useHeldItem || block.isExternal(PlaceBlock.HELD_SETTING.key())) {
+                if (panel.narrator() || !block.useHeldItem || block.isExternal(PlaceBlock.HELD_SETTING.key())) {
                     // a Block value block can fill it (also blocks without an item, like water)
                     panel.external(PlaceBlock.BLOCK_SETTING.key());
                     panel.itemField("npc_assembler.editor.place_block_item", block.block);

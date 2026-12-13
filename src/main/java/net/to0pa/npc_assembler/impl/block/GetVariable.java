@@ -46,16 +46,25 @@ public final class GetVariable extends InlineValue<Object> {
     public String name;
     // a global variable ("Set / Get global variable"): kept in the world's command storage (GlobalVariables) and
     // shared by every NPC and chat, instead of a variable of the chat session
-    public boolean global;
+    public final boolean global;
     // the type the variable is locked to, ValueType.ANY while it is not (kept up to date by Variables.sync)
     public ValueType<?> type;
     // the type given while the name is external, or for a global variable not locked by this program
     public Returns returns = Returns.NUMBER;
 
     public GetVariable(String id, String name, ValueType<?> type) {
+        this(id, name, type, false);
+    }
+
+    public GetVariable(String id, String name, ValueType<?> type, boolean global) {
         super(id);
         this.name = Variables.cleanName(name);
         this.type = type;
+        this.global = global;
+    }
+
+    public Variables.Scope scope() {
+        return global ? Variables.Scope.GLOBAL : Variables.Scope.CHAT;
     }
 
     public boolean hasExternalName() {
@@ -114,32 +123,29 @@ public final class GetVariable extends InlineValue<Object> {
     }
 
     static GetVariable read(String id, ValueInput input) {
-        GetVariable get = new GetVariable(id, input.getStringOr("variable", ""), SetVariable.readType(input));
+        GetVariable get = new GetVariable(id, input.getStringOr("variable", ""), SetVariable.readType(input), false);
         get.returns = input.read("returns", Returns.CODEC).orElse(Returns.NUMBER);
         return get;
     }
 
     static GetVariable readGlobal(String id, ValueInput input) {
-        GetVariable get = read(id, input);
-        get.global = true;
+        GetVariable get = new GetVariable(id, input.getStringOr("variable", ""), SetVariable.readType(input), true);
+        get.returns = input.read("returns", Returns.CODEC).orElse(Returns.NUMBER);
         return get;
     }
 
     @Override
     public GetVariable copy() {
-        GetVariable copy = new GetVariable(id, name, type);
+        GetVariable copy = new GetVariable(id, name, type, global);
         copy.returns = returns;
-        copy.global = global;
         return copyExternals(copy);
     }
 
     public static GetVariable createDefault() {
-        return new GetVariable(null, "", ValueType.ANY);
+        return new GetVariable(null, "", ValueType.ANY, false);
     }
 
     public static GetVariable createGlobal() {
-        GetVariable get = new GetVariable(null, "", ValueType.ANY);
-        get.global = true;
-        return get;
+        return new GetVariable(null, "", ValueType.ANY, true);
     }
 }

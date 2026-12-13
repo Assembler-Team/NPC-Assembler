@@ -99,7 +99,7 @@ public abstract class Program {
      * Number of outputs saved with the block. Usually {@link #branchCount()}. A block that hides an
      * output depending on its settings returns all of them here, so the hidden blocks are kept.
      */
-    protected int savedBranchCount() {
+    public int savedBranchCount() {
         return branchCount();
     }
 

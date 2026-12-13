@@ -1,23 +1,21 @@
 package net.to0pa.npc_assembler.impl.block;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
-import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
-import net.minecraft.network.chat.Component;
-import net.to0pa.npc_assembler.api.block.ExternalSetting;
-import org.jspecify.annotations.Nullable;
-import java.util.List;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 
-// Value block "Entity data": the Check entity data block (DataCondition) as a value. It reads the NPC's or
-// player's NBT data at a path and gives, depending on "Returns":
-// - Logic: the check (exists / matches / greater / less), like DataCondition's True/False outputs,
+// Value block "Entity data": reads an entity's NBT data at a path and gives, depending on "Returns":
+// - Logic: whether the data satisfies the check (exists / matches / greater / less),
 // - Number: the number at the path,
 // - Text: the data at the path as text (a string tag's text, else its SNBT).
 // Its value type follows "Returns", so it only fits holes of that type (the editor pops it out of a hole that no
@@ -51,6 +49,7 @@ public final class DataValue extends InlineValue<Object> implements TargetHolder
     // Logic only, for matches / greater / less: the value compared with
     public static final ExternalSetting<String> VALUE_SETTING =
             new ExternalSetting<>("value", "npc_assembler.editor.line.data_value", ValueType.TEXT);
+    private static final int MAX_INLINE_LENGTH = 16;
     private static final List<ExternalSetting<?>> SETTINGS = List.of(PATH_SETTING, DataCondition.ENTITY_SETTING, VALUE_SETTING);
     private static final List<ExternalSetting<?>> SHOWN = List.of(PATH_SETTING, DataCondition.ENTITY_SETTING);
 
@@ -106,9 +105,16 @@ public final class DataValue extends InlineValue<Object> implements TargetHolder
     @Override
     public @Nullable String inlineText(ExternalSetting<?> setting) {
         if (setting == VALUE_SETTING) {
-            return value.length() > 16 ? value.substring(0, 15) + "\u2026" : value;
+            return truncate(value);
         }
-        return setting == PATH_SETTING ? path.length() > 16 ? path.substring(0, 15) + "\u2026" : path : DataCondition.whoName(target);
+        if (setting == PATH_SETTING) {
+            return truncate(path);
+        }
+        return DataCondition.whoName(target);
+    }
+
+    private static String truncate(String text) {
+        return text.length() > MAX_INLINE_LENGTH ? text.substring(0, MAX_INLINE_LENGTH - 1) + "\u2026" : text;
     }
 
     @Override

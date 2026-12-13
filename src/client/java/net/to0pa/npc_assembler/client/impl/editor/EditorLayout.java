@@ -2,23 +2,26 @@ package net.to0pa.npc_assembler.client.impl.editor;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.api.value.ValueType;
-import net.to0pa.npc_assembler.impl.block.IfCondition;
-import net.to0pa.npc_assembler.impl.block.InlineValue;
+import net.to0pa.npc_assembler.client.api.BlockEditor;
+import net.to0pa.npc_assembler.impl.block.BlockKinds;
 import net.to0pa.npc_assembler.impl.block.DataValue;
 import net.to0pa.npc_assembler.impl.block.GetVariable;
-import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
+import net.to0pa.npc_assembler.impl.block.IfCondition;
+import net.to0pa.npc_assembler.impl.block.InlineValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
-import net.to0pa.npc_assembler.client.api.BlockEditor;
+import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
 import net.to0pa.npc_assembler.impl.block.SlotValue;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 // Computes block positions on the canvas and drop targets. Rebuilt every frame.
 @ApiStatus.Internal
@@ -330,8 +333,9 @@ final class EditorLayout {
     // block's left: [prefix] [hole 0] symbol [hole 1] (symbol [hole 2])
     static int calcHoleX(InlineValue<?> calc, int index) {
         int x = padLeft(calc);
-        if (calc.prefix() != null) {
-            x += prefixWidth(calc) + CALC_GAP;
+        Component prefix = calc.prefix();
+        if (prefix != null) {
+            x += Minecraft.getInstance().font.width(prefix) + CALC_GAP;
         }
         List<ExternalSetting<?>> holes = calc.holes();
         for (int i = 0; i < index; i++) {
@@ -340,8 +344,17 @@ final class EditorLayout {
         return x;
     }
 
+    static boolean hasColorStrip(ValueBlock<?> value) {
+        return value instanceof DataValue || value instanceof ScoreboardValue || value instanceof GetVariable;
+    }
+
+    static boolean hasColorStrip(BlockKind kind) {
+        return kind == BlockKinds.DATA_VALUE || kind == BlockKinds.SCOREBOARD_VALUE
+                || kind == BlockKinds.GET_VARIABLE || kind == BlockKinds.GET_GLOBAL_VARIABLE;
+    }
+
     static int padLeft(InlineValue<?> calc) {
-        if (calc instanceof DataValue || calc instanceof ScoreboardValue || calc instanceof GetVariable) {
+        if (hasColorStrip(calc)) {
             return DATA_VALUE_TEXT_X; // after the strip in the colour of the type they give
         }
         return pointy(calc.valueType()) ? POINTY_PAD_LEFT : CALC_PAD_LEFT;
@@ -391,7 +404,10 @@ final class EditorLayout {
             return SLOT_VALUE_W; // the item slot value blocks have one size
         }
         // a value block's hole is exactly as wide as it (the outlines overlap); an empty one has a set width
-        return value != null ? valueWidth(value) : pointy(holeType(block, setting)) ? LOGIC_VALUE_MIN_W : HOLE_W;
+        if (value != null) {
+            return valueWidth(value);
+        }
+        return pointy(setting.type()) ? LOGIC_VALUE_MIN_W : HOLE_W;
     }
 
     // The width of a whole line of holes.
@@ -468,10 +484,10 @@ final class EditorLayout {
             return calcHoleX(calc, last) + slotWidth(calc, holes.get(last)) + (pointy(calc.valueType()) ? POINTY_PAD_RIGHT : CALC_PAD_RIGHT);
         }
         // the icon (if any), then the text
-        BlockEditor.ValueIcon icon = BlockPainter.valueIcon(value);
         int content = Minecraft.getInstance().font.width(BlockPainter.valueText(value));
-        if (icon != null) {
-            content += icon.width() + VALUE_ICON_GAP;
+        Optional<BlockEditor.ValueIcon> icon = BlockPainter.valueIcon(value);
+        if (icon.isPresent()) {
+            content += icon.get().width() + VALUE_ICON_GAP;
         }
         int textX = valueTextX(value);
         if (pointy(value.valueType())) {
@@ -483,7 +499,7 @@ final class EditorLayout {
 
     // Where a value block's text starts, from its left.
     static int valueTextX(ValueBlock<?> value) {
-        return value instanceof DataValue || value instanceof ScoreboardValue || value instanceof GetVariable ? DATA_VALUE_TEXT_X : VALUE_TEXT_X;
+        return hasColorStrip(value) ? DATA_VALUE_TEXT_X : VALUE_TEXT_X;
     }
 
     static int valueHeight(ValueBlock<?> value) {

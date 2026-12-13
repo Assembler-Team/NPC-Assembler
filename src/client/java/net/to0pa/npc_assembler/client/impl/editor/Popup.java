@@ -9,10 +9,12 @@ import net.minecraft.util.FormattedCharSequence;
 import net.to0pa.npc_assembler.client.impl.GuiUtil;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 // A message box over a dark layer. Any button (or Esc) closes it and runs its action. With input(...) it also has a
 // text field under the message (focused; Enter picks the first button), read with text().
@@ -40,7 +42,7 @@ public final class Popup {
     private boolean hasInput;
     private String text = "";
     private int maxLength;
-    private EditBox field;
+    private @Nullable EditBox field;
 
     private Popup(Component message) {
         this.message = message;
@@ -57,6 +59,8 @@ public final class Popup {
 
     // a text field under the message, starting with initial
     public Popup input(String initial, int maxLength) {
+        Objects.requireNonNull(initial, "initial");
+
         this.hasInput = true;
         this.text = initial;
         this.maxLength = maxLength;
@@ -116,6 +120,7 @@ public final class Popup {
         graphics.fill(0, 0, screenW, screenH, theme.popupShade);
         graphics.flush(); // the layer must be drawn before the box, not batched after it
         GuiUtil.setShadowFloorHere(graphics, 1.0F); // shadows show on the dark layer only
+        graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 50);
         GuiUtil.slicedShadowed(graphics, EditorSkin.MENU, x, y, WIDTH, height);
         int ty = y + PAD;
@@ -126,14 +131,15 @@ public final class Popup {
         if (field != null) {
             field.render(graphics, mouseX, mouseY, partialTick);
         }
-        for (Button b : buttons) {
-            b.render(graphics, mouseX, mouseY, partialTick);
+        for (Button button : buttons) {
+            button.render(graphics, mouseX, mouseY, partialTick);
         }
+        graphics.pose().popPose();
     }
 
     boolean mouseClicked(double mouseX, double mouseY, int button) {
-        for (Button b : buttons) {
-            if (b.mouseClicked(mouseX, mouseY, button)) {
+        for (Button entry : buttons) {
+            if (entry.mouseClicked(mouseX, mouseY, button)) {
                 return true;
             }
         }
@@ -142,6 +148,23 @@ public final class Popup {
             field.setFocused(true);
         }
         return true; // clicks outside do nothing, but never reach the screen under it
+    }
+
+    boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (field != null) {
+            field.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        }
+        return true;
+    }
+
+    boolean mouseReleased(double mouseX, double mouseY, int button) {
+        for (Button entry : buttons) {
+            entry.mouseReleased(mouseX, mouseY, button);
+        }
+        if (field != null) {
+            field.mouseReleased(mouseX, mouseY, button);
+        }
+        return true;
     }
 
     boolean keyPressed(int keyCode, int scanCode, int modifiers) {

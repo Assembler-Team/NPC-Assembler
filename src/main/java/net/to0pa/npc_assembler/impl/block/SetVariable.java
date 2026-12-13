@@ -7,6 +7,7 @@ import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -29,15 +30,24 @@ public final class SetVariable extends Program {
     public String name;
     // a global variable ("Set / Get global variable"): kept in the world's command storage (GlobalVariables) and
     // shared by every NPC and chat, instead of a variable of the chat session
-    public boolean global;
+    public final boolean global;
     // the type the variable is locked to, ValueType.ANY while it is not (kept up to date by Variables.sync)
     public ValueType<?> type;
 
     public SetVariable(String id, String name, ValueType<?> type) {
+        this(id, name, type, false);
+    }
+
+    public SetVariable(String id, String name, ValueType<?> type, boolean global) {
         super(id);
         this.name = Variables.cleanName(name);
         this.type = type;
+        this.global = global;
         setExternal(VALUE_KEY, true);
+    }
+
+    public Variables.Scope scope() {
+        return global ? Variables.Scope.GLOBAL : Variables.Scope.CHAT;
     }
 
     public static ExternalSetting<?> setting(ValueType<?> type) {
@@ -61,7 +71,7 @@ public final class SetVariable extends Program {
     }
 
     @Override
-    public Object ownValue(ExternalSetting<?> setting) {
+    public @Nullable Object ownValue(ExternalSetting<?> setting) {
         return setting == NAME_SETTING ? name : null;
     }
 
@@ -86,34 +96,28 @@ public final class SetVariable extends Program {
     }
 
     static SetVariable read(String id, ValueInput input) {
-        return new SetVariable(id, input.getStringOr("variable", ""), readType(input));
+        return new SetVariable(id, input.getStringOr("variable", ""), readType(input), false);
     }
 
     static SetVariable readGlobal(String id, ValueInput input) {
-        SetVariable set = read(id, input);
-        set.global = true;
-        return set;
+        return new SetVariable(id, input.getStringOr("variable", ""), readType(input), true);
     }
 
     static ValueType<?> readType(ValueInput input) {
         ValueType<?> type = ValueType.byName(input.getStringOr("variable_type", ValueType.ANY.name()));
-        return type == null ? ValueType.ANY : type;
+        return type != null && ValueType.ANY.accepts(type) ? type : ValueType.ANY;
     }
 
     @Override
     public SetVariable copy() {
-        SetVariable copy = new SetVariable(id, name, type);
-        copy.global = global;
-        return copyExternals(copy);
+        return copyExternals(new SetVariable(id, name, type, global));
     }
 
     public static SetVariable createDefault() {
-        return new SetVariable(null, "variable", ValueType.ANY);
+        return new SetVariable(null, "variable", ValueType.ANY, false);
     }
 
     public static SetVariable createGlobal() {
-        SetVariable set = new SetVariable(null, "global", ValueType.ANY);
-        set.global = true;
-        return set;
+        return new SetVariable(null, "global", ValueType.ANY, true);
     }
 }

@@ -22,7 +22,11 @@ public final class ClientPacketDistributor {
     }
 
     // narrator: the narrator's id when editing one, else empty
-    public static void sendProgram(boolean test, int entityId, String narrator, CompoundTag program) {
-        sendToServer(new ServerboundProgram(test, entityId, narrator, Packets.compress(program)));
+    public static void saveProgram(int entityId, String narrator, CompoundTag program) {
+        sendToServer(new ServerboundProgram(false, entityId, narrator, Packets.compress(program)));
+    }
+
+    public static void testProgram(int entityId, String narrator, CompoundTag program) {
+        sendToServer(new ServerboundProgram(true, entityId, narrator, Packets.compress(program)));
     }
 }

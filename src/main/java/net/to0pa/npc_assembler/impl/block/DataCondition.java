@@ -17,7 +17,6 @@ import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -124,25 +123,25 @@ public final class DataCondition {
         return Component.translatable("npc_assembler.editor.target_of", what);
     }
 
-    // The tags at path in the entity's data (path filled with ${player}/${self}), null when the path is invalid
+    // The tags at path in the entity's data (path filled with ${player}/${self}), empty when the path is invalid
     // or nothing is there. Used by the Entity data value block (DataValue).
-    public static @Nullable List<Tag> find(Entity entity, BlockContext context, String path) {
+    public static Optional<List<Tag>> find(Entity entity, BlockContext context, String path) {
         Optional<NbtPathArgument.NbtPath> parsedPath = EditData.parsePath(context.fill(path));
         if (parsedPath.isEmpty()) {
-            return null;
+            return Optional.empty();
         }
         CompoundTag root = entity.saveWithoutId(new CompoundTag());
         try {
             List<Tag> found = parsedPath.get().get(root);
-            return found.isEmpty() ? null : found;
+            return found.isEmpty() ? Optional.empty() : Optional.of(found);
         } catch (CommandSyntaxException e) {
-            return null; // nothing at the path
+            return Optional.empty(); // nothing at the path
         }
     }
 
     public static boolean test(Entity entity, BlockContext context, String path, Check check, String value) {
-        List<Tag> found = find(entity, context, path);
-        if (found == null) {
+        Optional<List<Tag>> found = find(entity, context, path);
+        if (found.isEmpty()) {
             return false;
         }
         if (check == Check.EXISTS) {
@@ -152,7 +151,7 @@ public final class DataCondition {
         if (expected.isEmpty()) {
             return false;
         }
-        for (Tag tag : found) {
+        for (Tag tag : found.get()) {
             if (matches(check, expected.get(), tag)) {
                 return true;
             }

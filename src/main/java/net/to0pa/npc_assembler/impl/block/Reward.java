@@ -113,7 +113,7 @@ public final class Reward extends Program {
     }
 
     @Override
-    protected int savedBranchCount() {
+    public int savedBranchCount() {
         return 2;
     }
 

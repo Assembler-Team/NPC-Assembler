@@ -16,12 +16,11 @@ import net.to0pa.npc_assembler.impl.vm.host.HostResult;
 import net.to0pa.npc_assembler.impl.vm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 
-import java.util.List;
+import java.util.Optional;
 
 import static net.to0pa.npc_assembler.impl.host.game.Functions.ENTITY;
 import static net.to0pa.npc_assembler.impl.host.game.Functions.function;
 import static net.to0pa.npc_assembler.impl.host.game.Functions.named;
-import java.util.Optional;
 
 /**
  * Entity data and scoreboards. An entity can be nil (testing without an NPC): then nothing is read or changed.
@@ -89,7 +88,7 @@ public final class DataFunctions {
 
     private static Optional<Tag> first(BlockContext context, Object[] args) {
         return Functions.entity(args[0])
-                .map(entity -> DataCondition.find(entity, context, (String) args[1]))
+                .flatMap(entity -> DataCondition.find(entity, context, (String) args[1]))
                 .map(found -> found.get(0));
     }
 

@@ -262,13 +262,17 @@ public final class DialogHud {
     }
 
     public static int measure(NpcProgram program) {
-        return measure(program, false);
+        Theme theme = Themes.of(program.info);
+        return measure(program, theme, theme.dialogContentLeft);
     }
 
     // a narrator's box is wider inside (no portrait frame)
-    public static int measure(NpcProgram program, boolean narrator) {
+    public static int measureNarrator(NpcProgram program) {
         Theme theme = Themes.of(program.info);
-        int contentLeft = narrator ? theme.narratorContentLeft : theme.dialogContentLeft;
+        return measure(program, theme, theme.narratorContentLeft);
+    }
+
+    private static int measure(NpcProgram program, Theme theme, int contentLeft) {
         int contentW = theme.dialogWidth - contentLeft - theme.dialogContentRight;
         return measure(Minecraft.getInstance().font, program.info, program.script, contentW, theme);
     }

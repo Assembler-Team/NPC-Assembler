@@ -29,7 +29,7 @@ public final class BlockKinds {
     public static final BlockKind SOUND = builtin("sound", Sound::read, Sound::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.EFFECT));
     public static final BlockKind PARTICLE = builtin("particle", Particle::read, Particle::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.EFFECT));
     public static final BlockKind EDIT_EQUIPMENT = builtin("edit_equipment", EditEquipment::read, EditEquipment::createDefault, BlockCategories.BASIC, BlockKind.Builder::needsEntity);
-    public static final BlockKind EDIT_DATA = builtin("edit_data", EditData::read, EditData::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
+    public static final BlockKind EDIT_DATA = builtin("edit_data", EditData::read, EditData::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA).needsEntity());
     public static final BlockKind DATA_VALUE = builtin("data_value", DataValue::read, DataValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.ENTITY_DATA));
     public static final BlockKind SCOREBOARD_MODIFY = builtin("scoreboard_modify", ScoreboardModify::read, ScoreboardModify::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.SCOREBOARD));
     public static final BlockKind SCOREBOARD_VALUE = builtin("scoreboard_value", ScoreboardValue::read, ScoreboardValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.SCOREBOARD));

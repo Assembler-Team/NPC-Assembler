@@ -8,6 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.impl.network.NpcPacket;
 import net.to0pa.npc_assembler.impl.network.PacketRegistry;
+import net.to0pa.npc_assembler.impl.server.Narrators;
 import net.to0pa.npc_assembler.impl.server.ServerPacketHandler;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -28,8 +29,8 @@ public record ServerboundNarrator(Action action, String id, String newId) implem
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ServerboundNarrator> STREAM_CODEC = StreamCodec.composite(
             Action.STREAM_CODEC, ServerboundNarrator::action,
-            ByteBufCodecs.stringUtf8(64), ServerboundNarrator::id,
-            ByteBufCodecs.stringUtf8(64), ServerboundNarrator::newId,
+            ByteBufCodecs.stringUtf8(Narrators.MAX_WIRE_ID_LENGTH), ServerboundNarrator::id,
+            ByteBufCodecs.stringUtf8(Narrators.MAX_WIRE_ID_LENGTH), ServerboundNarrator::newId,
             ServerboundNarrator::new);
     public static final CustomPacketPayload.Type<ServerboundNarrator> TYPE = PacketRegistry.registerServerbound(ServerboundNarrator.class,
             new CustomPacketPayload.Type<>(NpcAssembler.id("narrator")), STREAM_CODEC, ServerPacketHandler::narrator);

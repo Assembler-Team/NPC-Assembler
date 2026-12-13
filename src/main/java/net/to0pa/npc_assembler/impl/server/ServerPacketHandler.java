@@ -2,6 +2,7 @@ package net.to0pa.npc_assembler.impl.server;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -37,8 +38,9 @@ public final class ServerPacketHandler {
     private ServerPacketHandler() {}
 
     public static void program(ServerboundProgram packet, ServerPlayer player) {
+        int targetId = packet.narrator().isEmpty() ? packet.entityId() : -1;
         if (!player.canUseGameMasterBlocks()) {
-            report(player, packet.entityId(), NO_PERMISSION, "");
+            report(player, targetId, NO_PERMISSION, "");
             return;
         }
         CompoundTag tag;
@@ -47,11 +49,15 @@ public final class ServerPacketHandler {
         } catch (IOException | RuntimeException e) {
             NpcAssembler.LOGGER.warn("Invalid NPC program from {}", player.getName().getString(), e);
             player.sendSystemMessage(Component.translatable(SAVE_FAILED, String.valueOf(e.getMessage())));
-            report(player, packet.entityId(), SAVE_FAILED, String.valueOf(e.getMessage()));
+            report(player, targetId, SAVE_FAILED, String.valueOf(e.getMessage()));
             return;
         }
         if (!packet.narrator().isEmpty()) {
-            narratorProgram(player, packet.narrator(), packet.test(), tag);
+            if (packet.test()) {
+                testNarrator(player, packet.narrator(), tag);
+            } else {
+                saveNarrator(player, packet.narrator(), tag);
+            }
         } else if (packet.test()) {
             testProgram(player, packet.entityId(), tag);
         } else {
@@ -59,50 +65,36 @@ public final class ServerPacketHandler {
         }
     }
 
-    // a narrator's program: saved under its id, or tested (a dialog with no entity)
-    private static void narratorProgram(ServerPlayer player, String id, boolean test, CompoundTag tag) {
-        Optional<CompiledNpc> compiled = prepareNarrator(player, tag);
-        if (compiled.isEmpty()) {
-            return;
-        }
-        if (test) {
-            DialogManager.startNarratorTest(player, compiled.get(), id);
-        } else if (Narrators.set(player.server, id, compiled.get())) {
-            player.displayClientMessage(Component.translatable("npc_assembler.message.saved"), true);
-            PacketDistributor.sendToPlayer(player, ClientboundSaveResult.saved(-1));
-        } else {
-            report(player, -1, "npc_assembler.narrators.missing", "");
-        }
+    private static void saveNarrator(ServerPlayer player, String id, CompoundTag tag) {
+        prepareNarrator(player, tag).ifPresent(compiled -> {
+            if (Narrators.set(player.serverLevel().getServer(), id, compiled)) {
+                player.displayClientMessage(Component.translatable("npc_assembler.message.saved"), true);
+                PacketDistributor.sendToPlayer(player, ClientboundSaveResult.saved(-1));
+            } else {
+                report(player, -1, Narrators.MISSING_PROBLEM, "");
+            }
+        });
+    }
+
+    private static void testNarrator(ServerPlayer player, String id, CompoundTag tag) {
+        prepareNarrator(player, tag).ifPresent(compiled -> DialogManager.startNarratorTest(player, compiled, id));
     }
 
     private static Optional<CompiledNpc> prepareNarrator(ServerPlayer player, CompoundTag tag) {
-        NpcProgram program;
-        try {
-            program = NpcProgram.load(tag);
-        } catch (RuntimeException e) {
-            NpcAssembler.LOGGER.warn("Invalid narrator program from {}", player.getName().getString(), e);
-            report(player, -1, SAVE_FAILED, String.valueOf(e.getMessage()));
-            return Optional.empty();
-        }
+        return parse(tag, -1, player)
+                .filter(program -> checkNarratorCompatible(program, player))
+                .flatMap(program -> compile(program, Optional.empty(), -1, player))
+                .filter(compiled -> checkAuthoring(compiled, -1, player));
+    }
+
+    private static boolean checkNarratorCompatible(NpcProgram program, ServerPlayer player) {
         Optional<Program> incompatible = NarratorRules.firstIncompatible(program);
         if (incompatible.isPresent()) {
             // the detail is the block's name key: the client translates it
             report(player, -1, NarratorRules.INCOMPATIBLE_PROBLEM, incompatible.get().kind().translationKey());
-            return Optional.empty();
+            return false;
         }
-        CompiledNpc compiled;
-        try {
-            compiled = CompiledNpc.compile(program);
-        } catch (RuntimeException e) {
-            NpcAssembler.LOGGER.warn("Could not compile the narrator program from {}", player.getName().getString(), e);
-            report(player, -1, SAVE_FAILED, String.valueOf(e.getMessage()));
-            return Optional.empty();
-        }
-        if (!Authoring.allows(player, compiled)) {
-            report(player, -1, "npc_assembler.message.privileged", String.valueOf(NpcConfig.get().commandPermissionLevel));
-            return Optional.empty();
-        }
-        return Optional.of(compiled);
+        return true;
     }
 
     // the Narrators screen: list, add, delete or edit a narrator
@@ -111,16 +103,17 @@ public final class ServerPacketHandler {
             player.displayClientMessage(Component.translatable(NO_PERMISSION), true);
             return;
         }
+        MinecraftServer server = player.serverLevel().getServer();
         String id = packet.id().trim();
         switch (packet.action()) {
-            case LIST -> DialogManager.openNarrators(player, "");
-            case CREATE -> DialogManager.openNarrators(player, Narrators.create(player.server, id).orElse(""));
+            case LIST -> DialogManager.openNarrators(player);
+            case CREATE -> DialogManager.openNarrators(player, Narrators.create(server, id).orElse(""));
             case DELETE -> {
-                Narrators.delete(player.server, id);
-                DialogManager.openNarrators(player, "");
+                Narrators.delete(server, id);
+                DialogManager.openNarrators(player);
             }
             case EDIT -> DialogManager.openNarratorEditor(player, id);
-            case RENAME -> DialogManager.openNarrators(player, Narrators.rename(player.server, id, packet.newId().trim()).orElse(""));
+            case RENAME -> DialogManager.openNarrators(player, Narrators.rename(server, id, packet.newId().trim()).orElse(""));
         }
     }
 
@@ -130,15 +123,16 @@ public final class ServerPacketHandler {
             player.displayClientMessage(Component.translatable(NO_PERMISSION), true);
             return;
         }
+        MinecraftServer server = player.serverLevel().getServer();
         boolean changed = switch (packet.action()) {
-            case ADD -> Bundle.add(player.server, packet.entry());
-            case REMOVE -> Bundle.remove(player.server, packet.entry());
-            case REPLACE -> Bundle.replace(player.server, packet.entry(), packet.replacement());
+            case ADD -> Bundle.add(server, packet.entry());
+            case REMOVE -> Bundle.remove(server, packet.entry());
+            case RENAME -> Bundle.rename(server, packet.entry(), packet.name());
         };
         if (changed) {
-            Bundle.syncAll(player.server);
+            Bundle.syncAll(server);
         } else {
-            Bundle.sync(player); // this editor's copy was out of date
+            Bundle.sync(player); // this editor's copy was out of date or the entry was rejected
         }
     }
 
@@ -175,13 +169,19 @@ public final class ServerPacketHandler {
 
     // the editor's program ready to run, or nothing when it may not be: the player and their editor are told why
     private static Optional<CompiledNpc> prepare(CompoundTag tag, Entity npc, ServerPlayer player) {
-        Optional<CompiledNpc> compiled = parse(tag, npc, player).flatMap(program -> compile(program, npc, player));
-        if (compiled.isPresent() && !Authoring.allows(player, compiled.get())) {
-            report(player, npc.getId(), "npc_assembler.message.privileged",
+        int entityId = npc.getId();
+        return parse(tag, entityId, player)
+                .flatMap(program -> compile(program, Optional.of(npc), entityId, player))
+                .filter(compiled -> checkAuthoring(compiled, entityId, player));
+    }
+
+    private static boolean checkAuthoring(CompiledNpc compiled, int targetId, ServerPlayer player) {
+        if (!Authoring.allows(player, compiled)) {
+            report(player, targetId, "npc_assembler.message.privileged",
                     String.valueOf(NpcConfig.get().commandPermissionLevel));
-            return Optional.empty();
+            return false;
         }
-        return compiled;
+        return true;
     }
 
     private static void report(ServerPlayer player, int entityId, String problem, String detail) {
@@ -232,10 +232,10 @@ public final class ServerPacketHandler {
     }
 
     // a program that cannot run is not saved, and its author is told why
-    private static Optional<CompiledNpc> compile(NpcProgram program, Entity npc, ServerPlayer player) {
+    private static Optional<CompiledNpc> compile(NpcProgram program, Optional<Entity> npc, int targetId, ServerPlayer player) {
         // code that was not written with blocks shows as an empty editor: saving its settings keeps the code
-        if (program.script.isEmpty() && program.loose.isEmpty()) {
-            Optional<CompiledNpc> kept = NpcHolder.get(npc).filter(current -> !current.hasBlocks());
+        if (program.script.isEmpty() && program.loose.isEmpty() && npc.isPresent()) {
+            Optional<CompiledNpc> kept = NpcHolder.get(npc.get()).filter(current -> !current.hasBlocks());
             if (kept.isPresent()) {
                 return Optional.of(kept.get().withInfo(program.info));
             }
@@ -245,18 +245,18 @@ public final class ServerPacketHandler {
         } catch (RuntimeException e) {
             NpcAssembler.LOGGER.warn("Could not compile the NPC program from {}", player.getName().getString(), e);
             player.sendSystemMessage(Component.translatable(SAVE_FAILED, String.valueOf(e.getMessage())));
-            report(player, npc.getId(), SAVE_FAILED, String.valueOf(e.getMessage()));
+            report(player, targetId, SAVE_FAILED, String.valueOf(e.getMessage()));
             return Optional.empty();
         }
     }
 
-    private static Optional<NpcProgram> parse(CompoundTag tag, Entity npc, ServerPlayer player) {
+    private static Optional<NpcProgram> parse(CompoundTag tag, int targetId, ServerPlayer player) {
         try {
             return Optional.of(NpcProgram.load(tag));
         } catch (RuntimeException e) {
             NpcAssembler.LOGGER.warn("Invalid NPC program from {}", player.getName().getString(), e);
             player.sendSystemMessage(Component.translatable(SAVE_FAILED, String.valueOf(e.getMessage())));
-            report(player, npc.getId(), SAVE_FAILED, String.valueOf(e.getMessage()));
+            report(player, targetId, SAVE_FAILED, String.valueOf(e.getMessage()));
             return Optional.empty();
         }
     }

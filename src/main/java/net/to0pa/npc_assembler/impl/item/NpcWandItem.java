@@ -138,7 +138,7 @@ public class NpcWandItem extends Item {
         WandMode mode = mode(context.getItemInHand());
         if (mode == WandMode.NARRATORS) {
             if (!context.getLevel().isClientSide && context.getPlayer() instanceof ServerPlayer player) {
-                DialogManager.openNarrators(player, "");
+                DialogManager.openNarrators(player);
             }
             return context.getLevel().isClientSide ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
@@ -213,7 +213,7 @@ public class NpcWandItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (mode(stack) == WandMode.NARRATORS) {
             if (player instanceof ServerPlayer serverPlayer) {
-                DialogManager.openNarrators(serverPlayer, "");
+                DialogManager.openNarrators(serverPlayer);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }

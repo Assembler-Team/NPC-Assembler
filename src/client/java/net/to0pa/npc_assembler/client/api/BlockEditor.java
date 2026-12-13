@@ -41,14 +41,25 @@ public interface BlockEditor<B extends Program> {
         return theme.blockSubtext;
     }
 
-    default String summary(B block, NpcProgram program) {
+    /**
+     * Short summary shown next to the block's title (or inside a value block).
+     *
+     * @param block the block being rendered
+     * @param program the owning program, or null when rendering a standalone value block
+     * @return the summary text
+     */
+    default String summary(B block, @Nullable NpcProgram program) {
         return "";
     }
 
     /**
      * True to draw the summary in the warning color (for example a missing target).
+     *
+     * @param block the block being rendered
+     * @param program the owning program, or null when rendering a standalone value block
+     * @return true when the summary should use the warning color
      */
-    default boolean warning(B block, NpcProgram program) {
+    default boolean warning(B block, @Nullable NpcProgram program) {
         return false;
     }
 

@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.impl.util.RichText;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -22,9 +23,9 @@ public interface BlockContext {
     ServerPlayer player();
 
     /**
-     * The NPC, or null when the program is tested from the editor without one.
+     * The NPC, or null for a narrator or when tested from the editor without an entity.
      */
-    Entity npc();
+    @Nullable Entity npc();
 
     /**
      * The NPC, or the player when there is no NPC: where effects (sounds, particles, ...) come from.

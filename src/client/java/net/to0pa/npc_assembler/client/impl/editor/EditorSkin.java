@@ -22,7 +22,9 @@ import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
 import org.joml.Vector3f;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.*;
 
@@ -84,18 +86,13 @@ public final class EditorSkin {
      */
     public static final ResourceLocation DISCORD = tex("discord");
     public static final int DISCORD_SIZE = 16;
-    private static final java.util.Map<ResourceLocation, Optional<ResourceLocation>> CATEGORY_ICONS = new java.util.HashMap<>();
+    private static final Map<ResourceLocation, Optional<ResourceLocation>> CATEGORY_ICONS = new HashMap<>();
 
-    public static @org.jspecify.annotations.Nullable ResourceLocation categoryIcon(ResourceLocation categoryId) {
+    public static Optional<ResourceLocation> categoryIcon(ResourceLocation categoryId) {
         return CATEGORY_ICONS.computeIfAbsent(categoryId, id -> {
-            String path = "textures/gui/editor/ui/category_" + id.getPath() + ".png";
-            //? if >=1.21 {
-            ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path);
-            //?} else {
-            /*ResourceLocation texture = new ResourceLocation(id.getNamespace(), path);
-             *///?}
+            ResourceLocation texture = id.withPath("textures/gui/editor/ui/category_" + id.getPath() + ".png");
             return Minecraft.getInstance().getResourceManager().getResource(texture).map(resource -> texture);
-        }).orElse(null);
+        });
     }
 
     /**
@@ -104,6 +101,7 @@ public final class EditorSkin {
     public static void clearCategoryIcons() {
         CATEGORY_ICONS.clear();
     }
+
     /**
      * The font of the palette and settings panel titles: assets/npc_assembler/font/title.json (Minecraft Ten
      * from font/minecraft_ten.ttf, falling back to the normal font while that file is missing).

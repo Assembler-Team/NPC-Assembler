@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.impl.network.NpcPacket;
 import net.to0pa.npc_assembler.impl.network.PacketRegistry;
+import net.to0pa.npc_assembler.impl.server.Narrators;
 import net.to0pa.npc_assembler.impl.server.ServerPacketHandler;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -15,12 +16,12 @@ import org.jetbrains.annotations.ApiStatus;
 public record ServerboundProgram(boolean test, int entityId, String narrator, byte[] data) implements NpcPacket {
     public static final int MAX_DATA_SIZE = 4 << 20;
     // the data plus room for the other fields
-    private static final int MAX_PACKET_SIZE = MAX_DATA_SIZE + 16 + 3 * 64;
+    private static final int MAX_PACKET_SIZE = MAX_DATA_SIZE + 16 + 3 * Narrators.MAX_WIRE_ID_LENGTH;
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ServerboundProgram> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL, ServerboundProgram::test,
             ByteBufCodecs.VAR_INT, ServerboundProgram::entityId,
-            ByteBufCodecs.stringUtf8(64), ServerboundProgram::narrator,
+            ByteBufCodecs.stringUtf8(Narrators.MAX_WIRE_ID_LENGTH), ServerboundProgram::narrator,
             ByteBufCodecs.byteArray(MAX_DATA_SIZE), ServerboundProgram::data,
             ServerboundProgram::new);
     public static final CustomPacketPayload.Type<ServerboundProgram> TYPE = PacketRegistry.registerLargeServerbound(ServerboundProgram.class,

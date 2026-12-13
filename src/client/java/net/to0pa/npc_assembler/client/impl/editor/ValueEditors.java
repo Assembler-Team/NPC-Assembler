@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.NpcAssembler;
+import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.client.api.BlockEditor;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
@@ -325,11 +326,6 @@ final class ValueEditors {
             }
 
             @Override
-            public boolean warning(DataValue block, NpcProgram program) {
-                return !block.isValid();
-            }
-
-            @Override
             public void buildPanel(BlockPanel panel, DataValue block) {
                 // changing what it returns pops it out of a hole that takes another type (EditorScreen.markEdited)
                 panel.choice("npc_assembler.editor.data_value_returns", List.of(DataValue.Returns.values()), block.returns,
@@ -337,7 +333,7 @@ final class ValueEditors {
                             block.returns = value;
                             panel.rebuild();
                         });
-                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
+                TargetChoice.build(panel, block);
                 panel.external(DataValue.PATH_SETTING.key());
                 panel.textField("npc_assembler.editor.edit_data_path", block.path, EditData.MAX_PATH_LENGTH, value -> block.path = value);
                 if (block.returns == DataValue.Returns.LOGIC) {
@@ -360,13 +356,13 @@ final class ValueEditors {
         // "Entity position": one coordinate of the NPC's or player's block. Skin: the Number value's red texture.
         BlockEditors.register(BlockKinds.ENTITY_POSITION_VALUE, new BlockEditor<EntityPositionValue>() {
             @Override
-            public ResourceLocation texture(net.to0pa.npc_assembler.api.block.BlockKind kind) {
+            public ResourceLocation texture(BlockKind kind) {
                 return BlockEditors.texture(BlockKinds.NUMBER_VALUE);
             }
 
             @Override
             public String summary(EntityPositionValue block, NpcProgram program) {
-                String who = Component.translatable(TargetChoice.whoKey(block.target)).getString();
+                String who = DataCondition.whoName(block.target);
                 EntityPositionValue.Coordinate shown = block.coordinate;
                 if (shown == EntityPositionValue.Coordinate.AUTO) {
                     // in a position hole: the coordinate it gives there
@@ -383,7 +379,7 @@ final class ValueEditors {
 
             @Override
             public void buildPanel(BlockPanel panel, EntityPositionValue block) {
-                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
+                TargetChoice.build(panel, block);
                 // Auto only where it has a coordinate to give: loose, or in an x / y / z hole of a position
                 EntityPositionValue.Hole hole = Minecraft.getInstance().screen instanceof EditorScreen editor
                         ? EntityPositionValue.holeOf(editor.program(), block) : null;
@@ -414,13 +410,8 @@ final class ValueEditors {
             }
 
             @Override
-            public boolean warning(ScoreboardValue block, NpcProgram program) {
-                return !block.isValid();
-            }
-
-            @Override
             public void buildPanel(BlockPanel panel, ScoreboardValue block) {
-                TargetChoice.build(panel, block, block.target, value -> block.target = value, block.uuid, value -> block.uuid = value);
+                TargetChoice.build(panel, block);
                 panel.external(ScoreboardValue.OBJECTIVE_SETTING.key());
                 panel.textField("npc_assembler.editor.scoreboard_objective", block.objective, Scoreboards.MAX_OBJECTIVE_LENGTH,
                         value -> block.objective = value);

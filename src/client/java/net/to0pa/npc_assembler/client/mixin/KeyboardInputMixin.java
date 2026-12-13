@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @ApiStatus.Internal
 @MixinEnvironment(type = MixinEnvironment.Env.CLIENT)
 @Mixin(KeyboardInput.class)
-public abstract class KeyboardInputMixin {
+abstract class KeyboardInputMixin extends Input {
     @Inject(method = "tick", at = @At("TAIL"))
     private void npc_assembler$blockInput(CallbackInfo ci) {
         // while choosing a position in the editor the keys fly the camera, so the player must not react to them
@@ -23,16 +23,15 @@ public abstract class KeyboardInputMixin {
         if (!picking && !ClientDialog.isActive()) {
             return;
         }
-        Input input = (Input) (Object) this;
-        input.shiftKeyDown = false;
+        shiftKeyDown = false;
         if (picking || ClientDialog.shouldFreeze()) {
-            input.jumping = false;
-            input.up = false;
-            input.down = false;
-            input.left = false;
-            input.right = false;
-            input.forwardImpulse = 0.0F;
-            input.leftImpulse = 0.0F;
+            jumping = false;
+            up = false;
+            down = false;
+            left = false;
+            right = false;
+            forwardImpulse = 0.0F;
+            leftImpulse = 0.0F;
         }
     }
 }

@@ -384,7 +384,8 @@ final class ValueCompiler {
         Expr path = setting(block, DataValue.PATH_SETTING, Expr.constant(block.path));
         return switch (block.returns) {
             case LOGIC -> Expr.host("npc_assembler:data.test", entity, path,
-                    Expr.constant(block.check.getSerializedName()), setting(block, DataValue.VALUE_SETTING, Expr.constant(block.value)));
+                    Expr.constant(block.check.getSerializedName()),
+                    block.check.needsValue() ? setting(block, DataValue.VALUE_SETTING, Expr.constant(block.value)) : Expr.constant(""));
             case NUMBER -> Expr.host("npc_assembler:data.number", entity, path);
             case TEXT -> Expr.host("npc_assembler:data.text", entity, path);
         };

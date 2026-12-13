@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.block;
 
-import net.minecraft.server.MinecraftServer;
 import com.mojang.serialization.Codec;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
@@ -151,10 +151,7 @@ public final class ScoreboardModify extends Program implements TargetHolder {
 
     @Override
     protected void write(ValueOutput output) {
-        output.store("target", DataCondition.Target.CODEC, target);
-        if (target == DataCondition.Target.UUID && !uuid.isEmpty()) {
-            output.putString("uuid", uuid);
-        }
+        DataCondition.writeTarget(output, target, DataCondition.Target.PLAYER, uuid);
         output.putString("objective", objective);
         output.store("operation", Operation.CODEC, operation);
         if (operation.needsAmount()) {

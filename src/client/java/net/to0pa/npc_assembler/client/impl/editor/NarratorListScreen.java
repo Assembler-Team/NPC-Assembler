@@ -18,6 +18,7 @@ import net.to0pa.npc_assembler.impl.server.Narrators;
 import net.to0pa.npc_assembler.impl.server.NpcCommand;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
@@ -46,9 +47,10 @@ public final class NarratorListScreen extends Screen {
     private boolean adding;
     private String typed = "";
     // the delete warning or the rename box, over the screen
-    private Popup popup;
-    private EditBox idField;
-    private Button create;
+    private @Nullable Popup popup;
+    private @Nullable EditBox idField;
+    private @Nullable Button create;
+    private List<FormattedCharSequence> subtitleLines = List.of();
     private int left;
     private int top;
     private int panelH;
@@ -75,15 +77,16 @@ public final class NarratorListScreen extends Screen {
         rebuildWidgets();
     }
 
-    private List<FormattedCharSequence> subtitle() {
-        // the command in blue
-        Component command = Component.literal("/npc " + NpcCommand.NARRATOR_LITERAL + " \"chat ID\"").withStyle(ChatFormatting.BLUE);
+    private List<FormattedCharSequence> buildSubtitle() {
+        // the command in blue (one-word id without quotes, matching Brigadier's word() argument)
+        Component command = Component.literal("/npc " + NpcCommand.NARRATOR_LITERAL + " <id>").withStyle(ChatFormatting.BLUE);
         return font.split(Component.translatable("npc_assembler.narrators.subtitle", command), PANEL_W - PAD * 2);
     }
 
     @Override
     protected void init() {
-        int headerH = Math.round(9 * EditorSkin.TITLE_SCALE) + 6 + subtitle().size() * font.lineHeight + 8;
+        subtitleLines = buildSubtitle();
+        int headerH = Math.round(9 * EditorSkin.TITLE_SCALE) + 6 + subtitleLines.size() * font.lineHeight + 8;
         int addH = BUTTON_H + (!problem.isEmpty() ? font.lineHeight + 3 : 0) + 8;
         int rowsH = Math.max(ROW_H, ids.size() * (ROW_H + ROW_GAP) - ROW_GAP);
         int fixed = PAD + headerH + addH + PAD;
@@ -121,6 +124,7 @@ public final class NarratorListScreen extends Screen {
             addRenderableWidget(new EditorSkin.SkinnedButton("button_blue", left + PAD, addY - 1, PANEL_W - PAD * 2, BUTTON_H + 2,
                     Component.translatable("npc_assembler.narrators.add"), button -> {
                         adding = true;
+                        problem = "";
                         rebuildWidgets();
                     }));
         }
@@ -150,7 +154,7 @@ public final class NarratorListScreen extends Screen {
     private void askRename(String id) {
         Popup ask = Popup.of(Component.translatable("npc_assembler.narrators.rename")).input(id, Narrators.MAX_ID_LENGTH);
         ask.button(Component.translatable("npc_assembler.editor.pin_rename_confirm"), () -> {
-                    String newId = ask.text().strip();
+                    String newId = ask.text().trim();
                     if (!newId.equals(id)) {
                         ClientPacketDistributor.sendToServer(new ServerboundNarrator(ServerboundNarrator.Action.RENAME, id, newId));
                     }
@@ -175,13 +179,13 @@ public final class NarratorListScreen extends Screen {
         return listTop + index * (ROW_H + ROW_GAP) - (int) Math.round(scroll);
     }
 
-    private int rowAt(double mx, double my) {
-        if (mx < left + PAD || mx >= left + PANEL_W - PAD || my < listTop || my >= listTop + listH) {
+    private int rowAt(double mouseX, double mouseY) {
+        if (mouseX < left + PAD || mouseX >= left + PANEL_W - PAD || mouseY < listTop || mouseY >= listTop + listH) {
             return -1;
         }
         for (int i = 0; i < ids.size(); i++) {
             int y = rowY(i);
-            if (my >= y && my < y + ROW_H) {
+            if (mouseY >= y && mouseY < y + ROW_H) {
                 return i;
             }
         }
@@ -196,17 +200,17 @@ public final class NarratorListScreen extends Screen {
         return deleteX() - ICON_GAP - ICON;
     }
 
-    private boolean onIcon(int iconX, int index, double mx, double my) {
+    private boolean onIcon(int iconX, int index, double mouseX, double mouseY) {
         int y = rowY(index) + (ROW_H - ICON) / 2;
-        return mx >= iconX && mx < iconX + ICON && my >= y && my < y + ICON;
+        return mouseX >= iconX && mouseX < iconX + ICON && mouseY >= y && mouseY < y + ICON;
     }
 
-    private boolean onDelete(int index, double mx, double my) {
-        return onIcon(deleteX(), index, mx, my);
+    private boolean onDelete(int index, double mouseX, double mouseY) {
+        return onIcon(deleteX(), index, mouseX, mouseY);
     }
 
-    private boolean onRename(int index, double mx, double my) {
-        return onIcon(renameX(), index, mx, my);
+    private boolean onRename(int index, double mouseX, double mouseY) {
+        return onIcon(renameX(), index, mouseX, mouseY);
     }
 
     @Override
@@ -226,7 +230,7 @@ public final class NarratorListScreen extends Screen {
         int y = top + PAD;
         EditorSkin.drawTitle(graphics, font, title, left + PAD, y, theme.panelText);
         y += Math.round(9 * EditorSkin.TITLE_SCALE) + 6;
-        for (FormattedCharSequence line : subtitle()) {
+        for (FormattedCharSequence line : subtitleLines) {
             graphics.drawString(font, line, left + PAD, y, theme.panelText, false);
             y += font.lineHeight;
         }
@@ -303,23 +307,39 @@ public final class NarratorListScreen extends Screen {
     //?}
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (popup != null) {
-            return popup.mouseClicked(mx, my, button);
+            return popup.mouseClicked(mouseX, mouseY, button);
         }
-        int index = rowAt(mx, my);
+        int index = rowAt(mouseX, mouseY);
         if (index >= 0 && button == 0) {
             String id = ids.get(index);
-            if (onDelete(index, mx, my)) {
+            if (onDelete(index, mouseX, mouseY)) {
                 askDelete(id);
-            } else if (onRename(index, mx, my)) {
+            } else if (onRename(index, mouseX, mouseY)) {
                 askRename(id);
             } else {
                 ClientPacketDistributor.sendToServer(new ServerboundNarrator(ServerboundNarrator.Action.EDIT, id));
             }
             return true;
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (popup != null) {
+            return popup.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (popup != null) {
+            return popup.mouseReleased(mouseX, mouseY, button);
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
@@ -353,6 +373,9 @@ public final class NarratorListScreen extends Screen {
     *///?}
 
     private boolean scrollList(double amount) {
+        if (popup != null) {
+            return true;
+        }
         targetScroll = Mth.clamp(targetScroll - Math.signum(amount) * (ROW_H + ROW_GAP), 0, maxScroll());
         return true;
     }

@@ -26,8 +26,22 @@ public interface BlockCompiler {
      * The value of a setting of this block: from the value block in its hole when it is external, else {@code own}.
      * The setting's type must hold numbers, texts, true/false, items or blocks, or be made with
      * {@link ValueType#saved}.
+     *
+     * @param setting the external setting to read
+     * @param own the fallback value when the hole is empty or yields no value
+     * @return the compiled value
      */
     <T> ProgramValue setting(ExternalSetting<T> setting, T own);
+
+    /**
+     * The value of a setting of this block from the value block in its hole, or no value ({@code null} in a
+     * {@link ProgramFunction}) when the hole is empty or yields none. Use this for runtime-only {@link ValueType}s
+     * (such as {@link ValueType#ENTITY} or an unsaved addon host type) that have no serialized default value.
+     *
+     * @param setting the external setting to read
+     * @return the compiled value, or no value when unset
+     */
+    ProgramValue setting(ExternalSetting<?> setting);
 
     ProgramValue number(double number);
 

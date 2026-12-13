@@ -1,12 +1,19 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
-import net.to0pa.npc_assembler.api.value.ItemSpec;
-import net.to0pa.npc_assembler.api.value.ValueType;
+import net.minecraft.resources.ResourceLocation;
+import net.to0pa.npc_assembler.api.block.BlockCompiler;
+import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.block.ProgramValue;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import net.to0pa.npc_assembler.api.function.FunctionResult;
+import net.to0pa.npc_assembler.api.function.ProgramFunction;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ValueType;
+import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import net.to0pa.npc_assembler.impl.block.*;
 import net.to0pa.npc_assembler.impl.vm.Op;
 import net.to0pa.npc_assembler.impl.vm.Vm;
@@ -524,5 +531,110 @@ class ProgramCompilerTest {
                 new PlaceBlock(null, 0, 0, 0, item),
                 new DestroyBlock(null, 0, 0, 0, DestroyBlock.Speed.SURVIVAL),
                 new WorldInteraction(null, 0, 0, 0, WorldInteraction.Click.RIGHT)));
+    }
+
+    @Test
+    void addonRuntimeHostTypePassesThroughOptionalSettingHole() {
+        record Creature(String name) {}
+
+        ValueType<Creature> creatureType = new ValueType<>("test:creature");
+        ExternalSetting<Creature> hole = new ExternalSetting<>("creature", "test.creature", creatureType);
+        List<String> observed = new ArrayList<>();
+
+        ProgramFunction makeCreature = ProgramFunction
+                .builder(ResourceLocation.tryParse("npc_assembler:test_make_creature"))
+                .description("Test helper that creates a runtime creature host value.")
+                .param(ValueType.TEXT)
+                .register((context, args) -> FunctionResult.value(creatureType, new Creature(args.text(0))));
+        ProgramFunction inspectCreature = ProgramFunction
+                .builder(ResourceLocation.tryParse("npc_assembler:test_inspect_creature"))
+                .description("Test helper that records a runtime creature host value.")
+                .param(creatureType)
+                .register((context, args) -> {
+                    Creature creature = args.value(0, creatureType);
+                    observed.add(creature == null ? "none" : creature.name());
+                    return FunctionResult.none();
+                });
+
+        ValueBlock<Creature> producer = new ValueBlock<>(null) {
+            @Override
+            public ValueType<Creature> valueType() {
+                return creatureType;
+            }
+
+            @Override
+            public ProgramValue compileValue(BlockCompiler compiler) {
+                return compiler.call(makeCreature, compiler.text("pikachu"));
+            }
+
+            @Override
+            public BlockKind kind() {
+                return null;
+            }
+
+            @Override
+            protected void write(ValueOutput output) {}
+
+            @Override
+            public ValueBlock<Creature> copy() {
+                return this;
+            }
+        };
+
+        Program filledConsumer = new Program(null) {
+            @Override
+            public List<ExternalSetting<?>> externalSettings() {
+                return List.of(hole);
+            }
+
+            @Override
+            public void compile(BlockCompiler compiler) {
+                compiler.call(inspectCreature, compiler.setting(hole));
+            }
+
+            @Override
+            public BlockKind kind() {
+                return null;
+            }
+
+            @Override
+            protected void write(ValueOutput output) {}
+
+            @Override
+            public Program copy() {
+                return this;
+            }
+        };
+        filledConsumer.setInput(hole.key(), producer);
+
+        Program emptyConsumer = new Program(null) {
+            @Override
+            public List<ExternalSetting<?>> externalSettings() {
+                return List.of(hole);
+            }
+
+            @Override
+            public void compile(BlockCompiler compiler) {
+                compiler.call(inspectCreature, compiler.setting(hole));
+            }
+
+            @Override
+            public BlockKind kind() {
+                return null;
+            }
+
+            @Override
+            protected void write(ValueOutput output) {}
+
+            @Override
+            public Program copy() {
+                return this;
+            }
+        };
+        emptyConsumer.setExternal(hole.key(), true);
+
+        new FakeSession().start(program(filledConsumer, emptyConsumer));
+
+        assertEquals(List.of("pikachu", "none"), observed);
     }
 }

@@ -15,6 +15,7 @@ import net.to0pa.npc_assembler.api.bytecode.HostConstant;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -73,7 +74,16 @@ final class AddonCompiler implements BlockCompiler {
 
     @Override
     public <T> ProgramValue setting(ExternalSetting<T> setting, T own) {
+        Objects.requireNonNull(setting, "setting");
+
         return emit(ValueCompiler.setting(block, setting, position, constant(setting.type(), own)));
+    }
+
+    @Override
+    public ProgramValue setting(ExternalSetting<?> setting) {
+        Objects.requireNonNull(setting, "setting");
+
+        return emit(ValueCompiler.setting(block, setting, position, Expr.constant(null)));
     }
 
     private <T> Expr constant(ValueType<T> type, T own) {

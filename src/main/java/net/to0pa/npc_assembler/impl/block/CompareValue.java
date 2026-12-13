@@ -2,8 +2,8 @@ package net.to0pa.npc_assembler.impl.block;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.util.StringRepresentable;
-import net.to0pa.npc_assembler.api.BlockKind;
-import net.to0pa.npc_assembler.api.ValueType;
+import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;

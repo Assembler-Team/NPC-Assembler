@@ -25,7 +25,7 @@ import org.jetbrains.annotations.ApiStatus;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
 import java.util.Optional;
 
 @ApiStatus.Internal

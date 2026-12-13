@@ -1,5 +1,6 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.block;
 
+import net.to0pa.npc_assembler.api.NpcAssemblerRegistries;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.NpcAssembler;

@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundProgramError;
 import net.to0pa.npc_assembler.impl.backport.mannequin.Mannequin;
 import net.to0pa.npc_assembler.impl.block.Equipment;

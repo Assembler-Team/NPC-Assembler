@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.block;
 
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import net.minecraft.core.HolderLookup;

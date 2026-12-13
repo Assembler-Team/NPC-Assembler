@@ -6,7 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import net.to0pa.npc_assembler.NpcAssembler;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

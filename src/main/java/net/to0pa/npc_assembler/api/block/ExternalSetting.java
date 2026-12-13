@@ -1,5 +1,6 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.block;
 
+import net.to0pa.npc_assembler.api.value.ValueType;
 import net.minecraft.core.Direction;
 import org.jspecify.annotations.Nullable;
 

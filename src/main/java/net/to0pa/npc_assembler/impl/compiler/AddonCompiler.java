@@ -2,16 +2,16 @@ package net.to0pa.npc_assembler.impl.compiler;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.core.Direction;
-import net.to0pa.npc_assembler.api.BlockCompiler;
-import net.to0pa.npc_assembler.api.ExternalSetting;
-import net.to0pa.npc_assembler.api.ItemSpec;
-import net.to0pa.npc_assembler.api.Program;
-import net.to0pa.npc_assembler.api.ProgramFunction;
-import net.to0pa.npc_assembler.api.ProgramValue;
-import net.to0pa.npc_assembler.api.ValueType;
+import net.to0pa.npc_assembler.api.block.BlockCompiler;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
+import net.to0pa.npc_assembler.api.block.Program;
+import net.to0pa.npc_assembler.api.function.ProgramFunction;
+import net.to0pa.npc_assembler.api.block.ProgramValue;
+import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
-import net.to0pa.npc_assembler.api.HostConstant;
+import net.to0pa.npc_assembler.api.bytecode.HostConstant;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

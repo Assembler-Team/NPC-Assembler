@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.api.NpcMemory;
+import net.to0pa.npc_assembler.api.runtime.NpcMemory;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.server.MemoryStore;
 import net.to0pa.npc_assembler.impl.vm.HostObject;

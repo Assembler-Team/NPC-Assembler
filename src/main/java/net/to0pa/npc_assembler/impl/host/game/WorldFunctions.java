@@ -19,7 +19,7 @@ import java.util.function.BooleanSupplier;
 
 import static net.to0pa.npc_assembler.impl.host.game.Functions.function;
 import java.util.Optional;
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 
 /**
  * The NPC acting on a block. Each call ends with: whether the NPC turns and swings, whether it is all undone once

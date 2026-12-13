@@ -2,10 +2,10 @@ package net.to0pa.npc_assembler.impl.npc;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.to0pa.npc_assembler.api.NpcProgram;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
-import net.to0pa.npc_assembler.api.BytecodeModule;
-import net.to0pa.npc_assembler.api.ModuleException;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import net.to0pa.npc_assembler.api.bytecode.ModuleException;
 import net.to0pa.npc_assembler.impl.vm.asm.Assembler;
 import org.junit.jupiter.api.Test;
 

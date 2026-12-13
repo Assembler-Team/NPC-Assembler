@@ -1,5 +1,7 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.value;
 
+import net.to0pa.npc_assembler.api.block.BlockKind;
+import net.to0pa.npc_assembler.api.block.ValueBlock;
 import com.mojang.serialization.Codec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;

@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.host.game;
 
-import net.to0pa.npc_assembler.api.FunctionResult;
+import net.to0pa.npc_assembler.api.function.FunctionResult;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;

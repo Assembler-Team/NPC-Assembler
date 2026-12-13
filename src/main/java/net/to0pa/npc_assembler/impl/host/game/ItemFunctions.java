@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.host.game;
 
 import net.to0pa.npc_assembler.impl.block.CompareSlotValue;
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.host.ItemObject;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;

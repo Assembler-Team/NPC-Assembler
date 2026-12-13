@@ -6,7 +6,7 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.NpcAssembler;
-import net.to0pa.npc_assembler.api.BlockKind;
+import net.to0pa.npc_assembler.api.block.BlockKind;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.io.IOException;

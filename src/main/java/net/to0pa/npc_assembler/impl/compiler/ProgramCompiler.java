@@ -1,11 +1,11 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.api.BlockOutput;
-import net.to0pa.npc_assembler.api.ExternalSetting;
-import net.to0pa.npc_assembler.api.NpcProgram;
-import net.to0pa.npc_assembler.api.Program;
+import net.to0pa.npc_assembler.api.block.BlockOutput;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
+import net.to0pa.npc_assembler.api.block.NpcProgram;
+import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.impl.block.*;
-import net.to0pa.npc_assembler.api.BytecodeModule;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
 import net.to0pa.npc_assembler.impl.vm.Op;
 import org.jetbrains.annotations.ApiStatus;
 

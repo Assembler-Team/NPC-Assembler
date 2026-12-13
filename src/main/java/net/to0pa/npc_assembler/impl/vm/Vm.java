@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.vm;
 
-import net.to0pa.npc_assembler.api.BytecodeModule;
+import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
 import net.to0pa.npc_assembler.impl.vm.host.HostFunction;
 import net.to0pa.npc_assembler.impl.vm.host.HostResult;
 import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;

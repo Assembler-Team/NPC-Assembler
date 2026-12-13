@@ -1,4 +1,4 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.bytecode;
 
 import java.util.List;
 import java.util.Map;

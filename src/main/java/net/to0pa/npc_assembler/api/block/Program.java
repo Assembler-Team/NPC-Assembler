@@ -1,5 +1,6 @@
-package net.to0pa.npc_assembler.api;
+package net.to0pa.npc_assembler.api.block;
 
+import net.to0pa.npc_assembler.api.function.ProgramFunction;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.*;
 import net.minecraft.core.HolderLookup;

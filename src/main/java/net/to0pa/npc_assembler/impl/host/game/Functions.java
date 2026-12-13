@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.host.game;
 
 import net.minecraft.world.entity.Entity;
-import net.to0pa.npc_assembler.api.ItemSpec;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
 import net.to0pa.npc_assembler.impl.host.EntityObject;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;

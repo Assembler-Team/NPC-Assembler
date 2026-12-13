@@ -1,8 +1,8 @@
 package net.to0pa.npc_assembler.impl.block;
 
 import net.minecraft.network.chat.Component;
-import net.to0pa.npc_assembler.api.ExternalSetting;
-import net.to0pa.npc_assembler.api.ValueBlock;
+import net.to0pa.npc_assembler.api.block.ExternalSetting;
+import net.to0pa.npc_assembler.api.block.ValueBlock;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

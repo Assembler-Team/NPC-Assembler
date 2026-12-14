@@ -104,11 +104,15 @@ dependencies {
         "fabric-data-attachment-api-v1"
     )
 
-    modLocalRuntime("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"] as String}")
+    modLocalRuntime("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
     compileOnly("org.jspecify:jspecify:1.0.0")
 
+    // pure Java bytecode VM & assembler, bundled in the jar
+    implementation(project(":npcasm"))
+    include(project(":npcasm"))
+
     // the config library, bundled in the jar
-    include(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"] as String}")!!)
+    include(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")

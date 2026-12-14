@@ -13,11 +13,11 @@ import net.to0pa.npc_assembler.impl.host.MinecraftHost;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.ProgramRun;
 import net.to0pa.npc_assembler.impl.server.MemoryStore;
-import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
-import net.to0pa.npc_assembler.impl.vm.Vm;
-import net.to0pa.npc_assembler.impl.vm.host.Effect;
-import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
+import com.macuguita.npcasm.BytecodeModule;
+import com.macuguita.npcasm.Vm;
+import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.HostRegistry;
+import com.macuguita.npcasm.host.LinkedModule;
 
 import java.util.ArrayList;
 import java.util.HashMap;

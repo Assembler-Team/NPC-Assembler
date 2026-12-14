@@ -6,12 +6,12 @@ import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.host.ItemObject;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.Suspension;
-import net.to0pa.npc_assembler.impl.vm.ValueList;
-import net.to0pa.npc_assembler.impl.vm.VmFault;
-import net.to0pa.npc_assembler.impl.vm.host.Effect;
-import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.impl.vm.host.HostResult;
-import net.to0pa.npc_assembler.impl.vm.host.Type;
+import com.macuguita.npcasm.ValueList;
+import com.macuguita.npcasm.VmFault;
+import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.HostRegistry;
+import com.macuguita.npcasm.host.HostResult;
+import com.macuguita.npcasm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;

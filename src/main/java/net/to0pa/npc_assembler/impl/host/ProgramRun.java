@@ -1,10 +1,10 @@
 package net.to0pa.npc_assembler.impl.host;
 
-import net.to0pa.npc_assembler.impl.vm.TickBudget;
-import net.to0pa.npc_assembler.impl.vm.Vm;
-import net.to0pa.npc_assembler.impl.vm.VmError;
-import net.to0pa.npc_assembler.impl.vm.host.HostResult;
-import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
+import com.macuguita.npcasm.TickBudget;
+import com.macuguita.npcasm.Vm;
+import com.macuguita.npcasm.VmError;
+import com.macuguita.npcasm.host.HostResult;
+import com.macuguita.npcasm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

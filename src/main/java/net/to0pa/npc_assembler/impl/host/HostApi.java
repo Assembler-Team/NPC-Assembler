@@ -5,8 +5,8 @@ import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.to0pa.npc_assembler.impl.vm.host.HostFunction;
-import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
+import com.macuguita.npcasm.host.HostFunction;
+import com.macuguita.npcasm.host.HostRegistry;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Comparator;

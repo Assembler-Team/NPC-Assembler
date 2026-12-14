@@ -8,15 +8,15 @@ import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ProgramValue;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
-import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import com.macuguita.npcasm.BytecodeModule;
 import net.to0pa.npc_assembler.api.function.FunctionResult;
 import net.to0pa.npc_assembler.api.function.ProgramFunction;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import net.to0pa.npc_assembler.impl.block.*;
-import net.to0pa.npc_assembler.impl.vm.Op;
-import net.to0pa.npc_assembler.impl.vm.Vm;
+import com.macuguita.npcasm.Op;
+import com.macuguita.npcasm.Vm;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

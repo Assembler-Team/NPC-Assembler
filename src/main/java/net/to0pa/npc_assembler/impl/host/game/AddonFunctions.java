@@ -24,10 +24,10 @@ import net.to0pa.npc_assembler.impl.host.HostContext;
 import net.to0pa.npc_assembler.impl.host.MinecraftHost;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.Suspension;
-import net.to0pa.npc_assembler.impl.vm.host.Effect;
-import net.to0pa.npc_assembler.impl.vm.host.HostFunction;
-import net.to0pa.npc_assembler.impl.vm.host.HostResult;
-import net.to0pa.npc_assembler.impl.vm.host.Type;
+import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.HostFunction;
+import com.macuguita.npcasm.host.HostResult;
+import com.macuguita.npcasm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;

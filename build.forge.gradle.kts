@@ -27,8 +27,12 @@ dependencies {
     implementation(jarJar("io.github.llamalad7:mixinextras-forge:${sc.properties["deps.mixinextras"]}:slim")!!)
     compileOnly("org.jspecify:jspecify:1.0.0")
 
+    // pure Java bytecode VM & assembler, bundled in the jar
+    implementation(project(":npcasm"))
+    jarJar(project(":npcasm"))
+
     // the config library, bundled in the jar
-    val kaleido = "folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"] as String}"
+    val kaleido = "folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}"
     jarJar(implementation(kaleido)!!)
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
@@ -93,7 +97,8 @@ fletchingTable {
 
 // the configuration only exists once legacyForge is enabled above
 dependencies {
-    "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"] as String}")
+    "additionalRuntimeClasspath"(project(":npcasm"))
+    "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
 }
 
 tasks.withType<Test>().configureEach {

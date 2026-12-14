@@ -4,7 +4,7 @@ import folk.sisby.kaleido.api.WrappedConfig;
 import folk.sisby.kaleido.lib.quiltconfig.api.annotations.Comment;
 import folk.sisby.kaleido.lib.quiltconfig.api.annotations.IntegerRange;
 import net.to0pa.npc_assembler.NpcAssembler;
-import net.to0pa.npc_assembler.impl.vm.Limits;
+import com.macuguita.npcasm.Limits;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.nio.file.Path;

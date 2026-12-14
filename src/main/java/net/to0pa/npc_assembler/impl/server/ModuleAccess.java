@@ -9,8 +9,8 @@ import net.to0pa.npc_assembler.impl.host.MinecraftHost;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.npc.NpcBehavior;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
-import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
-import net.to0pa.npc_assembler.impl.vm.asm.Assembler;
+import com.macuguita.npcasm.BytecodeModule;
+import com.macuguita.npcasm.asm.Assembler;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Optional;

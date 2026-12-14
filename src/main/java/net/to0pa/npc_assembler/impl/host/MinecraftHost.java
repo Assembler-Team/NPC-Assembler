@@ -11,9 +11,9 @@ import net.to0pa.npc_assembler.impl.host.game.ItemFunctions;
 import net.to0pa.npc_assembler.impl.host.game.NpcFunctions;
 import net.to0pa.npc_assembler.impl.host.game.VariableFunctions;
 import net.to0pa.npc_assembler.impl.host.game.WorldFunctions;
-import net.to0pa.npc_assembler.impl.vm.HostObject;
-import net.to0pa.npc_assembler.impl.vm.host.HostFunction;
-import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
+import com.macuguita.npcasm.HostObject;
+import com.macuguita.npcasm.host.HostFunction;
+import com.macuguita.npcasm.host.HostRegistry;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

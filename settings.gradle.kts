@@ -62,3 +62,4 @@ gradle.lifecycle.beforeProject {
 }
 
 rootProject.name = "NPC Assembler"
+include("npcasm")

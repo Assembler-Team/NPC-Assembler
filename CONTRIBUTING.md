@@ -51,6 +51,7 @@ build.neoforge.gradle.kts
 src/main/java/net/to0pa/npc_assembler/   shared sources (see "Multiloader architecture" below)
 src/client/java/...          client-only sources, mirroring main: client/api/ + client/impl/ + client/mixin/
 src/main/resources/          fabric.mod.json, META-INF/{mods,neoforge.mods}.toml, mixin configs, pack.mcmeta, assets/, data/
+npcasm/                      pure Java 17 bytecode VM & assembler subproject (com.macuguita.npcasm), jar-in-jar bundled into every loader
 versions/<mc>-<loader>/      one Stonecutter subproject per version+loader; generated sources land in
                              versions/<name>/build/generated/stonecutter/...
 tools/make_placeholders.py   regenerates placeholder textures

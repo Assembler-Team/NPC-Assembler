@@ -21,9 +21,9 @@ import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundCloseDialog;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundShowDialog;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundProgramError;
-import net.to0pa.npc_assembler.impl.vm.Vm;
-import net.to0pa.npc_assembler.impl.vm.VmError;
-import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
+import com.macuguita.npcasm.Vm;
+import com.macuguita.npcasm.VmError;
+import com.macuguita.npcasm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

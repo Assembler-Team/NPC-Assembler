@@ -1,9 +1,9 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
+import com.macuguita.npcasm.BytecodeModule;
 import net.to0pa.npc_assembler.impl.network.Packets;
-import net.to0pa.npc_assembler.impl.vm.Insn;
-import net.to0pa.npc_assembler.impl.vm.Op;
+import com.macuguita.npcasm.Insn;
+import com.macuguita.npcasm.Op;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

@@ -9,9 +9,9 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
-import net.to0pa.npc_assembler.api.bytecode.BytecodeModule;
-import net.to0pa.npc_assembler.api.bytecode.ModuleException;
-import net.to0pa.npc_assembler.impl.vm.asm.Assembler;
+import com.macuguita.npcasm.BytecodeModule;
+import com.macuguita.npcasm.ModuleException;
+import com.macuguita.npcasm.asm.Assembler;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

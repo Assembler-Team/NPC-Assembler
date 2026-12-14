@@ -7,14 +7,14 @@ import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ProgramValue;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
-import net.to0pa.npc_assembler.api.bytecode.HostConstant;
+import com.macuguita.npcasm.HostConstant;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.block.*;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
 import net.to0pa.npc_assembler.impl.util.RichText;
-import net.to0pa.npc_assembler.impl.vm.Op;
+import com.macuguita.npcasm.Op;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

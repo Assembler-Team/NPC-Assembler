@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.impl.host.game;
 
-import net.to0pa.npc_assembler.impl.vm.HostObject;
+import com.macuguita.npcasm.HostObject;
 import org.jetbrains.annotations.ApiStatus;
 
 /**

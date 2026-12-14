@@ -6,7 +6,7 @@ import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
-import net.to0pa.npc_assembler.impl.vm.Values;
+import com.macuguita.npcasm.Values;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

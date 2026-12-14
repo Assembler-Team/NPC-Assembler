@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.host;
 
 import net.to0pa.npc_assembler.api.runtime.NpcMemory;
-import net.to0pa.npc_assembler.impl.vm.HostObject;
+import com.macuguita.npcasm.HostObject;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

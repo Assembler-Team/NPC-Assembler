@@ -16,7 +16,7 @@ import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import net.to0pa.npc_assembler.impl.block.Dialog;
 import net.to0pa.npc_assembler.impl.block.ShortcutKey;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
-import net.to0pa.npc_assembler.impl.vm.Vm;
+import com.macuguita.npcasm.Vm;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

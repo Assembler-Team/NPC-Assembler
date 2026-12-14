@@ -1,12 +1,12 @@
 package net.to0pa.npc_assembler.impl.host;
 
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
-import net.to0pa.npc_assembler.impl.vm.Limits;
-import net.to0pa.npc_assembler.impl.vm.Vm;
-import net.to0pa.npc_assembler.impl.vm.asm.Assembler;
-import net.to0pa.npc_assembler.impl.vm.host.Effect;
-import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
-import net.to0pa.npc_assembler.impl.vm.VmFault;
+import com.macuguita.npcasm.Limits;
+import com.macuguita.npcasm.Vm;
+import com.macuguita.npcasm.asm.Assembler;
+import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.LinkedModule;
+import com.macuguita.npcasm.VmFault;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

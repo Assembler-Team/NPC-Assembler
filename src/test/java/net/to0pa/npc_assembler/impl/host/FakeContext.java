@@ -3,11 +3,11 @@ package net.to0pa.npc_assembler.impl.host;
 import net.to0pa.npc_assembler.api.runtime.NpcMemory;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.server.MemoryStore;
-import net.to0pa.npc_assembler.impl.vm.HostObject;
-import net.to0pa.npc_assembler.impl.vm.asm.Assembler;
-import net.to0pa.npc_assembler.impl.vm.host.Effect;
-import net.to0pa.npc_assembler.impl.vm.host.HostRegistry;
-import net.to0pa.npc_assembler.impl.vm.host.LinkedModule;
+import com.macuguita.npcasm.HostObject;
+import com.macuguita.npcasm.asm.Assembler;
+import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.HostRegistry;
+import com.macuguita.npcasm.host.LinkedModule;
 
 import java.util.ArrayList;
 import java.util.List;

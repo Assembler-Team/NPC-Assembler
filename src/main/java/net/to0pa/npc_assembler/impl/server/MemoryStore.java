@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.to0pa.npc_assembler.api.runtime.NpcMemory;
-import net.to0pa.npc_assembler.impl.vm.VmFault;
+import com.macuguita.npcasm.VmFault;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

@@ -5,8 +5,8 @@ import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.impl.block.*;
-import net.to0pa.npc_assembler.impl.vm.Limits;
-import net.to0pa.npc_assembler.impl.vm.Op;
+import com.macuguita.npcasm.Limits;
+import com.macuguita.npcasm.Op;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;

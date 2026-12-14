@@ -5,8 +5,8 @@ import net.to0pa.npc_assembler.impl.block.CompareValue;
 import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
-import net.to0pa.npc_assembler.impl.vm.Op;
-import net.to0pa.npc_assembler.impl.vm.Values;
+import com.macuguita.npcasm.Op;
+import com.macuguita.npcasm.Values;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

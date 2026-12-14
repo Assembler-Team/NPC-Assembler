@@ -11,7 +11,7 @@ import net.to0pa.npc_assembler.api.block.ProgramValue;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
-import net.to0pa.npc_assembler.api.bytecode.HostConstant;
+import com.macuguita.npcasm.HostConstant;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

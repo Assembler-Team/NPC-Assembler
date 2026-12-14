@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.impl.server;
 
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
-import net.to0pa.npc_assembler.impl.vm.TickBudget;
+import com.macuguita.npcasm.TickBudget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;

@@ -5,7 +5,7 @@ import net.to0pa.npc_assembler.api.runtime.BlockContext;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.impl.block.Trade;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundItemPopup;
-import net.to0pa.npc_assembler.impl.vm.HostObject;
+import com.macuguita.npcasm.HostObject;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

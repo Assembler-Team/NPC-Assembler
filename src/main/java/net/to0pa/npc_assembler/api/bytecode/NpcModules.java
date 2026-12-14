@@ -3,6 +3,8 @@ package net.to0pa.npc_assembler.api.bytecode;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.impl.server.ModuleAccess;
+import com.macuguita.npcasm.BytecodeModule;
+import com.macuguita.npcasm.ModuleException;
 
 import java.util.Optional;
 

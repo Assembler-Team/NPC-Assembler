@@ -170,7 +170,7 @@ final class EditorLayout {
         return px >= hatX && px < hatX + BLOCK_W && py >= hatY && py < hatY + HAT_H;
     }
 
-    private int layoutList(List<Program> list, int x, int y, boolean targetAtStart) {
+    private void layoutList(List<Program> list, int x, int y, boolean targetAtStart) {
         if (targetAtStart) {
             targets.add(new DropTarget(list, 0, x, y));
         }
@@ -185,7 +185,6 @@ final class EditorLayout {
                 targets.add(new DropTarget(list, i + 1, x, y));
             }
         }
-        return y;
     }
 
     private int layoutBlock(Program block, List<Program> list, int index, int x, int y) {

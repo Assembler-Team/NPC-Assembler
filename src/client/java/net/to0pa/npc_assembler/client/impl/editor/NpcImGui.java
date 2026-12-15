@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
@@ -69,14 +70,18 @@ public final class NpcImGui {
     private static final Map<ResourceLocation, Optional<ResourceLocation>> CATEGORY_ICONS = new HashMap<>();
 
     public static Optional<ResourceLocation> categoryIcon(ResourceLocation categoryId) {
-        return CATEGORY_ICONS.computeIfAbsent(categoryId, id -> {
-            ResourceLocation texture = id.withPath("textures/gui/editor/ui/category_" + id.getPath() + ".png");
-            return Minecraft.getInstance().getResourceManager().getResource(texture).map(resource -> texture);
-        });
+        return CATEGORY_ICONS.computeIfAbsent(categoryId,
+                id -> resolveCategoryIcon(Minecraft.getInstance().getResourceManager(), id));
     }
 
-    public static void clearCategoryIcons() {
+    static Optional<ResourceLocation> resolveCategoryIcon(ResourceManager resources, ResourceLocation categoryId) {
+        ResourceLocation texture = categoryId.withPath("textures/gui/editor/ui/category_" + categoryId.getPath() + ".png");
+        return resources.getResource(texture).map(resource -> texture);
+    }
+
+    static void applyPreloadedCategoryIcons(Map<ResourceLocation, Optional<ResourceLocation>> icons) {
         CATEGORY_ICONS.clear();
+        CATEGORY_ICONS.putAll(icons);
     }
 
     /**

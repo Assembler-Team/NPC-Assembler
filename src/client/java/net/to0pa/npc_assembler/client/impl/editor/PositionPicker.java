@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
@@ -223,13 +224,20 @@ public final class PositionPicker {
             clicked = true;
         }
 
-        while (mc.options.keyPickItem.consumeClick()) {}
-        while (mc.options.keyDrop.consumeClick()) {}
-        while (mc.options.keySwapOffhand.consumeClick()) {}
-        while (mc.options.keyTogglePerspective.consumeClick()) {}
+        drainIgnoredClicks(mc.options.keyPickItem);
+        drainIgnoredClicks(mc.options.keyDrop);
+        drainIgnoredClicks(mc.options.keySwapOffhand);
+        drainIgnoredClicks(mc.options.keyTogglePerspective);
         mc.options.keyAttack.setDown(false);
         mc.options.keyUse.setDown(false);
         return clicked;
+    }
+
+    @SuppressWarnings("StatementWithEmptyBody")
+    private static void drainIgnoredClicks(KeyMapping key) {
+        while (key.consumeClick()) {
+            // discard queued clicks while picking
+        }
     }
 
     /**

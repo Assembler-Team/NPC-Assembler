@@ -30,8 +30,6 @@ public final class SelectedTextures {
     // normal texture -> its selected / multi-selected texture
     private static final Map<ResourceLocation, ResourceLocation> SELECTED = new HashMap<>();
     private static final Map<ResourceLocation, ResourceLocation> SELECTED_BLUE = new HashMap<>();
-    // selected texture -> its normal texture (for Slice .mcmeta lookup)
-    private static final Map<ResourceLocation, ResourceLocation> SOURCE = new HashMap<>();
     // dynamically generated textures owned by us, closed on resource reload so off-heap NativeImages do not leak
     private static final Map<ResourceLocation, DynamicTexture> GENERATED = new HashMap<>();
 
@@ -57,7 +55,6 @@ public final class SelectedTextures {
         if (Minecraft.getInstance().getResourceManager().getResource(candidate).isPresent()
                 || make(tex, candidate, color)) {
             selected = candidate;
-            SOURCE.put(selected, tex);
         } else {
             selected = tex; // unreadable texture: drawn unselected
         }
@@ -71,11 +68,6 @@ public final class SelectedTextures {
         return tex.withPath(base + suffix);
     }
 
-    // The texture a selected texture was made from (for its size and .png.mcmeta), or tex itself.
-    public static ResourceLocation source(ResourceLocation tex) {
-        return SOURCE.getOrDefault(tex, tex);
-    }
-
     // Resource reload: release and close every generated DynamicTexture so normal textures can be re-derived.
     public static void reload(ResourceManager resourceManager) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -87,7 +79,6 @@ public final class SelectedTextures {
             GENERATED.clear();
             SELECTED.clear();
             SELECTED_BLUE.clear();
-            SOURCE.clear();
         });
     }
 

@@ -227,7 +227,7 @@ public final class ClientDialog {
             page++;
             shown = 0;
             pageLength = Integer.MAX_VALUE;
-            playSound(NpcAssemblerContent.SOUND_CONFIRM, 1.0F);
+            playSound(NpcAssemblerContent.SOUND_CONFIRM);
             return;
         }
         send(answers.isEmpty() ? -1 : selected);
@@ -239,12 +239,12 @@ public final class ClientDialog {
         }
         int size = answers.size();
         selected = ((selected + direction) % size + size) % size;
-        playSound(NpcAssemblerContent.SOUND_SELECT, 1.0F);
+        playSound(NpcAssemblerContent.SOUND_SELECT);
     }
 
     private void send(int answer) {
         waiting = true;
-        playSound(NpcAssemblerContent.SOUND_CONFIRM, 1.0F);
+        playSound(NpcAssemblerContent.SOUND_CONFIRM);
         ClientPacketDistributor.sendToServer(new ServerboundChooseAnswer(sequence, answer));
     }
 
@@ -256,7 +256,7 @@ public final class ClientDialog {
         }
     }
 
-    private static void playSound(Supplier<SoundEvent> sound, float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.get(), pitch, 0.6F));
+    private static void playSound(Supplier<SoundEvent> sound) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.get(), 1.0F, 0.6F));
     }
 }

@@ -28,7 +28,7 @@ mod.mc_releases = ["1.21.1"]
 # pack.mcmeta pack_format
 mod.pack_format = "34"
 # Mod assembler version
-deps.mod_assembler = "0.1.0+1.21.1"
+deps.mod_assembler = "0.1.1+1.21.1"
 
 [fabric]
 # fabricloader version range in fabric.mod.json
@@ -52,7 +52,7 @@ mod.mc_releases = ["1.20.1"]
 # pack.mcmeta pack_format
 mod.pack_format = "15"
 # Mod assembler version
-deps.mod_assembler = "0.1.0+1.20.1"
+deps.mod_assembler = "0.1.1+1.20.1"
 
 [fabric."1.20.1"]
 # Mod compatibility range in fabric.mod.json

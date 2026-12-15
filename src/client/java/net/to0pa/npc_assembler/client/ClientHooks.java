@@ -1,6 +1,7 @@
 package net.to0pa.npc_assembler.client;
 
 import com.macuguita.mod_assembler.client.api.ImGuiHudEvents;
+import com.macuguita.mod_assembler.client.api.theme.ImGuiFont;
 import com.mojang.blaze3d.platform.InputConstants;
 import imgui.ImDrawList;
 import imgui.ImGui;
@@ -14,7 +15,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.impl.ClientPacketHandler;
 import net.to0pa.npc_assembler.client.impl.KeyIcons;
 import net.to0pa.npc_assembler.client.impl.ScreenOverlays;
@@ -23,8 +23,7 @@ import net.to0pa.npc_assembler.client.impl.WandModeBar;
 import net.to0pa.npc_assembler.client.impl.dialog.ClientDialog;
 import net.to0pa.npc_assembler.client.impl.dialog.DialogHud;
 import net.to0pa.npc_assembler.client.impl.dialog.ItemPopup;
-import net.to0pa.npc_assembler.client.impl.editor.BlockPainter;
-import net.to0pa.npc_assembler.client.impl.editor.NpcImGui;
+import net.to0pa.npc_assembler.client.impl.editor.EditorCache;
 import net.to0pa.npc_assembler.client.impl.editor.PositionPicker;
 import net.to0pa.npc_assembler.impl.network.PacketRegistry;
 import net.to0pa.npc_assembler.impl.util.KeyText;
@@ -69,10 +68,10 @@ public final class ClientHooks {
      * Called once by each loader's client entry point.
      */
     public static void init() {
-        PlatformClient.INSTANCE.registerClientResourceReloadListener(BlockPainter.class, manager -> BlockPainter.clearHoleCache());
+        // Include Minecraft's bitmap font in Mod Assembler's first font atlas build instead of rebuilding on editor open
+        ImGuiFont.minecraft().preload();
+        PlatformClient.INSTANCE.registerClientResourceReloadListener(EditorCache.class, EditorCache::prepare, EditorCache::apply);
         PlatformClient.INSTANCE.registerClientResourceReloadListener(SelectedTextures.class, SelectedTextures::reload);
-        PlatformClient.INSTANCE.registerClientResourceReloadListener(BlockEditors.class, manager -> BlockEditors.clearShapeCache());
-        PlatformClient.INSTANCE.registerClientResourceReloadListener(NpcImGui.class, manager -> NpcImGui.clearCategoryIcons());
         KeyText.setClientIconResolver(KeyIcons::icon);
         // client-side packet buffers (sendToServer size checks, split-packet reassembly). Needs Minecraft, so it lives here
         PacketRegistry.setClientBufferFactory(() -> {
@@ -151,8 +150,15 @@ public final class ClientHooks {
      * instead of lingering until a dialog or the wand's mode bar happens to be open.
      */
     private static void drainMenuKeys() {
-        while (KEY_MENU_UP.consumeClick()) {}
-        while (KEY_MENU_DOWN.consumeClick()) {}
+        drainClicks(KEY_MENU_UP);
+        drainClicks(KEY_MENU_DOWN);
+    }
+
+    @SuppressWarnings("StatementWithEmptyBody")
+    private static void drainClicks(KeyMapping key) {
+        while (key.consumeClick()) {
+            // discard queued clicks
+        }
     }
 
     /**

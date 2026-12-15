@@ -55,7 +55,7 @@ class BuiltinHostTest {
                 """);
         assertEquals("Alex", context.playerMemory().text("name"));
         assertEquals(3.5, context.playerMemory().number("wins"));
-        assertTrue(context.sharedMemory().flag("open"));
+        assertEquals(Boolean.TRUE, context.sharedMemory().flag("open"));
         assertNull(context.playerMemory().flag("open"));
 
         start(context, """

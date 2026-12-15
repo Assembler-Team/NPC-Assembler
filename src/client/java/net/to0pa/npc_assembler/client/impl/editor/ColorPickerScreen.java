@@ -158,10 +158,10 @@ public final class ColorPickerScreen extends ImGuiScreen {
         int[] stops = {0xFFFF0000, 0xFFFF00FF, 0xFF0000FF, 0xFF00FFFF, 0xFF00FF00, 0xFFFFFF00, 0xFFFF0000};
         float segH = squarePx / 6.0F;
         for (int i = 0; i < 6; i++) {
-            int topCol = NpcImGui.colorU32(stops[i]);
-            int botCol = NpcImGui.colorU32(stops[i + 1]);
+            int upperColor = NpcImGui.colorU32(stops[i]);
+            int lowerColor = NpcImGui.colorU32(stops[i + 1]);
             drawList.addRectFilledMultiColor(hx0, hy0 + i * segH, hx0 + huePx, hy0 + (i + 1) * segH,
-                    topCol, topCol, botCol, botCol);
+                    upperColor, upperColor, lowerColor, lowerColor);
         }
         drawList.addRect(hx0, hy0, hx0 + huePx, hy0 + squarePx, NpcImGui.colorU32(0xFF000000), 0.0F, 0, unit);
         float markerY = hy0 + (hue == 0.0F ? 0.0F : 1.0F - hue) * squarePx;

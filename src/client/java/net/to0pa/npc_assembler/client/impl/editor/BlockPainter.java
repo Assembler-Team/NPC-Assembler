@@ -17,6 +17,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.block.BlockKind;
@@ -40,8 +41,10 @@ import org.jetbrains.annotations.ApiStatus;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,7 +136,7 @@ public final class BlockPainter {
     static final HoleShape POINTY_HOLE = new HoleShape(LOGIC_HOLE, LOGIC_HOLE_INSIDE, LOGIC_HOLE_DARK, LOGIC_HOLE_LIGHT,
             40, EditorLayout.LOGIC_HOLE_H, 6, 5, 3, 16);
 
-    private record SliceMeta(int width, int height, int left, int right, int bottom, int padBottom) {
+    record SliceMeta(int width, int height, int left, int right, int bottom, int padBottom) {
     }
 
     static HoleShape holeShape(ValueType<?> type) {
@@ -189,11 +192,11 @@ public final class BlockPainter {
 
     // A block drawn in the palette like on the canvas: a value block with its holes, or a block with outputs with
     // only its first output (empty), w wide.
-    static void drawPreview(Canvas canvas, Program block, int x, int y, int w) {
+    static void drawPreview(Canvas canvas, Program block, int w) {
         palette = true;
         try {
             if (block instanceof ValueBlock<?> value) {
-                drawValue(canvas, value, x, y, Selection.NONE, true);
+                drawValue(canvas, value, 0, 0, Selection.NONE, true);
                 return;
             }
             Font font = Minecraft.getInstance().font;
@@ -203,30 +206,29 @@ public final class BlockPainter {
             int overlap = EditorLayout.OVERLAP;
             int h = previewHeight(block);
             int barH = EditorLayout.barHeight(block, 0);
-            drawSprite(canvas, shape[0], Selection.NONE, x, y, w, header + overlap, true);
+            drawSprite(canvas, shape[0], Selection.NONE, 0, 0, w, header + overlap, true);
             if (EditorLayout.titleless(block)) {
-                drawBarBottom(canvas, shape[3], Selection.NONE, x, y, w, header + overlap);
+                drawBarBottom(canvas, shape[3], Selection.NONE, 0, 0, w, header + overlap);
             }
-            drawSprite(canvas, shape[1], Selection.NONE, x, y + header, EditorLayout.ARM_W, h - header - EditorLayout.FOOTER_H, true);
-            drawSprite(canvas, shape[2], Selection.NONE, x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap, true);
-            int cy = y + header;
+            drawSprite(canvas, shape[1], Selection.NONE, 0, header, EditorLayout.ARM_W, h - header - EditorLayout.FOOTER_H, true);
+            drawSprite(canvas, shape[2], Selection.NONE, 0, h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap, true);
             if (barH > 0) {
-                drawSprite(canvas, shape[3], Selection.NONE, x, cy, w, barH + overlap, true);
+                drawSprite(canvas, shape[3], Selection.NONE, 0, header, w, barH + overlap, true);
             }
             List<List<ExternalSetting<?>>> barLines = block.externalLines(0);
             if (barLines.isEmpty()) {
                 canvas.text(font.plainSubstrByWidth(block.branchLabel(0).getString(), w - 14),
-                        x + EditorLayout.BAR_TEXT_X, EditorLayout.barTextTop(block, 0, y, cy), theme.blockText, false);
+                        EditorLayout.BAR_TEXT_X, EditorLayout.barTextTop(block, 0, 0, header), theme.blockText, false);
             } else {
-                drawLineList(canvas, block, barLines, x + EditorLayout.BAR_TEXT_X,
-                        x + EditorLayout.barHoleColumn(block, 0), EditorLayout.barLinesTop(block, 0, y, cy), theme.blockText, false);
+                drawLineList(canvas, block, barLines, EditorLayout.BAR_TEXT_X,
+                        EditorLayout.barHoleColumn(block, 0), EditorLayout.barLinesTop(block, 0, 0, header), theme.blockText, false);
             }
             if (EditorLayout.titleless(block)) {
                 return;
             }
             BlockEditor<Program> editor = BlockEditors.of(block);
             String title = Component.translatable(block.kind().translationKey()).getString();
-            canvas.text(font.plainSubstrByWidth(title, w - 10), x + 6, y + EditorLayout.TEXT_Y,
+            canvas.text(font.plainSubstrByWidth(title, w - 10), 6, EditorLayout.TEXT_Y,
                     editor.textColor(theme), theme.blockTextShadow != 0);
         } finally {
             palette = false;
@@ -569,98 +571,140 @@ public final class BlockPainter {
 
     private static final Map<ResourceLocation, int[]> SHADING = new HashMap<>();
     private static final Map<ResourceLocation, SliceMeta> SLICE_META = new HashMap<>();
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    private static final int PNG_HEADER_BYTES = 24;
+    private static final int PNG_IHDR_TYPE = 'I' << 24 | 'H' << 16 | 'D' << 8 | 'R';
+    private static final int FALLBACK_TEXTURE_SIZE = 16;
 
     // Reads nine-slice borders and bottom padding from a texture's .mcmeta (for drawBarBottom and tall value blocks).
     private static SliceMeta sliceMeta(ResourceLocation tex) {
-        return SLICE_META.computeIfAbsent(tex, id -> {
-            ImGuiSprite sprite = ImGuiSprite.ofTexture(id);
-            int width = Math.max(1, sprite.spriteWidth());
-            int height = Math.max(1, sprite.spriteHeight());
-            int left = 0;
-            int right = 0;
-            int bottom = 0;
-            int padBottom = 0;
-            ResourceLocation metaId = id.withPath(id.getPath() + ".mcmeta");
-            Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(metaId);
-            if (res.isPresent()) {
-                try (InputStream in = res.get().open();
-                     InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-                    JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
-                    if (root.has("gui") && root.get("gui").isJsonObject()) {
-                        JsonObject gui = root.getAsJsonObject("gui");
-                        if (gui.has("scaling") && gui.get("scaling").isJsonObject()) {
-                            JsonObject scaling = gui.getAsJsonObject("scaling");
-                            if (scaling.has("width")) {
-                                width = scaling.get("width").getAsInt();
-                            }
-                            if (scaling.has("height")) {
-                                height = scaling.get("height").getAsInt();
-                            }
-                            if (scaling.has("border")) {
-                                JsonElement border = scaling.get("border");
-                                if (border.isJsonPrimitive()) {
-                                    int b = border.getAsInt();
-                                    left = b;
-                                    right = b;
-                                    bottom = b;
-                                } else if (border.isJsonObject()) {
-                                    JsonObject bo = border.getAsJsonObject();
-                                    if (bo.has("left")) left = bo.get("left").getAsInt();
-                                    if (bo.has("right")) right = bo.get("right").getAsInt();
-                                    if (bo.has("bottom")) bottom = bo.get("bottom").getAsInt();
-                                }
+        return SLICE_META.computeIfAbsent(tex, id -> readSliceMeta(Minecraft.getInstance().getResourceManager(), id));
+    }
+
+    static SliceMeta readSliceMeta(ResourceManager resources, ResourceLocation id) {
+        int width = 0;
+        int height = 0;
+        int left = 0;
+        int right = 0;
+        int bottom = 0;
+        int padBottom = 0;
+        ResourceLocation metaId = id.withPath(id.getPath() + ".mcmeta");
+        Optional<Resource> res = resources.getResource(metaId);
+        if (res.isPresent()) {
+            try (InputStream in = res.get().open();
+                 InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+                if (root.has("gui") && root.get("gui").isJsonObject()) {
+                    JsonObject gui = root.getAsJsonObject("gui");
+                    if (gui.has("scaling") && gui.get("scaling").isJsonObject()) {
+                        JsonObject scaling = gui.getAsJsonObject("scaling");
+                        if (scaling.has("width")) {
+                            width = scaling.get("width").getAsInt();
+                        }
+                        if (scaling.has("height")) {
+                            height = scaling.get("height").getAsInt();
+                        }
+                        if (scaling.has("border")) {
+                            JsonElement border = scaling.get("border");
+                            if (border.isJsonPrimitive()) {
+                                int b = border.getAsInt();
+                                left = b;
+                                right = b;
+                                bottom = b;
+                            } else if (border.isJsonObject()) {
+                                JsonObject bo = border.getAsJsonObject();
+                                if (bo.has("left")) left = bo.get("left").getAsInt();
+                                if (bo.has("right")) right = bo.get("right").getAsInt();
+                                if (bo.has("bottom")) bottom = bo.get("bottom").getAsInt();
                             }
                         }
                     }
-                    if (root.has("mod_assembler") && root.get("mod_assembler").isJsonObject()) {
-                        JsonObject ma = root.getAsJsonObject("mod_assembler");
-                        if (ma.has("padding")) {
-                            JsonElement pad = ma.get("padding");
-                            if (pad.isJsonPrimitive()) {
-                                padBottom = pad.getAsInt();
-                            } else if (pad.isJsonObject() && pad.getAsJsonObject().has("bottom")) {
-                                padBottom = pad.getAsJsonObject().get("bottom").getAsInt();
-                            }
+                }
+                if (root.has("mod_assembler") && root.get("mod_assembler").isJsonObject()) {
+                    JsonObject ma = root.getAsJsonObject("mod_assembler");
+                    if (ma.has("padding")) {
+                        JsonElement pad = ma.get("padding");
+                        if (pad.isJsonPrimitive()) {
+                            padBottom = pad.getAsInt();
+                        } else if (pad.isJsonObject() && pad.getAsJsonObject().has("bottom")) {
+                            padBottom = pad.getAsJsonObject().get("bottom").getAsInt();
                         }
                     }
-                } catch (IOException | RuntimeException e) {
-                    NpcAssembler.LOGGER.warn("Could not read slice metadata of {}", id, e);
+                }
+            } catch (IOException | RuntimeException e) {
+                NpcAssembler.LOGGER.warn("Could not read slice metadata of {}", id, e);
+            }
+        }
+        if (width <= 0 || height <= 0) {
+            int[] size = readTextureSize(resources, id);
+            if (width <= 0) width = size[0];
+            if (height <= 0) height = size[1];
+        }
+        return new SliceMeta(Math.max(1, width), Math.max(1, height), left, right, bottom, padBottom);
+    }
+
+    private static int[] readTextureSize(ResourceManager resources, ResourceLocation texture) {
+        Optional<Resource> resource = resources.getResource(texture);
+        if (resource.isEmpty()) {
+            return new int[]{FALLBACK_TEXTURE_SIZE, FALLBACK_TEXTURE_SIZE};
+        }
+        try (InputStream in = resource.get().open()) {
+            byte[] header = in.readNBytes(PNG_HEADER_BYTES);
+            if (header.length == PNG_HEADER_BYTES
+                    && Arrays.equals(header, 0, PNG_SIGNATURE.length, PNG_SIGNATURE, 0, PNG_SIGNATURE.length)) {
+                ByteBuffer buffer = ByteBuffer.wrap(header, 12, 12);
+                if (buffer.getInt() == PNG_IHDR_TYPE) {
+                    int width = buffer.getInt();
+                    int height = buffer.getInt();
+                    if (width > 0 && height > 0) {
+                        return new int[]{width, height};
+                    }
                 }
             }
-            return new SliceMeta(width, height, left, right, bottom, padBottom);
-        });
+        } catch (IOException | RuntimeException e) {
+            NpcAssembler.LOGGER.warn("Could not read PNG header of {}", texture, e);
+        }
+        try (InputStream in = resource.get().open();
+             NativeImage image = NativeImage.read(in)) {
+            return new int[]{image.getWidth(), image.getHeight()};
+        } catch (IOException | RuntimeException e) {
+            NpcAssembler.LOGGER.warn("Could not read dimensions of {}", texture, e);
+            return new int[]{FALLBACK_TEXTURE_SIZE, FALLBACK_TEXTURE_SIZE};
+        }
     }
 
     // {dark, light} shading colors (0xRRGGBB) of a block skin: of its opaque colors other than black, the most
     // used is the fill; of the next two, the darker is the shade and the lighter the highlight.
     private static int[] shading(ResourceLocation skin) {
-        return SHADING.computeIfAbsent(skin, texture -> {
-            int[] fallback = {0xE59B10, 0xFBF7B7};
-            try (InputStream in = Minecraft.getInstance().getResourceManager().open(texture);
-                 NativeImage image = NativeImage.read(in)) {
-                Map<Integer, Integer> counts = new HashMap<>();
-                for (int py = 0; py < image.getHeight(); py++) {
-                    for (int px = 0; px < image.getWidth(); px++) {
-                        int abgr = image.getPixelRGBA(px, py);
-                        int rgb = (abgr & 0xFF) << 16 | (abgr >> 8 & 0xFF) << 8 | (abgr >> 16 & 0xFF);
-                        if (abgr >>> 24 == 255 && rgb != 0) {
-                            counts.merge(rgb, 1, Integer::sum);
-                        }
+        return SHADING.computeIfAbsent(skin, texture -> readShading(Minecraft.getInstance().getResourceManager(), texture));
+    }
+
+    static int[] readShading(ResourceManager resources, ResourceLocation texture) {
+        int[] fallback = {0xE59B10, 0xFBF7B7};
+        try (InputStream in = resources.open(texture);
+             NativeImage image = NativeImage.read(in)) {
+            Map<Integer, Integer> counts = new HashMap<>();
+            for (int py = 0; py < image.getHeight(); py++) {
+                for (int px = 0; px < image.getWidth(); px++) {
+                    int abgr = image.getPixelRGBA(px, py);
+                    int rgb = (abgr & 0xFF) << 16 | (abgr >> 8 & 0xFF) << 8 | (abgr >> 16 & 0xFF);
+                    if (abgr >>> 24 == 255 && rgb != 0) {
+                        counts.merge(rgb, 1, Integer::sum);
                     }
                 }
-                List<Integer> colors = new ArrayList<>(counts.keySet());
-                colors.sort((a, b) -> counts.get(b) - counts.get(a));
-                if (colors.size() < 3) {
-                    return fallback;
-                }
-                int one = colors.get(1);
-                int two = colors.get(2);
-                return luminance(one) <= luminance(two) ? new int[]{one, two} : new int[]{two, one};
-            } catch (IOException | RuntimeException e) {
-                NpcAssembler.LOGGER.warn("Could not read the shading of {}", texture, e);
+            }
+            List<Integer> colors = new ArrayList<>(counts.keySet());
+            colors.sort((a, b) -> counts.get(b) - counts.get(a));
+            if (colors.size() < 3) {
                 return fallback;
             }
-        });
+            int one = colors.get(1);
+            int two = colors.get(2);
+            return luminance(one) <= luminance(two) ? new int[]{one, two} : new int[]{two, one};
+        } catch (IOException | RuntimeException e) {
+            NpcAssembler.LOGGER.warn("Could not read the shading of {}", texture, e);
+            return fallback;
+        }
     }
 
     private static int luminance(int rgb) {
@@ -671,31 +715,49 @@ public final class BlockPainter {
 
     // The inside of a hole, from its mask (value_hole_inside.png): one {x, y, length} run per opaque stretch of a row.
     private static List<int[]> holeInside(ResourceLocation mask) {
-        return HOLE_INSIDE_RUNS.computeIfAbsent(mask, texture -> {
-            List<int[]> runs = new ArrayList<>();
-            try (InputStream in = Minecraft.getInstance().getResourceManager().open(texture);
-                 NativeImage image = NativeImage.read(in)) {
-                for (int row = 0; row < image.getHeight(); row++) {
-                    int start = -1;
-                    for (int col = 0; col <= image.getWidth(); col++) {
-                        boolean inside = col < image.getWidth() && alpha(image, col, row) > 0;
-                        if (inside && start < 0) {
-                            start = col;
-                        } else if (!inside && start >= 0) {
-                            runs.add(new int[]{start, row, col - start});
-                            start = -1;
-                        }
+        return HOLE_INSIDE_RUNS.computeIfAbsent(mask, texture -> readHoleInside(Minecraft.getInstance().getResourceManager(), texture));
+    }
+
+    static List<int[]> readHoleInside(ResourceManager resources, ResourceLocation texture) {
+        List<int[]> runs = new ArrayList<>();
+        try (InputStream in = resources.open(texture);
+             NativeImage image = NativeImage.read(in)) {
+            for (int row = 0; row < image.getHeight(); row++) {
+                int start = -1;
+                for (int col = 0; col <= image.getWidth(); col++) {
+                    boolean inside = col < image.getWidth() && alpha(image, col, row) > 0;
+                    if (inside && start < 0) {
+                        start = col;
+                    } else if (!inside && start >= 0) {
+                        runs.add(new int[]{start, row, col - start});
+                        start = -1;
                     }
                 }
-            } catch (IOException e) {
-                NpcAssembler.LOGGER.warn("Could not read {}", texture, e);
             }
-            return runs;
-        });
+        } catch (IOException e) {
+            NpcAssembler.LOGGER.warn("Could not read {}", texture, e);
+        }
+        return runs;
     }
 
     private static int alpha(NativeImage image, int x, int y) {
         return image.getPixelRGBA(x, y) >>> 24; // alpha is the top byte in either channel order
+    }
+
+    // Replaces cached texture metadata and hole shapes from a background resource reload prepare step.
+    static void applyPreloaded(Map<ResourceLocation, List<int[]>> holes,
+                               Map<ResourceLocation, int[]> shading,
+                               Map<ResourceLocation, SliceMeta> slices) {
+        HOLE_INSIDE_RUNS.clear();
+        HOLE_INSIDE_RUNS.putAll(holes);
+        SHADING.clear();
+        SHADING.putAll(shading);
+        SLICE_META.clear();
+        SLICE_META.putAll(slices);
+    }
+
+    static void ensureSliceMeta(ResourceManager resources, ResourceLocation texture) {
+        SLICE_META.computeIfAbsent(texture, id -> readSliceMeta(resources, id));
     }
 
     // Forgets cached texture metadata and hole shapes (resource reload).

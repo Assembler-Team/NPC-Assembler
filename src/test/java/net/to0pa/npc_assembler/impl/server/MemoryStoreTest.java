@@ -8,7 +8,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MemoryStoreTest {
     @Test
@@ -28,6 +27,6 @@ class MemoryStoreTest {
         assertNull(loaded.player(UUID.randomUUID(), () -> {}).number("wins"));
         // and it can still be written to
         loaded.player(player, () -> {}).add("wins", 1);
-        assertTrue(loaded.player(player, () -> {}).number("wins") == 4.0);
+        assertEquals(4.0, loaded.player(player, () -> {}).number("wins"));
     }
 }

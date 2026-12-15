@@ -34,6 +34,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
+import net.to0pa.npc_assembler.api.NpcAssemblerRegistries;
 import net.to0pa.npc_assembler.api.block.BlockCategory;
 import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.BlockSubcategory;
@@ -644,17 +645,16 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
         if (holeTarget.isPresent()) {
             ValueSnap snap = holeTarget.get();
-            if (snap.wrap() != null) {
-                EditorLayout.BlockNode node = snap.wrap();
-                drawOutlinePart(canvas, unit, node.block(), node.x(), node.y(),
-                        node.x() - 2, node.y() - 2, node.x() + EditorLayout.POINT_DEPTH + 3, node.y() + node.h() + 2);
-            } else if (snap.fits() && snap.hole().owner() instanceof NotValue not) {
-                EditorLayout.HoleNode hole = snap.hole();
+            EditorLayout.BlockNode wrapNode = snap.wrap();
+            EditorLayout.HoleNode hole = snap.hole();
+            if (wrapNode != null) {
+                drawOutlinePart(canvas, unit, wrapNode.block(), wrapNode.x(), wrapNode.y(),
+                        wrapNode.x() - 2, wrapNode.y() - 2, wrapNode.x() + EditorLayout.POINT_DEPTH + 3, wrapNode.y() + wrapNode.h() + 2);
+            } else if (hole != null && snap.fits() && hole.owner() instanceof NotValue not) {
                 int notX = hole.x() - EditorLayout.notChildX(not);
                 drawOutlinePart(canvas, unit, not, notX, hole.y() + 1,
                         hole.x() - 1, hole.y() - 1, hole.x() + EditorLayout.POINT_DEPTH + 2, hole.y() + hole.h() + 1);
-            } else {
-                EditorLayout.HoleNode hole = snap.hole();
+            } else if (hole != null) {
                 ValueBlock<?> inHole = hole.owner().input(hole.setting().key());
                 if (inHole != null && snap.fits()) {
                     BlockPainter.drawBlock(canvas, inHole, hole.x(), hole.y() + 1, program, BlockPainter.Selection.SELECTED);
@@ -691,7 +691,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         // 2. Palette sidebar & category drawer (drawn on bg drawlist)
         int paletteSlide = Math.round(-hidden * PALETTE_W);
         Component canvasTooltip = null;
-        if (active && holeTarget.isPresent() && !holeTarget.get().fits()) {
+        if (active && holeTarget.isPresent() && !holeTarget.get().fits() && holeTarget.get().hole() != null) {
             canvasTooltip = Component.translatable("npc_assembler.editor.hole_takes",
                     holeTarget.get().hole().setting().type().displayName());
         } else if (active && opening >= 1.0F) {
@@ -1191,7 +1191,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             Program sample = preview.get();
             float scale = previewScale(sample);
             BlockPainter.Canvas previewCanvas = BlockPainter.Canvas.atZoom(dl, (left + PALETTE_MARGIN) * unit, y * unit, scale);
-            BlockPainter.drawPreview(previewCanvas, sample, 0, 0, PALETTE_INNER_W);
+            BlockPainter.drawPreview(previewCanvas, sample, PALETTE_INNER_W);
             if (grayed) {
                 dl.addRectFilled((left + PALETTE_MARGIN) * unit, y * unit,
                         (left + PALETTE_MARGIN + PALETTE_INNER_W) * unit, (y + previewEntryH(sample)) * unit,
@@ -1622,7 +1622,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 List<Program> stack = new ArrayList<>();
                 if (hit.get().pin() != null) {
                     stack.addAll(hit.get().pin().copy());
-                } else {
+                } else if (hit.get().kind() != null) {
                     Program created = Program.create(hit.get().kind());
                     BlockEditors.of(created).onCreated(created);
                     stack.add(created);
@@ -2411,16 +2411,20 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             layout = EditorLayout.of(program);
             return;
         }
+        if (stack == null) {
+            return;
+        }
         layout = EditorLayout.of(program);
         Optional<ValueSnap> snap = findHole(mouseX, mouseY, stack).filter(ValueSnap::fits);
         Optional<EditorLayout.DropTarget> target = findTarget(mouseX, mouseY, stack);
         boolean snappedIntoHole = false;
         if (snap.isPresent()) {
             ValueBlock<?> value = (ValueBlock<?>) stack.get(0);
-            if (snap.get().wrap() != null) {
-                wrapInNot((NotValue) value, snap.get().wrap());
-            } else {
-                EditorLayout.HoleNode hole = snap.get().hole();
+            EditorLayout.BlockNode wrapNode = snap.get().wrap();
+            EditorLayout.HoleNode hole = snap.get().hole();
+            if (wrapNode != null) {
+                wrapInNot((NotValue) value, wrapNode);
+            } else if (hole != null) {
                 ValueBlock<?> replaced = hole.owner().input(hole.setting().key());
                 hole.owner().setInput(hole.setting().key(), value);
                 if (replaced != null) {
@@ -2898,6 +2902,15 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     private static final Map<BlockKind, Optional<Program>> PREVIEWS = new HashMap<>();
     private static final Map<BlockKind, Integer> VALUE_ENTRY_H = new HashMap<>();
     private static final Map<BlockKind, Boolean> SLOT_KINDS = new HashMap<>();
+
+    static void warmKindCaches() {
+        for (BlockKind kind : NpcAssemblerRegistries.BLOCK_KINDS) {
+            isValueKind(kind);
+            preview(kind);
+            valueEntryH(kind);
+            isSlotKind(kind);
+        }
+    }
 
     static boolean isValueKind(BlockKind kind) {
         return VALUE_KINDS.computeIfAbsent(kind, type -> type.create() instanceof ValueBlock<?>);

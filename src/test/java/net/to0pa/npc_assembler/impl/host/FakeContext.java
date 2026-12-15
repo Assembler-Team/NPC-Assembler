@@ -91,7 +91,7 @@ final class FakeContext implements HostContext {
 
     @Override
     public String itemName(ItemHandle item) {
-        return ((Item) item).id();
+        return item.id();
     }
 
     @Override

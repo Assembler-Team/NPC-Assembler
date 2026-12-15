@@ -20,7 +20,7 @@ public final class ColorHistory {
     public static final int SIZE = 10;
     private static final Codec<List<Integer>> CODEC = Codec.INT.listOf();
     private static final List<Integer> COLORS = new ArrayList<>();
-    private static boolean loaded;
+    private static volatile boolean loaded;
 
     private ColorHistory() {}
 
@@ -44,22 +44,40 @@ public final class ColorHistory {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("npc_assembler").resolve("color_history.json");
     }
 
+    static boolean isLoaded() {
+        return loaded;
+    }
+
+    static List<Integer> readFromDisk() {
+        List<Integer> colors = new ArrayList<>();
+        Path path = file();
+        if (!Files.isRegularFile(path)) {
+            return colors;
+        }
+        try {
+            CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(Files.readString(path)))
+                    .resultOrPartial(NpcAssembler.LOGGER::warn)
+                    .ifPresent(colors::addAll);
+        } catch (IOException | RuntimeException e) {
+            NpcAssembler.LOGGER.warn("Could not read the color history", e);
+        }
+        return colors;
+    }
+
+    static void applyPreloaded(List<Integer> preloaded) {
+        if (loaded) {
+            return;
+        }
+        loaded = true;
+        fill(preloaded);
+    }
+
     private static void load() {
         if (loaded) {
             return;
         }
         loaded = true;
-        Path path = file();
-        if (!Files.isRegularFile(path)) {
-            return;
-        }
-        try {
-            CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(Files.readString(path)))
-                    .resultOrPartial(NpcAssembler.LOGGER::warn)
-                    .ifPresent(ColorHistory::fill);
-        } catch (IOException | RuntimeException e) {
-            NpcAssembler.LOGGER.warn("Could not read the color history", e);
-        }
+        fill(readFromDisk());
     }
 
     private static void fill(List<Integer> colors) {

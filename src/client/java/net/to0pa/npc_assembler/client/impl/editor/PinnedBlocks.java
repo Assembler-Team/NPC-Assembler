@@ -26,7 +26,7 @@ import java.util.Set;
 @ApiStatus.Internal
 public final class PinnedBlocks {
     private static final List<BlockPin> PINS = new ArrayList<>();
-    private static boolean loaded;
+    private static volatile boolean loaded;
 
     private PinnedBlocks() {}
 
@@ -132,25 +132,43 @@ public final class PinnedBlocks {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("npc_assembler").resolve("pinned_blocks.json");
     }
 
-    private static void load() {
-        if (loaded) {
-            return;
-        }
-        loaded = true;
+    static boolean isLoaded() {
+        return loaded;
+    }
+
+    static List<BlockPin> readFromDisk() {
+        List<BlockPin> pins = new ArrayList<>();
         Path path = file();
         if (!Files.isRegularFile(path)) {
             // nothing saved yet: Dialog starts pinned (unpinning it saves the file, so it stays unpinned)
-            PINS.add(BlockPin.ofTypeId(NpcAssembler.id("dialog").toString()));
-            return;
+            pins.add(BlockPin.ofTypeId(NpcAssembler.id("dialog").toString()));
+            return pins;
         }
         try {
             JsonElement root = JsonParser.parseString(Files.readString(path));
             BlockPin.LIST_CODEC.parse(JsonOps.INSTANCE, root)
                     .resultOrPartial(NpcAssembler.LOGGER::warn)
-                    .ifPresent(PINS::addAll);
+                    .ifPresent(pins::addAll);
         } catch (IOException | RuntimeException e) {
             NpcAssembler.LOGGER.warn("Could not read the pinned blocks", e);
         }
+        return pins;
+    }
+
+    static void applyPreloaded(List<BlockPin> preloaded) {
+        if (loaded) {
+            return;
+        }
+        loaded = true;
+        PINS.addAll(preloaded);
+    }
+
+    private static void load() {
+        if (loaded) {
+            return;
+        }
+        loaded = true;
+        PINS.addAll(readFromDisk());
     }
 
     private static void save() {

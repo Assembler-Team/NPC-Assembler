@@ -20,7 +20,7 @@ import java.util.OptionalInt;
  * {@link #release} back to it when its value is no longer needed.
  */
 @ApiStatus.Internal
-final class Code {
+public final class Code {
     static final String ENTRY = BytecodeModule.INTERACT;
     // chat variables live directly in reserved registers; any beyond this spill to GETV / SETV slots
     private static final int MAX_REGISTER_VARIABLES = 128;

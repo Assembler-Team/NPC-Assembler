@@ -147,7 +147,7 @@ public final class PlaceBlock extends WorldBlock {
         BlockPlaceContext placing = new BlockPlaceContext(actor, InteractionHand.MAIN_HAND, stack,
                 hitOn(pos, sideFacing(context, pos)));
         if (occupied) {
-            replaceWith(level, pos, stack, placing, action.restores);
+            replaceWith(level, pos, actor, stack, placing, action.restores);
         } else {
             stack.useOn(placing); // through the stack, so the loader's block place event fires
         }
@@ -160,8 +160,8 @@ public final class PlaceBlock extends WorldBlock {
     }
 
     // Takes the old block out without updating its neighbors, and puts it back if the new one can't be placed.
-    private static void replaceWith(ServerLevel level, BlockPos pos, ItemStack stack, BlockPlaceContext placing,
-                                    boolean restoring) {
+    private static void replaceWith(ServerLevel level, BlockPos pos, ServerPlayer actor, ItemStack stack,
+                                    BlockPlaceContext placing, boolean restoring) {
         BlockState oldState = level.getBlockState(pos);
         CompoundTag oldData = blockEntityData(level, pos);
         List<ItemStack> contents = new ArrayList<>();
@@ -176,7 +176,7 @@ public final class PlaceBlock extends WorldBlock {
         int quietly = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         level.setBlock(pos, level.getFluidState(pos).createLegacyBlock(), quietly);
         // a new context: what can be replaced is decided when it is made
-        InteractionResult result = stack.useOn(new BlockPlaceContext(placing.getPlayer(), placing.getHand(), stack,
+        InteractionResult result = stack.useOn(new BlockPlaceContext(actor, placing.getHand(), stack,
                 new BlockHitResult(placing.getClickLocation(), placing.getClickedFace(), pos, false)));
         if (!result.consumesAction()) {
             level.setBlock(pos, oldState, quietly);

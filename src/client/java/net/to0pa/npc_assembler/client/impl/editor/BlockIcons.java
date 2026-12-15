@@ -7,7 +7,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 //?}
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -89,11 +88,6 @@ final class BlockIcons {
 
     static String id(Block block) {
         return BuiltInRegistries.BLOCK.getKey(block).toString();
-    }
-
-    // The block a picked item places, or null.
-    static @Nullable Block placedBy(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem item ? item.getBlock() : null;
     }
 
     // What shows a block: its item, else its stand-in item (a barrier when nothing fits), named after the block.

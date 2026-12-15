@@ -127,7 +127,7 @@ public final class WandModeBar {
         float selectedLeft = left + PADDING + slide * SLOT_SIZE;
         drawList.addRectFilled(selectedLeft * unit, (top + PADDING) * unit,
                 (selectedLeft + SLOT_SIZE) * unit, (top + PADDING + SLOT_SIZE) * unit,
-                imguiColor(SELECTION_RGB, alpha));
+                selectionColor(alpha));
 
         if (alpha > 0.4F) {
             float itemInset = (SLOT_SIZE - 16.0F) / 2.0F;
@@ -144,8 +144,8 @@ public final class WandModeBar {
         }
     }
 
-    private static int imguiColor(int rgb, float alpha) {
+    private static int selectionColor(float alpha) {
         return Math.round(Math.max(0.0F, Math.min(1.0F, alpha)) * 255.0F) << 24
-                | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF);
+                | (SELECTION_RGB & 0xFF) << 16 | (SELECTION_RGB & 0xFF00) | (SELECTION_RGB >> 16 & 0xFF);
     }
 }

@@ -172,16 +172,11 @@ public final class Inspector implements BlockPanel {
         needed = Math.max(needed, w);
     }
 
-    boolean fitPopupWidth(int maxWidth) {
+    void fitPopupWidth(int maxWidth) {
         if (!popup || !hasMeasured) {
-            return false;
+            return;
         }
-        int fitted = Math.max(POPUP_WIDTH, Math.min(Math.min(POPUP_MAX_WIDTH, maxWidth), needed));
-        if (fitted == width) {
-            return false;
-        }
-        width = fitted;
-        return true;
+        width = Math.max(POPUP_WIDTH, Math.min(Math.min(POPUP_MAX_WIDTH, maxWidth), needed));
     }
 
     void resetBuffers() {

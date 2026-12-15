@@ -8,7 +8,9 @@ import net.minecraft.world.entity.EntityType;
 import net.to0pa.npc_assembler.impl.network.NpcPacket;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 //? if fabric {
@@ -58,6 +60,14 @@ public interface PlatformClient {
      * Client-only, called from client entry points.
      */
     void registerClientResourceReloadListener(Class<?> listenerOwner, Consumer<ResourceManager> listener);
+
+    /**
+     * Runs {@code prepare} off the render thread and {@code apply} on the render thread whenever client resources
+     * reload (startup, resource pack change, F3+T).
+     * Client-only, called from client entry points.
+     */
+    <T> void registerClientResourceReloadListener(Class<?> listenerOwner, Function<ResourceManager, T> prepare,
+                                                  BiConsumer<T, ResourceManager> apply);
 
     /**
      * Registers the renderer of a mod entity type. Called from client-only code.

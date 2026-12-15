@@ -73,14 +73,6 @@ public final class Dialog extends Program {
     }
 
     /**
-     * The text of an answer when shown: the Text value block's in its hole when the answer is external, else the typed one.
-     */
-    public String answerText(int answer) {
-        String own = answers.get(answer).text;
-        return answer < MAX_ANSWERS ? previewOf(answerSetting(answer), own) : own;
-    }
-
-    /**
      * Drops the external state of the answer at {@code index}, which is being removed, and moves the later ones up.
      */
     public void removeAnswerExternal(int index) {

@@ -55,7 +55,7 @@ class AddonApiTest {
                 .register((context, arguments) -> FunctionResult.value(arguments.number(0) * 2));
         choose = ProgramFunction.builder(NpcAssembler.id("test_choose"))
                 .register((context, arguments) -> FunctionResult.ask("which?", List.of("first", "second"),
-                        picked -> FunctionResult.value((double) picked)));
+                        FunctionResult::value));
         later = ProgramFunction.builder(NpcAssembler.id("test_later"))
                 .register((context, arguments) -> FunctionResult.waitUntil(() -> ready));
         broken = ProgramFunction.builder(NpcAssembler.id("test_broken"))

@@ -1,11 +1,15 @@
 {
-  "npc_assembler": {
-    "scaling": "tile",
-    "border": {
-      "left": 0,
-      "top": 0,
-      "right": 0,
-      "bottom": 1
+  "gui": {
+    "scaling": {
+      "type": "nine_slice",
+      "width": 16,
+      "height": 24,
+      "border": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 3
+      }
     }
   }
 }

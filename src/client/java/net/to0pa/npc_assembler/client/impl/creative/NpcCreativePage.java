@@ -15,7 +15,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.CreativeModeTab;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.client.impl.KeyIcons;
-import net.to0pa.npc_assembler.client.impl.editor.EditorSkin;
 import net.to0pa.npc_assembler.impl.registry.NpcAssemblerContent;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -83,8 +82,9 @@ public final class NpcCreativePage {
             moved.index = index;
             menu.slots.set(index, moved);
         }
-        Button button = new EditorSkin.SkinnedButton("button", left + BUTTON_X, top + BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
-                Component.translatable("npc_assembler.creative.documentation"), NpcCreativePage::openDocumentation);
+        Button button = Button.builder(Component.translatable("npc_assembler.creative.documentation"), NpcCreativePage::openDocumentation)
+                .bounds(left + BUTTON_X, top + BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)
+                .build();
         return new NpcCreativePage(original, button);
     }
 

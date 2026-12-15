@@ -1,44 +1,55 @@
 package net.to0pa.npc_assembler.client.impl;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.to0pa.npc_assembler.impl.util.KeyText;
 import org.jetbrains.annotations.ApiStatus;
 
-// Client-side key pictures for [key] tokens in the npc_assembler:keys font (glyphs live in the common KeyText).
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+// Client-side key pictures backed by Mod Assembler's dynamic KeyIcons font.
 @ApiStatus.Internal
 public final class KeyIcons {
+    private static final Pattern TOKEN = Pattern.compile("\\[([a-z_]+)]");
+
     private KeyIcons() {}
 
     public static MutableComponent icon(String key) {
-        return KeyText.icon(key);
+        return switch (key) {
+            case "alt" -> com.macuguita.mod_assembler.client.api.KeyIcons.alt();
+            case "ctrl" -> com.macuguita.mod_assembler.client.api.KeyIcons.control();
+            case "cmd" -> com.macuguita.mod_assembler.client.api.KeyIcons.command();
+            case "opt" -> com.macuguita.mod_assembler.client.api.KeyIcons.option();
+            case "mouse_left" -> com.macuguita.mod_assembler.client.api.KeyIcons.mouseLeft();
+            case "mouse_right" -> com.macuguita.mod_assembler.client.api.KeyIcons.mouseRight();
+            case "mouse_middle" -> com.macuguita.mod_assembler.client.api.KeyIcons.mouseMiddle();
+            case "mouse_drag" -> com.macuguita.mod_assembler.client.api.KeyIcons.mouseDrag();
+            case "scroll" -> com.macuguita.mod_assembler.client.api.KeyIcons.scroll();
+            case "esc" -> com.macuguita.mod_assembler.client.api.KeyIcons.of("Esc");
+            case "shift" -> com.macuguita.mod_assembler.client.api.KeyIcons.of("Shift");
+            default -> com.macuguita.mod_assembler.client.api.KeyIcons.of(key);
+        };
     }
 
     public static MutableComponent icon(KeyMapping mapping) {
-        InputConstants.Key key = InputConstants.getKey(mapping.saveString());
-        if (key.getType() == InputConstants.Type.MOUSE) {
-            switch (key.getValue()) {
-                case 0 -> {
-                    return icon("mouse_left");
-                }
-                case 1 -> {
-                    return icon("mouse_right");
-                }
-                case 2 -> {
-                    return icon("mouse_middle");
-                }
-                default -> {}
-            }
-        }
-        return mapping.getTranslatedKeyMessage().copy();
+        return com.macuguita.mod_assembler.client.api.KeyIcons.of(mapping);
     }
 
     public static MutableComponent translate(String translationKey, Object... args) {
-        return KeyText.translate(translationKey, args);
+        return replace(Component.translatable(translationKey, args).getString());
     }
 
     public static MutableComponent replace(String text) {
-        return KeyText.replace(text);
+        MutableComponent result = Component.empty();
+        Matcher matcher = TOKEN.matcher(text);
+        int last = 0;
+        while (matcher.find()) {
+            result.append(text.substring(last, matcher.start()));
+            result.append(icon(matcher.group(1)));
+            last = matcher.end();
+        }
+        result.append(text.substring(last));
+        return result;
     }
 }

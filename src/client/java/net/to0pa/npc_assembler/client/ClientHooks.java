@@ -1,11 +1,13 @@
 package net.to0pa.npc_assembler.client;
 
+import com.macuguita.mod_assembler.client.api.ImGuiHudEvents;
 import com.mojang.blaze3d.platform.InputConstants;
+import imgui.ImDrawList;
+import imgui.ImGui;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.util.Mth;
@@ -16,12 +18,12 @@ import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.impl.ClientPacketHandler;
 import net.to0pa.npc_assembler.client.impl.ScreenOverlays;
 import net.to0pa.npc_assembler.client.impl.SelectedTextures;
-import net.to0pa.npc_assembler.client.impl.Slice;
 import net.to0pa.npc_assembler.client.impl.WandModeBar;
 import net.to0pa.npc_assembler.client.impl.dialog.ClientDialog;
 import net.to0pa.npc_assembler.client.impl.dialog.DialogHud;
 import net.to0pa.npc_assembler.client.impl.dialog.ItemPopup;
-import net.to0pa.npc_assembler.client.impl.editor.EditorSkin;
+import net.to0pa.npc_assembler.client.impl.editor.BlockPainter;
+import net.to0pa.npc_assembler.client.impl.editor.NpcImGui;
 import net.to0pa.npc_assembler.client.impl.editor.PositionPicker;
 import net.to0pa.npc_assembler.impl.network.PacketRegistry;
 import org.jetbrains.annotations.ApiStatus;
@@ -65,16 +67,18 @@ public final class ClientHooks {
      * Called once by each loader's client entry point.
      */
     public static void init() {
-        PlatformClient.INSTANCE.registerClientResourceReloadListener(Slice.class, Slice::reload);
+        PlatformClient.INSTANCE.registerClientResourceReloadListener(BlockPainter.class, manager -> BlockPainter.clearHoleCache());
         PlatformClient.INSTANCE.registerClientResourceReloadListener(SelectedTextures.class, SelectedTextures::reload);
         PlatformClient.INSTANCE.registerClientResourceReloadListener(BlockEditors.class, manager -> BlockEditors.clearShapeCache());
-        PlatformClient.INSTANCE.registerClientResourceReloadListener(EditorSkin.class, manager -> EditorSkin.clearCategoryIcons());
+        PlatformClient.INSTANCE.registerClientResourceReloadListener(NpcImGui.class, manager -> NpcImGui.clearCategoryIcons());
         // client-side packet buffers (sendToServer size checks, split-packet reassembly). Needs Minecraft, so it lives here
         PacketRegistry.setClientBufferFactory(() -> {
             ClientLevel level = Minecraft.getInstance().level;
             return new RegistryFriendlyByteBuf(Unpooled.buffer(), level != null ? level.registryAccess() : null);
         });
         ClientPacketHandler.init();
+        ImGuiHudEvents.RENDER.register(ImGuiHudEvents.BACKGROUND, ClientHooks::onRenderHudBackground);
+        ImGuiHudEvents.RENDER.register(ImGuiHudEvents.DEFAULT, ClientHooks::onRenderHud);
         //? if <1.21.9 {
         ClientMannequins.init(); // renderer + client entity class for the backported mannequin
         //?}
@@ -210,23 +214,27 @@ public final class ClientHooks {
         player.yHeadRotO = newYaw;
     }
 
-    public static void onRenderHud(GuiGraphics graphics, float partialTick) {
-        ClientDialog dialog = ClientDialog.current();
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null || mc.options.hideGui) {
-            return;
-        }
+    private static void onRenderHudBackground(float partialTick) {
+        ImDrawList drawList = ImGui.getBackgroundDrawList();
         if (PositionPicker.isActive()) {
-            PositionPicker.renderOverlay(graphics);
+            PositionPicker.renderOverlay(drawList);
             return;
         }
         if (ClientDialog.isTesting()) {
-            ScreenOverlays.render(graphics, ScreenOverlays.TEST); // testing from the editor: under the dialog box
+            ScreenOverlays.render(drawList, ScreenOverlays.TEST);
         }
+    }
+
+    private static void onRenderHud(float partialTick) {
+        if (PositionPicker.isActive()) {
+            return;
+        }
+        ImDrawList drawList = ImGui.getBackgroundDrawList();
+        ClientDialog dialog = ClientDialog.current();
         if (dialog != null) {
-            DialogHud.render(graphics, dialog, partialTick);
+            DialogHud.render(drawList, dialog, partialTick);
         } else {
-            WandModeBar.render(graphics, partialTick);
+            WandModeBar.render(drawList);
         }
     }
 

@@ -1,11 +1,14 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
+import com.macuguita.mod_assembler.client.api.ImGuiScaling;
+import com.macuguita.mod_assembler.client.api.render.ImGuiText;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import imgui.ImDrawList;
+import imgui.ImGui;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -232,12 +235,14 @@ public final class PositionPicker {
     /**
      * Replaces the HUD while picking.
      */
-    public static void renderOverlay(GuiGraphics graphics) {
-        Minecraft mc = Minecraft.getInstance();
-        ScreenOverlays.render(graphics, ScreenOverlays.POSITION_PICKER);
-        // centered in the overlay's top band
-        int y = Math.max(4, graphics.guiHeight() * HINT_Y_PERCENT / 100 - mc.font.lineHeight / 2);
-        graphics.drawCenteredString(mc.font, Component.translatable(mode.hint), graphics.guiWidth() / 2, y, 0xFFFFFF);
+    public static void renderOverlay(ImDrawList drawList) {
+        ScreenOverlays.render(drawList, ScreenOverlays.POSITION_PICKER);
+        float unit = ImGuiScaling.guiPixel();
+        float displayW = ImGui.getIO().getDisplaySizeX();
+        float displayH = ImGui.getIO().getDisplaySizeY();
+        ImGuiText hint = ImGuiText.of(Component.translatable(mode.hint)).withShadow();
+        float y = Math.max(4.0F * unit, displayH * HINT_Y_PERCENT / 100.0F - hint.height() / 2.0F);
+        hint.draw(drawList, (displayW - hint.width()) / 2.0F, y);
     }
 
     /**

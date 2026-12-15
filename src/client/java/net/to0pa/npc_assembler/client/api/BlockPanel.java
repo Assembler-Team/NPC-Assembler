@@ -1,15 +1,9 @@
 package net.to0pa.npc_assembler.client.api;
 
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
-import net.to0pa.npc_assembler.client.impl.editor.EditorSkin;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import org.jspecify.annotations.Nullable;
 
@@ -20,12 +14,11 @@ import java.util.function.Function;
 import java.util.function.IntConsumer;
 
 /**
- * The settings panel of a block, given to {@link BlockEditor#buildPanel}. Values are applied as they
- * are typed and every change can be undone. Text arguments named {@code key} are lang keys. Null = no caption.
+ * The immediate-mode settings panel of a block, given to {@link BlockEditor#buildPanel} every frame inside an ImGui
+ * window. Values are applied as they are edited and every change can be undone. Text arguments named {@code key} are
+ * lang keys. Null = no caption.
  */
 public interface BlockPanel {
-    Font font();
-
     /**
      * True in a narrator's editor: a dialog with no entity. Leave out the options that are about the NPC's entity.
      *
@@ -35,15 +28,18 @@ public interface BlockPanel {
         return false;
     }
 
-    int left();
+    /**
+     * Adds vertical space in Minecraft GUI units.
+     */
+    void space(float guiUnits);
 
-    int contentWidth();
-
-    int cursorY();
-
-    void space(int pixels);
-
-    void category(String key);
+    /**
+     * Submits a collapsible section heading. While collapsed, subsequent panel calls are skipped until the next
+     * {@code category}.
+     *
+     * @return whether the section is currently expanded
+     */
+    boolean category(String key);
 
     void caption(String key);
 
@@ -54,11 +50,12 @@ public interface BlockPanel {
     void toggle(String key, boolean value, Consumer<Boolean> setter);
 
     /**
-     * Gives the next setting built ({@link #textField}, {@link #intField}, {@link #numberField},
-     * {@link #choice} or {@link #toggle}) the coin button that turns it external: the block then gets a
-     * line with a hole for a value block. {@code key} is one of the block's
-     * {@link net.to0pa.npc_assembler.api.block.Program#externalSettings()} (its {@link net.to0pa.npc_assembler.api.block.ExternalSetting#key()}).
-     * Read the setting with {@link net.to0pa.npc_assembler.api.block.BlockCompiler#setting} when the block is compiled.
+     * Gives the next setting ({@link #textField}, {@link #displayTextField}, {@link #intField}, {@link #numberField},
+     * {@link #itemField}, {@link #choice} or {@link #toggle}) the coin button that turns it external: the block then
+     * gets a line with a hole for a value block. {@code key} is one of the block's
+     * {@link net.to0pa.npc_assembler.api.block.Program#externalSettings()} (its
+     * {@link net.to0pa.npc_assembler.api.block.ExternalSetting#key()}). Read the setting with
+     * {@link net.to0pa.npc_assembler.api.block.BlockCompiler#setting} when the block is compiled.
      */
     default void external(String key) {}
 
@@ -68,45 +65,42 @@ public interface BlockPanel {
      */
     default void row(float... widths) {}
 
-    EditBox textField(@Nullable String key, String value, int maxLength, Consumer<String> setter);
+    void textField(@Nullable String key, String value, int maxLength, Consumer<String> setter);
 
     /**
      * A text field for text shown to players (with the dialog markup), with a
      * pen button that opens the text editor. Use {@link #textField} for code such as commands.
      */
-    EditBox displayTextField(@Nullable String key, String value, int maxLength, Consumer<String> setter);
+    void displayTextField(@Nullable String key, String value, int maxLength, Consumer<String> setter);
 
     /**
-     * {@code setter} gets each valid number typed.
+     * {@code setter} gets each valid integer typed.
      */
-    EditBox intField(@Nullable String key, int value, IntConsumer setter);
+    void intField(@Nullable String key, int value, IntConsumer setter);
 
     /**
      * Shown rounded to 2 decimals. {@code setter} gets each valid number typed.
      */
-    EditBox numberField(@Nullable String key, double value, DoubleConsumer setter);
+    void numberField(@Nullable String key, double value, DoubleConsumer setter);
 
     /**
      * An item row like in trades: slot (click to pick), id, amount from 1 to {@link ItemSpec#MAX_COUNT}.
      */
     void itemField(@Nullable String key, ItemSpec item);
 
-    <T> EditorSkin.Choice<T> choice(@Nullable String key, List<T> values, T value, Function<T, Component> name, Consumer<T> setter);
+    <T> void choice(@Nullable String key, List<T> values, T value, Function<T, Component> name, Consumer<T> setter);
 
     /**
      * Call {@link #beforeChange()} first when the action changes the block.
+     *
+     * @return whether the button was clicked
      */
-    Button button(Component text, Runnable action);
+    boolean button(Component text, Runnable action);
 
     /**
-     * Adds your own widget, placed by you (use {@link #left()} and {@link #cursorY()}), then moves down by {@code height}.
+     * Runs custom ImGui rendering inside the panel when the current section is expanded.
      */
-    <W extends AbstractWidget> W widget(W widget, int height);
-
-    /**
-     * Extra drawing (icons, previews) in the panel's coordinates.
-     */
-    void draw(Consumer<GuiGraphics> drawer);
+    void custom(Runnable render);
 
     /**
      * Call before changing the block from a button or picker, so the change can be undone.
@@ -119,7 +113,7 @@ public interface BlockPanel {
     void changed();
 
     /**
-     * Builds the panel again, e.g. after a button changed values shown in fields.
+     * Refreshes cached input buffers on the next frame, e.g. after a button changed values shown in fields.
      */
     void rebuild();
 

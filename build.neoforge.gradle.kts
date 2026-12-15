@@ -26,13 +26,14 @@ val compatibleVersions: List<String> = sc.properties.rawOrNull("mod", "mc_releas
 dependencies {
     compileOnly("org.jspecify:jspecify:1.0.0")
 
+    api("com.macuguita:mod_assembler-neoforge:${sc.properties["deps.mod_assembler"]}")
+
     // pure Java bytecode VM & assembler, bundled in the jar
     implementation(project(":npcasm"))
     jarJar(project(":npcasm"))
 
     // the config library, bundled in the jar
-    val kaleido = "folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}"
-    jarJar(implementation(kaleido)!!)
+    jarJar(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")

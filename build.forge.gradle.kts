@@ -32,8 +32,7 @@ dependencies {
     jarJar(project(":npcasm"))
 
     // the config library, bundled in the jar
-    val kaleido = "folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}"
-    jarJar(implementation(kaleido)!!)
+    jarJar(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
@@ -97,6 +96,11 @@ fletchingTable {
 
 // the configuration only exists once legacyForge is enabled above
 dependencies {
+    modApi("com.macuguita:mod_assembler-forge:${sc.properties["deps.mod_assembler"]}")
+    // LegacyForge's published reobf variants omit transitive api dependencies; mod_assembler bundles these at runtime.
+    compileOnly("io.github.spair:imgui-java-binding:1.90.0") { isTransitive = false }
+    compileOnly("dev.yumi.commons:yumi-commons-core:1.0.0") { isTransitive = false }
+    compileOnly("dev.yumi.commons:yumi-commons-event:1.0.0") { isTransitive = false }
     "additionalRuntimeClasspath"(project(":npcasm"))
     "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
 }

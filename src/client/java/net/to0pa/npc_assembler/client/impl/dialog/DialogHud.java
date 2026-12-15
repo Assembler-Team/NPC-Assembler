@@ -1,10 +1,13 @@
 package net.to0pa.npc_assembler.client.impl.dialog;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.macuguita.mod_assembler.client.api.ImGuiScaling;
+import com.macuguita.mod_assembler.client.api.render.ImGuiEntityView;
+import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
+import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import imgui.ImDrawList;
+import imgui.ImGui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.locale.Language;
@@ -17,9 +20,7 @@ import net.minecraft.util.Unit;
 import net.minecraft.world.entity.LivingEntity;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
-import net.to0pa.npc_assembler.client.impl.GuiUtil;
 import net.to0pa.npc_assembler.client.impl.KeyIcons;
-import net.to0pa.npc_assembler.client.impl.Slice;
 import net.to0pa.npc_assembler.impl.block.Dialog;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.network.clientbound.AnswerView;
@@ -27,7 +28,6 @@ import net.to0pa.npc_assembler.impl.theme.Theme;
 import net.to0pa.npc_assembler.impl.theme.Themes;
 import net.to0pa.npc_assembler.impl.util.RichText;
 import org.jetbrains.annotations.ApiStatus;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,32 +38,35 @@ import java.util.Optional;
 public final class DialogHud {
     private DialogHud() {}
 
-    public static void render(GuiGraphics graphics, ClientDialog dialog, float partialTick) {
+    public static void render(ImDrawList drawList, ClientDialog dialog, float partialTick) {
         if (dialog.isHidden()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         NpcInfo info = dialog.info();
-        // each NPC's dialog uses its own theme (colors, fonts, textures); each part of the box has its own font
         Theme theme = Themes.of(info);
         Style dialogStyle = Style.EMPTY.withFont(theme.dialogFont);
         Style answerStyle = Style.EMPTY.withFont(theme.answerFont);
         Style nameStyle = Style.EMPTY.withFont(theme.nameFont);
         Style hintStyle = Style.EMPTY.withFont(theme.hintFont);
         float scale = info.textScale / 100.0F;
-        int screenW = graphics.guiWidth();
-        int screenH = graphics.guiHeight();
-        float alpha = Math.min(1.0F, (dialog.age() + partialTick) / 4.0F);
+        float unit = ImGuiScaling.guiPixel();
+        float screenW = ImGui.getIO().getDisplaySizeX() / unit;
+        float screenH = ImGui.getIO().getDisplaySizeY() / unit;
+        float alpha = Mth.clamp((dialog.age() + partialTick) / 4.0F, 0.0F, 1.0F);
+        if (alpha <= 0.0F) {
+            return;
+        }
 
-        int boxW = Math.min(theme.dialogWidth, screenW - 16);
-        // a narrator has no entity: its box has no portrait frame, so the text starts further left
+        int boxW = Math.min(theme.dialogWidth, Math.max(40, (int) screenW - 16));
         boolean narrator = dialog.entityId() < 0;
         ResourceLocation boxTexture = narrator ? theme.narratorBox : theme.dialogBox;
+        ImGuiSprite boxSprite = ImGuiSprite.ofTexture(boxTexture);
         int contentLeft = narrator ? theme.narratorContentLeft : theme.dialogContentLeft;
         int nameX = narrator ? theme.narratorNameX : theme.dialogNameX;
         int contentW = boxW - contentLeft - theme.dialogContentRight;
-        int textW = (int) (contentW / scale);
+        int textW = Math.max(20, (int) (contentW / scale));
         int lineH = Mth.ceil(theme.dialogLineHeight * scale);
 
         // Wrap the whole page first, then reveal letters line by line so words never jump.
@@ -78,96 +81,111 @@ public final class DialogHud {
         List<AnswerView> answerList = dialog.answers();
         int rowH = Mth.ceil(theme.answerLineHeight * scale);
         int textBlockH = Math.max(1, lines.size()) * lineH;
-        // The box keeps one size for the whole conversation: the tallest page of the program
-        // (measured by the editor), and at least the tallest page of this dialog with its answers.
         int contentH = Math.max(info.boxHeight, cachedContentHeight(font, info, dialog.pages(), answerList.size(), contentW, theme));
-        // never smaller than the texture itself, so short pages show the box texture at its real size
-        int boxH = Math.max(Slice.of(boxTexture).height, theme.dialogContentTop + contentH + theme.dialogContentBottom);
+        int spriteHeight = boxSprite.spriteHeight();
+        int boxH = Math.max(spriteHeight, theme.dialogContentTop + contentH + theme.dialogContentBottom);
 
-        int x = (screenW - boxW) / 2;
+        float x = (screenW - boxW) / 2.0F;
         boolean anchorTop = "top".equals(theme.dialogAnchor);
-        int y = anchorTop ? theme.dialogTopMargin : screenH - boxH - theme.dialogBottomMargin;
-        int cx = x + contentLeft;
-        int cy = y + theme.dialogContentTop;
+        float y = anchorTop ? theme.dialogTopMargin : screenH - boxH - theme.dialogBottomMargin;
+        float cx = x + contentLeft;
+        float cy = y + theme.dialogContentTop;
 
-        RenderSystem.enableBlend();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
-        GuiUtil.sliced(graphics, boxTexture, x, y, boxW, boxH);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        drawPortrait(graphics, dialog, theme, x, y, boxH);
-        ItemPopup.render(graphics, theme, x, y, partialTick, alpha);
-        RenderSystem.enableBlend();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
+        // Item popup slides out from behind the top edge of the box
+        ItemPopup.render(drawList, theme, x * unit, y * unit, alpha);
+        boxSprite.withAlpha(alpha).draw(drawList, x * unit, y * unit, boxW * unit, boxH * unit);
+        drawPortrait(drawList, dialog, theme, x, y, boxH, spriteHeight, unit, alpha);
 
         String name = translate(info.name);
-        int nameColor = GuiUtil.withAlpha(0xFF000000 | info.nameColor, alpha);
         if (!name.isEmpty() && theme.dialogNameInBox != 0) {
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             String fitted = font.plainSubstrByWidth(name, (int) ((boxW - nameX - theme.dialogContentRight) / scale));
-            drawScaled(graphics, font, Component.literal(fitted).withStyle(nameStyle), x + nameX, y + theme.dialogNameY, scale, nameColor, false);
+            ImGuiText.of(Component.literal(fitted).withStyle(nameStyle))
+                    .withColor(info.nameColor & 0xFFFFFF)
+                    .withAlpha(alpha)
+                    .withScale(scale)
+                    .draw(drawList, (x + nameX) * unit, (y + theme.dialogNameY) * unit);
         } else if (!name.isEmpty()) {
-            int tabW = (int) (font.width(name) * scale) + 14;
-            int tabH = (int) (10 * scale) + 8;
-            // the tab hangs off the box's outer edge: above it by default, below it when the box is at the top
-            int tabY = anchorTop ? y + boxH - 3 : y - tabH + 3;
-            GuiUtil.sliced(graphics, theme.dialogNameTab, x + 6, tabY, tabW, tabH);
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            drawScaled(graphics, font, Component.literal(name).withStyle(nameStyle), x + 13, tabY + 4, scale, nameColor, true);
+            float tabW = font.width(name) * scale + 14.0F;
+            float tabH = 10.0F * scale + 8.0F;
+            float tabY = anchorTop ? y + boxH - 3.0F : y - tabH + 3.0F;
+            ImGuiSprite.ofTexture(theme.dialogNameTab)
+                    .withAlpha(alpha)
+                    .draw(drawList, (x + 6.0F) * unit, tabY * unit, tabW * unit, tabH * unit);
+            ImGuiText.of(Component.literal(name).withStyle(nameStyle))
+                    .withColor(info.nameColor & 0xFFFFFF)
+                    .withAlpha(alpha)
+                    .withScale(scale)
+                    .withShadow()
+                    .draw(drawList, (x + 13.0F) * unit, (tabY + 4.0F) * unit);
         }
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
         int remaining = dialog.shownCharacters();
-        int ty = cy;
+        boolean typing = !dialog.isPageDone();
+        float ty = cy;
         for (FormattedText line : lines) {
             if (remaining <= 0) {
                 break;
             }
             FormattedText part = Reveal.first(line, remaining);
             remaining -= line.getString().length();
-            drawScaled(graphics, font, part, cx, ty, scale,
-                    GuiUtil.withAlpha(theme.dialogText, alpha), theme.dialogTextShadow != 0);
+            ImGuiText text = ImGuiText.of(part)
+                    .withColor(theme.dialogText & 0xFFFFFF)
+                    .withAlpha(alpha)
+                    .withScale(scale);
+            if (theme.dialogTextShadow != 0) {
+                text = text.withShadow();
+            }
+            if (typing) {
+                text = text.redrawnEveryFrame();
+            }
+            text.draw(drawList, cx * unit, ty * unit);
             ty += lineH;
         }
 
         if (answers) {
-            int ay = cy + textBlockH + 4;
+            float ay = cy + textBlockH + 4.0F;
+            ImGuiSprite selectedBg = ImGuiSprite.ofTexture(theme.dialogAnswerSelected).withAlpha(alpha);
             for (int i = 0; i < answerList.size(); i++) {
                 AnswerView answer = answerList.get(i);
                 boolean selected = i == dialog.selected();
                 if (selected) {
-                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
-                    GuiUtil.sliced(graphics, theme.dialogAnswerSelected, cx - 3, ay - 1, contentW + 6, rowH);
-                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                    selectedBg.draw(drawList, (cx - 3.0F) * unit, (ay - 1.0F) * unit, (contentW + 6.0F) * unit, rowH * unit);
                 }
                 Component label = Component.literal(selected ? "> " : "  ").withStyle(answerStyle).append(richText(answer.text(), info));
-                drawScaled(graphics, font, font.substrByWidth(label, (int) (contentW / scale)), cx, ay + 1, scale,
-                        GuiUtil.withAlpha(selected ? theme.answerSelectedText : theme.answerText, alpha),
-                        theme.dialogTextShadow != 0);
+                FormattedText fitted = font.substrByWidth(label, (int) (contentW / scale));
+                ImGuiText answerText = ImGuiText.of(fitted)
+                        .withColor((selected ? theme.answerSelectedText : theme.answerText) & 0xFFFFFF)
+                        .withAlpha(alpha)
+                        .withScale(scale);
+                if (theme.dialogTextShadow != 0) {
+                    answerText = answerText.withShadow();
+                }
+                answerText.draw(drawList, cx * unit, (ay + 1.0F) * unit);
                 ay += rowH;
             }
         }
 
         Optional<Component> hint = hint(dialog, mc);
-        int hintRight = x + boxW - theme.dialogContentRight;
+        float hintRight = x + boxW - theme.dialogContentRight;
         int hintRoom = boxW - theme.dialogContentRight - 12;
         if (hint.isPresent() && font.width(hint.get()) > hintRoom && dialog.showsAnswers()) {
             hint = Optional.of(Component.translatable("npc_assembler.hint.choose_short", KeyIcons.icon(mc.options.keyUse)));
         }
         if (hint.isPresent() && dialog.canExit()) {
-            // the NPC allows leaving early: show the exit key next to the other hints
             hint = Optional.of(Component.empty().append(hint.get()).append("  ")
                     .append(Component.translatable("npc_assembler.hint.exit", KeyIcons.icon("esc"))));
         }
         if (hint.isPresent()) {
             Component hintText = hint.get().copy().withStyle(hintStyle);
-            int hw = font.width(hintText);
-            int color = GuiUtil.withAlpha(theme.dialogHint, alpha);
-            graphics.drawString(font, hintText, hintRight - hw, y + boxH - theme.dialogHintBottom, color, false);
+            ImGuiText hintRender = ImGuiText.of(hintText)
+                    .withColor(theme.dialogHint & 0xFFFFFF)
+                    .withAlpha(alpha);
+            hintRender.draw(drawList, hintRight * unit - hintRender.width(), (y + boxH - theme.dialogHintBottom) * unit);
         }
-        RenderSystem.disableBlend();
     }
 
-    private static void drawPortrait(GuiGraphics graphics, ClientDialog dialog, Theme theme, int x, int y, int boxH) {
+    private static void drawPortrait(ImDrawList drawList, ClientDialog dialog, Theme theme, float x, float y,
+                                     int boxH, int spriteHeight, float unit, float alpha) {
         Minecraft mc = Minecraft.getInstance();
         if (theme.dialogPortrait == 0 || mc.level == null || dialog.entityId() < 0) {
             return;
@@ -175,46 +193,24 @@ public final class DialogHud {
         if (!(mc.level.getEntity(dialog.entityId()) instanceof LivingEntity npc)) {
             return;
         }
-        int x1 = x + theme.dialogPortraitLeft;
-        int y1 = y + theme.dialogPortraitTop;
-        int x2 = x1 + theme.dialogPortraitWidth;
-        // the frame keeps its size at the top of the box when the box grows, so the portrait does too
-        int y2 = y + Math.min(boxH, Slice.of(theme.dialogBox).height) - theme.dialogPortraitBottom;
-        if (x2 - x1 < 8 || y2 - y1 < 8) {
+        float x1 = x + theme.dialogPortraitLeft;
+        float y1 = y + theme.dialogPortraitTop;
+        float x2 = x1 + theme.dialogPortraitWidth;
+        float y2 = y + Math.min(boxH, spriteHeight) - theme.dialogPortraitBottom;
+        if (x2 - x1 < 8.0F || y2 - y1 < 8.0F) {
             return;
         }
-        float height = Math.max(0.5F, npc.getBbHeight());
-        float width = Math.max(0.3F, npc.getBbWidth());
-        // leave a margin so arms and robes stay inside the frame, then apply the NPC's own size and offset
-        int fit = (int) Math.min((y2 - y1) * 0.7F / height, (x2 - x1) * 0.6F / width);
-        int scale = Math.max(2, fit * dialog.info().modelScale / 100);
-        int ox = dialog.info().modelOffsetX;
-        int oy = dialog.info().modelOffsetY;
-        // HUD callbacks can run with depth testing off (Fabric's runs after vanilla turns it off), and
-        // then armor and held items are drawn over or under the body in the wrong order. Draw the
-        // NPC with depth testing on, on a cleared depth buffer so earlier HUD elements can't hide it.
-        graphics.flush();
-        boolean depthTestWasOn = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        GuiUtil.clearDepth();
-        RenderSystem.enableDepthTest();
-        //? if >=1.21 {
-        // the NPC looks a bit to the right, towards the text
-        // the clip area stays the frame. The entity is moved by drawing it in a shifted area and clipping to the frame
-        graphics.enableScissor(x1, y1, x2, y2);
-        InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, x1 + ox, y1 + oy, x2 + ox, y2 + oy, scale, 0.0625F,
-                (x1 + x2) / 2.0F + ox + 40.0F, (y1 + y2) / 2.0F + oy - 6.0F, npc);
-        graphics.disableScissor();
-        //?} else {
-        /*graphics.enableScissor(x1, y1, x2, y2);
-        int feetY = (int) ((y1 + y2) / 2.0F + height * scale / 2.0F) + oy;
-        // the NPC looks a bit to the right, towards the text
-        InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, (x1 + x2) / 2 + ox, feetY, scale, -40.0F, 0.0F, npc);
-        graphics.disableScissor();
-        *///?}
-        graphics.flush();
-        if (!depthTestWasOn) {
-            RenderSystem.disableDepthTest();
-        }
+        float ox = dialog.info().modelOffsetX;
+        float oy = dialog.info().modelOffsetY;
+        float zoom = Math.max(0.05F, dialog.info().modelScale / 100.0F);
+        float lookX = ((x1 + x2) / 2.0F + ox + 40.0F) * unit;
+        float lookY = ((y1 + y2) / 2.0F + oy - 6.0F) * unit;
+        ImGuiEntityView.of(npc)
+                .withZoom(zoom)
+                .withOffset(ox * unit, oy * unit)
+                .lookingAt(lookX, lookY)
+                .withAlpha(alpha)
+                .draw(drawList, x1 * unit, y1 * unit, (x2 - x1) * unit, (y2 - y1) * unit);
     }
 
     private static Optional<Component> hint(ClientDialog dialog, Minecraft mc) {
@@ -266,7 +262,6 @@ public final class DialogHud {
         return measure(program, theme, theme.dialogContentLeft);
     }
 
-    // a narrator's box is wider inside (no portrait frame)
     public static int measureNarrator(NpcProgram program) {
         Theme theme = Themes.of(program.info);
         return measure(program, theme, theme.narratorContentLeft);
@@ -290,25 +285,15 @@ public final class DialogHud {
         return max;
     }
 
-    // An NPC name that is a key in the client's current language is translated, so one program can talk in
-    // every language. Anything else is literal text (a missing key would render as the key itself, so we
-    // check existence first). ${player} in a translated value is filled with the local player's name.
-    // Pages and answers go through #richText instead.
     private static String translate(String text) {
         if (text.isEmpty() || !I18n.exists(text)) {
             return text;
         }
-        // the raw lang value: I18n.get would run it through String.format and return "Format error: ..."
-        // on placeholders, which RichText then substitutes itself
         String resolved = Language.getInstance().getOrDefault(text);
         LocalPlayer player = Minecraft.getInstance().player;
         return player == null ? resolved : resolved.replace("${player}", player.getName().getString());
     }
 
-    // Dialog text (a page or an answer) as shown: a lang key in the client's language is translated first, then the
-    // RichText markup is applied. ${player} left in the text is the local player's name,
-    // ${self} and ${selfName} the NPC's name (translated like the name tab), and
-    // $<key> translations use the client's language.
     public static Component richText(String text, NpcInfo info) {
         String source = !text.isEmpty() && I18n.exists(text) ? Language.getInstance().getOrDefault(text) : text;
         String self = translate(info.name);
@@ -327,25 +312,11 @@ public final class DialogHud {
     }
 
     private static Optional<String> clientTranslation(String key) {
-        // the raw lang value, not I18n.get: that runs String.format on it and returns "Format error: ..."
-        // when it has placeholders. The $<key, args> substitution of %s is done by RichText instead
         return I18n.exists(key) ? Optional.of(Language.getInstance().getOrDefault(key)) : Optional.empty();
     }
 
     private static List<FormattedText> wrap(Font font, Component text, int width, Style baseStyle) {
         return font.getSplitter().splitLines(text, Math.max(20, width), baseStyle);
-    }
-
-    private static void drawScaled(GuiGraphics graphics, Font font, Component text, int x, int y, float scale, int color, boolean shadow) {
-        drawScaled(graphics, font, (FormattedText) text, x, y, scale, color, shadow);
-    }
-
-    private static void drawScaled(GuiGraphics graphics, Font font, FormattedText text, int x, int y, float scale, int color, boolean shadow) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0);
-        graphics.pose().scale(scale, scale, 1.0F);
-        graphics.drawString(font, Language.getInstance().getVisualOrder(text), 0, 0, color, shadow);
-        graphics.pose().popPose();
     }
 
     private static final class Reveal implements FormattedText.StyledContentConsumer<Unit> {

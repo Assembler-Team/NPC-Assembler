@@ -1,12 +1,18 @@
 {
-  "npc_assembler": {
-    "scaling": "tile",
-    "border": {
-      "left": 28,
-      "top": 9,
-      "right": 9,
-      "bottom": 10
-    },
+  "gui": {
+    "scaling": {
+      "type": "nine_slice",
+      "width": 64,
+      "height": 34,
+      "border": {
+        "left": 28,
+        "top": 9,
+        "right": 9,
+        "bottom": 10
+      }
+    }
+  },
+  "mod_assembler": {
     "padding": {
       "bottom": 4
     }

@@ -1,223 +1,165 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
+import com.macuguita.mod_assembler.client.api.ImGuiScaling;
+import com.macuguita.mod_assembler.client.api.ImGuiScreen;
+import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
+import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
+import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
+import imgui.ImDrawList;
+import imgui.ImGui;
+import imgui.flag.ImGuiCol;
+import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiWindowFlags;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.to0pa.npc_assembler.client.impl.GuiUtil;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import net.to0pa.npc_assembler.impl.theme.Themes;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-// The theme picker: a card per theme (data pack themes), like the sound pack picker. A card shows the theme's
-// name over a strip in its dialog text color on its editor panel color.
+// Theme picker modal over the editor: responsive card grid showing each data-pack theme's colors and name.
 @ApiStatus.Internal
-public final class ThemeScreen extends PickerScreen<String> {
-    private static final int PAD = 8;
-    private static final int CARD_W = 76;
-    private static final int CARD_H = 64;
-    private static final int GAP = 6;
+public final class ThemeScreen extends ImGuiScreen {
+    private static final float CARD_W = 76.0F;
+    private static final float CARD_H = 64.0F;
+    private static final float GAP = 6.0F;
+    private static final float BUTTON_H = 18.0F;
 
-    private final NpcInfo info;
+    private final EditorScreen parent;
+    private final Consumer<String> onPick;
     private final String current;
+    private final SmoothScroll scroll = SmoothScroll.create();
     private List<Themes.ThemeEntry> themes = List.of();
-    private int cols;
-    private int viewH;
-    private double scroll;
-    private double targetScroll;
-    private boolean draggingBar;
-    private long lastFrame;
-    private int left;
-    private int top;
-    private int panelW;
-    private int panelH;
-    private int gridX;
-    private int gridY;
+    private @Nullable Runnable pendingClose;
 
     public ThemeScreen(EditorScreen parent, NpcInfo info, Consumer<String> onPick) {
-        super(parent, onPick, Component.translatable("npc_assembler.theme_picker.title"));
-        this.info = info;
+        super(Component.translatable("npc_assembler.theme_picker.title"));
+        this.parent = parent;
+        this.onPick = onPick;
         this.current = info.theme;
     }
 
     @Override
     protected void init() {
-        parent.init(minecraft, width, height); // the editor stays drawn behind the picker
         themes = new ArrayList<>(Themes.all());
-        cols = Mth.clamp((width - 40 - PAD * 2 + GAP) / (CARD_W + GAP), 1, 5);
-        int fixed = PAD + 12 + 4 + 6 + 18 + PAD;
-        int needed = (themes.size() + cols - 1) / cols;
-        int contentH = needed * (CARD_H + GAP) - GAP;
-        // as tall as the cards, or the screen: then part of a row shows, so it is clear it scrolls
-        viewH = Mth.clamp(height - 20 - fixed, CARD_H / 2, contentH);
-        panelW = PAD * 2 + cols * CARD_W + (cols - 1) * GAP + 8;
-        panelH = fixed + viewH;
-        left = (width - panelW) / 2;
-        top = (height - panelH) / 2;
-        gridX = left + PAD;
-        gridY = top + PAD + 12 + 4;
-        targetScroll = Math.min(targetScroll, maxScroll());
-        scroll = Math.min(scroll, maxScroll());
-        addRenderableWidget(new EditorSkin.SkinnedButton("button", left + panelW - PAD - 56, top + panelH - PAD - 18, 56, 18, Component.translatable("gui.cancel"), value -> onClose()));
     }
-
-    private int maxScroll() {
-        int contentH = (themes.size() + cols - 1) / cols * (CARD_H + GAP) - GAP;
-        return Math.max(0, contentH - viewH);
-    }
-
-    private int cardAt(double mx, double my) {
-        if (mx < gridX || my < gridY || my >= gridY + viewH) {
-            return -1;
-        }
-        double inY = my - gridY + scroll;
-        int col = (int) ((mx - gridX) / (CARD_W + GAP));
-        int row = (int) (inY / (CARD_H + GAP));
-        if (col >= cols || mx - gridX - col * (CARD_W + GAP) >= CARD_W || inY - row * (CARD_H + GAP) >= CARD_H) {
-            return -1;
-        }
-        int index = row * cols + col;
-        return index < themes.size() ? index : -1;
-    }
-
-    private int cardX(int index) {
-        return gridX + (index % cols) * (CARD_W + GAP);
-    }
-
-    private int cardY(int index) {
-        return gridY + (index / cols) * (CARD_H + GAP) - (int) Math.round(scroll);
-    }
-
-    //? if >=1.20.2 {
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // the editor is drawn behind instead
-    }
-    //?}
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        parent.render(graphics, -1000, -1000, partialTick);
-        graphics.flush();
-        Theme theme = Theme.get();
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 300);
-        graphics.fill(0, 0, width, height, theme.popupShade);
-        graphics.flush();
-        GuiUtil.setShadowFloorHere(graphics, 0.5F);
-        graphics.pose().translate(0, 0, 1);
-        GuiUtil.slicedShadowed(graphics, EditorSkin.PANEL, left, top, panelW, panelH);
-        graphics.drawString(font, title.copy().withStyle(ChatFormatting.BOLD), left + PAD, top + PAD, theme.panelText, false);
+    public ImGuiTheme theme() {
+        return NpcImGui.THEME;
+    }
 
-        long now = System.nanoTime();
-        double seconds = lastFrame == 0 ? 0 : Math.min(0.1, (now - lastFrame) / 1.0E9);
-        lastFrame = now;
-        scroll += (targetScroll - scroll) * (1 - Math.exp(-seconds * 18));
-        if (Math.abs(targetScroll - scroll) < 0.5) {
-            scroll = targetScroll;
-        }
-        int hovered = cardAt(mouseX, mouseY);
-        int gridW = cols * (CARD_W + GAP) - GAP;
-        graphics.enableScissor(gridX - 2, gridY, gridX + gridW + 2, gridY + viewH);
-        for (int index = 0; index < themes.size(); index++) {
-            int y = cardY(index);
-            if (y + CARD_H > gridY && y < gridY + viewH) {
-                drawCard(graphics, theme, index, index == hovered);
+    @Override
+    public boolean drawsBackground() {
+        return false;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void renderImGui() {
+        NpcImGui.renderBackdrop(parent);
+
+        float unit = ImGuiScaling.guiPixel();
+        float displayW = ImGui.getIO().getDisplaySizeX();
+        float displayH = ImGui.getIO().getDisplaySizeY();
+        int cols = Mth.clamp((int) ((displayW / unit - 56.0F + GAP) / (CARD_W + GAP)), 1, 5);
+        int rows = Math.max(1, (themes.size() + cols - 1) / cols);
+        float gridW = (cols * CARD_W + (cols - 1) * GAP + 10.0F) * unit;
+        float contentH = (rows * CARD_H + (rows - 1) * GAP) * unit;
+        float viewH = Mth.clamp(displayH - 80.0F * unit, CARD_H * 0.6F * unit, Math.max(CARD_H * unit, contentH));
+
+        ImGui.setNextWindowPos(displayW / 2.0F, displayH / 2.0F, ImGuiCond.Always, 0.5F, 0.5F);
+        if (ImGuiPanel.LIGHT.begin("##theme_picker", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove)) {
+            ImGuiText.of(title.copy().withStyle(ChatFormatting.BOLD))
+                    .withColor(Theme.get().panelText & 0xFFFFFF)
+                    .submit();
+            ImGui.dummy(1.0F, 3.0F * unit);
+
+            ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
+            if (ImGui.beginChild("##themes_grid", gridW, viewH, false, ImGuiWindowFlags.NoScrollWithMouse)) {
+                scroll.apply();
+                ImDrawList drawList = ImGui.getWindowDrawList();
+                ImGuiSprite normal = ImGuiSprite.ofTexture(NpcImGui.TEX_PANEL_BLUE);
+                ImGuiSprite hover = ImGuiSprite.ofTexture(NpcImGui.TEX_PANEL_HOVER);
+                ImGuiSprite selectedSprite = ImGuiSprite.ofTexture(NpcImGui.TEX_PANEL_SELECTED);
+                float cw = CARD_W * unit;
+                float ch = CARD_H * unit;
+                float gapPx = GAP * unit;
+
+                for (int i = 0; i < themes.size(); i++) {
+                    if (i % cols != 0) {
+                        ImGui.sameLine(0.0F, gapPx);
+                    }
+                    Themes.ThemeEntry entry = themes.get(i);
+                    Theme card = entry.theme();
+                    boolean isSelected = entry.id().toString().equals(current);
+                    float x = ImGui.getCursorScreenPosX();
+                    float y = ImGui.getCursorScreenPosY();
+                    ImGui.pushID(i);
+                    boolean clicked = ImGui.invisibleButton("##card", cw, ch);
+                    boolean hovered = ImGui.isItemHovered();
+                    if (ImGui.isItemVisible()) {
+                        NpcImGui.drawShadowed(drawList, isSelected ? selectedSprite : hovered ? hover : normal, x, y, cw, ch);
+                        float sx = x + 6.0F * unit;
+                        float sy = y + 6.0F * unit;
+                        float sw = cw - 12.0F * unit;
+                        float sh = 22.0F * unit;
+                        drawList.addRectFilled(sx, sy, sx + sw, sy + sh, NpcImGui.colorU32(0xFF000000 | card.editorPanel));
+                        ImGuiText sample = ImGuiText.of(Component.literal("Aa")).withColor(card.dialogText & 0xFFFFFF);
+                        sample.draw(drawList, sx + (sw - sample.width()) / 2.0F, sy + (sh - sample.height()) / 2.0F);
+                        ImGuiText name = ImGuiText.of(Themes.name(entry))
+                                .withShadow()
+                                .wrapped(cw - 8.0F * unit)
+                                .centered();
+                        name.draw(drawList, x + (cw - name.width()) / 2.0F, sy + sh + 4.0F * unit);
+                    }
+                    if (clicked) {
+                        String id = entry.id().toString();
+                        pendingClose = () -> {
+                            onClose();
+                            onPick.accept(id);
+                            parent.rebuildInspector();
+                        };
+                    }
+                    ImGui.popID();
+                }
+            }
+            ImGui.endChild();
+            ImGui.popStyleColor();
+
+            ImGui.dummy(1.0F, 3.0F * unit);
+            float cancelW = 56.0F * unit;
+            ImGui.setCursorPosX(ImGui.getCursorPosX() + Math.max(0.0F, gridW - cancelW));
+            if (ImGuiButton.of(Component.translatable("gui.cancel")).withSize(cancelW, BUTTON_H * unit).submit()) {
+                pendingClose = this::onClose;
             }
         }
-        graphics.disableScissor();
-        int max = maxScroll();
-        if (max > 0) {
-            int trackX = barX();
-            graphics.fill(trackX, gridY, trackX + 4, gridY + viewH, 0x40000000);
-            int barH = barHeight();
-            int barY = gridY + (int) Math.round((viewH - barH) * scroll / max);
-            graphics.fill(trackX, barY, trackX + 4, barY + barH, (theme.panelText & 0xFFFFFF) | 0xE0000000);
+        ImGuiPanel.LIGHT.end();
+
+        if (pendingClose != null) {
+            Runnable action = pendingClose;
+            pendingClose = null;
+            action.run();
         }
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.flush();
-        graphics.pose().popPose();
-    }
-
-    private void drawCard(GuiGraphics graphics, Theme theme, int index, boolean hovered) {
-        Themes.ThemeEntry entry = themes.get(index);
-        Theme card = entry.theme();
-        int x = cardX(index);
-        int y = cardY(index);
-        boolean selected = entry.id().toString().equals(current);
-        GuiUtil.slicedShadowed(graphics, selected ? EditorSkin.PANEL_SELECTED : hovered ? EditorSkin.PANEL_HOVER : EditorSkin.PANEL_BLUE,
-                x, y, CARD_W, CARD_H);
-        // a strip in the theme's own colors: panel background with dialog text on it
-        int sx = x + 6;
-        int sy = y + 6;
-        graphics.fill(sx, sy, sx + CARD_W - 12, sy + 22, 0xFF000000 | card.editorPanel);
-        String sample = "Aa";
-        graphics.drawString(font, sample, sx + (CARD_W - 12 - font.width(sample)) / 2, sy + 7, card.dialogText, false);
-        int ty = sy + 26;
-        for (var line : font.split(Themes.name(entry), CARD_W - 8).stream().limit(2).toList()) {
-            graphics.drawString(font, line, x + (CARD_W - font.width(line)) / 2, ty, 0xFFFFFFFF, true);
-            ty += 10;
-        }
-    }
-
-    private int barX() {
-        return gridX + cols * (CARD_W + GAP) - GAP + 3;
-    }
-
-    private int barHeight() {
-        int contentH = viewH + maxScroll();
-        return Math.max(12, viewH * viewH / contentH);
-    }
-
-    private boolean onBar(double mx, double my) {
-        return maxScroll() > 0 && mx >= barX() - 2 && mx < barX() + 6 && my >= gridY && my < gridY + viewH;
-    }
-
-    private void dragBar(double my) {
-        int barH = barHeight();
-        double scrollFraction = (my - gridY - barH / 2.0) / Math.max(1, viewH - barH);
-        targetScroll = Mth.clamp(scrollFraction * maxScroll(), 0, maxScroll());
-        scroll = targetScroll;
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (draggingBar) {
-            dragBar(my);
-            return true;
+    public void onClose() {
+        if (minecraft != null) {
+            minecraft.setScreen(parent);
         }
-        return super.mouseDragged(mx, my, button, dx, dy);
-    }
-
-    @Override
-    public boolean mouseReleased(double mx, double my, int button) {
-        draggingBar = false;
-        return super.mouseReleased(mx, my, button);
-    }
-
-    @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        if (onBar(mx, my)) {
-            draggingBar = true;
-            dragBar(my);
-            return true;
-        }
-        int index = cardAt(mx, my);
-        if (index >= 0) {
-            pick(themes.get(index).id().toString());
-            return true;
-        }
-        return super.mouseClicked(mx, my, button);
-    }
-
-    @Override
-    protected boolean scroll(double amount) {
-        targetScroll = Mth.clamp(targetScroll - Math.signum(amount) * (CARD_H + GAP) / 2.0, 0, maxScroll());
-        return true;
     }
 }

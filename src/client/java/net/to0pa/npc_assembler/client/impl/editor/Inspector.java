@@ -1,38 +1,50 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import net.to0pa.npc_assembler.api.value.ItemSpec;
+import com.macuguita.mod_assembler.client.api.ImGuiScaling;
+import com.macuguita.mod_assembler.client.api.anim.Easing;
+import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
+import com.macuguita.mod_assembler.client.api.anim.Tween;
+import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
+import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
+import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiButtonStyle;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiIcon;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import imgui.ImDrawList;
+import imgui.ImGui;
+import imgui.flag.ImGuiCol;
+import imgui.flag.ImGuiStyleVar;
+import imgui.flag.ImGuiWindowFlags;
+import imgui.type.ImBoolean;
+import imgui.type.ImInt;
+import imgui.type.ImString;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.MultiLineEditBox;
-import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
+import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.api.BlockPanel;
 import net.to0pa.npc_assembler.client.impl.ClientParticles;
-import net.to0pa.npc_assembler.client.impl.GuiUtil;
 import net.to0pa.npc_assembler.client.impl.SoundPackAudio;
 import net.to0pa.npc_assembler.impl.backport.mannequin.Mannequin;
 import net.to0pa.npc_assembler.impl.block.*;
@@ -40,6 +52,7 @@ import net.to0pa.npc_assembler.impl.server.SoundPacks;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import net.to0pa.npc_assembler.impl.theme.Themes;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.*;
@@ -52,73 +65,70 @@ public final class Inspector implements BlockPanel {
     static final int POPUP_WIDTH = 120;
     // a popup grows wider (up to this) so its title, captions, choices and toggles show their whole text
     static final int POPUP_MAX_WIDTH = 240;
+
     private static final int PAD = 8;
-    // Room for the panel title left of the close button. Longer names scroll (EditorSkin.drawScrollingTitle).
     private static final int TITLE_MARGIN = PAD * 2 + 16 + 4;
-    private static final int FIELD_H = 16;
+    private static final int FIELD_H = 18;
     private static final int GAP = 4;
-    // room a choice button needs around its text, and a toggle next to its name (switch + gap)
-    private static final int CHOICE_TEXT_MARGIN = 10;
-    private static final int TOGGLE_ROOM = 28;
+    private static final int CHOICE_TEXT_MARGIN = 14;
+    private static final int TOGGLE_ROOM = 32;
     private static final int ANSWER_LENGTH = 64;
-    private static final int CATEGORY_MARGIN = 5;
     private static final int MENU_BUTTON_H = 24;
-    private static final int BACK_W = 16 + 2;
+    private static final int BACK_W = 18;
+    private static final int COIN_W = 10;
+    private static final int COIN_H = 9;
+    private static final int COIN_SPACE = COIN_W + 4;
+    private static final int TRADE_COUNT_W = 32;
+    private static final Component LOCKED_TOOLTIP = Component.translatable("npc_assembler.editor.external_filled");
 
-    private record Label(Component text, int x, int y, int color) {
-    }
-
-    final Object target;
-    private final EditorScreen screen;
-    private final List<AbstractWidget> widgets = new ArrayList<>();
-    private final List<Label> labels = new ArrayList<>();
-    private int x;
-    final boolean popup;
-    private int width;
-    // while building a popup: the width its content needs to show all its text (see need / fitPopupWidth)
-    private int needed;
-    private int y;
-    private int height;
-    private int cursorY;
-    private int contentTop;
-    int page;
-    private Consumer<GuiGraphics> swatch = graphics -> {
-    };
-    private boolean removeArmed;
+    private static int nextInstanceId;
     // Folded category titles (translation keys), kept while the game runs.
     private static final Set<String> COLLAPSED = new HashSet<>();
-    // While inside a folded category: where its content started, to drop it at the next category.
-    private int foldedFrom = -1;
-    private int foldedLabels;
-    private Consumer<GuiGraphics> foldedSwatch;
-    // set by external(key): the next setting built gets the external coin (see takeExternal)
-    private ExternalSetting<?> pendingExternal;
-    // set by row(...): the next widgets share one row (see slot / endSlot)
-    private float[] row;
-    private int rowIndex;
-    private int rowX;
-    private int rowHeight;
-    private boolean rowCoin;
-    private String rowCoinLine;
+
+    private final int instanceId = nextInstanceId++;
+    final Object target;
+    private final EditorScreen screen;
+    final boolean popup;
+
+    private int x;
+    private int y;
+    private int width;
+    private int height = 100;
+    private int maxHeight = Integer.MAX_VALUE;
+    private int needed;
+    private boolean hasMeasured;
+    int page;
+    private boolean removeArmed;
 
     private enum BaseMenu {MAIN, CHAT, ENTITY}
-
     private BaseMenu baseMenu = BaseMenu.MAIN;
 
-    // SHRINKING: a value block's popup going back into its block, the opening played backwards
     private enum Motion {STILL, OPENING, CLOSING, SHRINKING}
-
     private Motion motion = Motion.STILL;
-    private long motionStart;
+    private Tween openTween = Tween.of(0.0F, 1.0F, 0.22F, Easing.QUINT_OUT);
+    private Tween closeTween = Tween.of(0.0F, 1.0F, 0.16F, Easing.CUBIC_IN);
     private int fromX;
     private int fromY;
     private int fromW;
     private int fromH;
-    private final Map<AbstractWidget, int[]> home = new HashMap<>();
-    private int maxHeight = Integer.MAX_VALUE;
-    private double scroll;
-    private double targetScroll;
-    private long lastFrame;
+
+    private final SmoothScroll smoothScroll = SmoothScroll.create();
+    private final Map<String, ImString> textBuffers = new HashMap<>();
+    private final Map<String, RichTextInput> richEditors = new HashMap<>();
+    private @Nullable String activeFieldId;
+    private int seq;
+    private boolean folded;
+    private boolean hadCategory;
+
+    // set by external(key): the next setting built gets the external coin
+    private @Nullable ExternalSetting<?> pendingExternal;
+    // set by row(...): the next widgets share one row
+    private float @Nullable [] row;
+    private int rowIndex;
+    private float rowAvailWidth;
+    private boolean rowHasCoin;
+    private @Nullable ExternalSetting<?> rowPendingCoin;
+    private @Nullable String rowCoinLine;
 
     Inspector(EditorScreen screen, Object target) {
         this.screen = screen;
@@ -136,20 +146,35 @@ public final class Inspector implements BlockPanel {
         return width;
     }
 
+    int height() {
+        return height;
+    }
+
+    int shownHeight() {
+        return Math.min(height, maxHeight);
+    }
+
+    void setBounds(int x, int y, int maxHeight) {
+        this.x = x;
+        this.y = y;
+        this.maxHeight = Math.max(40, maxHeight);
+    }
+
+    boolean contains(double mx, double my) {
+        return mx >= x && mx < x + width && my >= y && my < y + shownHeight();
+    }
+
     @Override
     public boolean narrator() {
         return screen.isNarrator();
     }
 
-    // A popup's content needs this much width to show its text (ignored for the docked panel).
     private void need(int w) {
         needed = Math.max(needed, w);
     }
 
-    // After a build: widens or narrows a popup to what its content needed (POPUP_WIDTH to POPUP_MAX_WIDTH, and no
-    // wider than maxWidth). True when the width changed, so the popup must be built again.
     boolean fitPopupWidth(int maxWidth) {
-        if (!popup) {
+        if (!popup || !hasMeasured) {
             return false;
         }
         int fitted = Math.max(POPUP_WIDTH, Math.min(Math.min(POPUP_MAX_WIDTH, maxWidth), needed));
@@ -160,107 +185,18 @@ public final class Inspector implements BlockPanel {
         return true;
     }
 
-    int height() {
-        return height;
+    void resetBuffers() {
+        textBuffers.clear();
+        richEditors.clear();
+        activeFieldId = null;
     }
 
-    boolean contains(double mx, double my) {
-        return mx >= x && mx < x + width && my >= y && my < y + shownHeight();
+    @Nullable String activeFieldId() {
+        return activeFieldId;
     }
 
-    private int shownHeight() {
-        return Math.min(height, maxHeight);
-    }
-
-    void setMaxHeight(int maxHeight) {
-        this.maxHeight = Math.max(40, maxHeight);
-        scrollBy(0);
-    }
-
-    void scrollBy(double amount) {
-        int max = Math.max(0, height - shownHeight());
-        targetScroll = Mth.clamp(targetScroll + amount, 0, max);
-        scroll = Mth.clamp(scroll, 0, max);
-    }
-
-    private void animateScroll() {
-        long now = System.nanoTime();
-        double seconds = lastFrame == 0 ? 0 : Math.min(0.1, (now - lastFrame) / 1.0E9);
-        lastFrame = now;
-        scroll = EditorScreen.ease(scroll, targetScroll, seconds);
-    }
-
-    void build(int x, int y) {
-        this.x = x;
-        this.y = y;
-        widgets.clear();
-        labels.clear();
-        swatch = graphics -> {
-        };
-        cursorY = y + PAD;
-        needed = 0;
-        foldedFrom = -1;
-        pendingExternal = null;
-        row = null;
-
-        boolean submenu = target == BASE && baseMenu != BaseMenu.MAIN;
-        Component title;
-        if (target == BASE) {
-            title = Component.translatable(baseTitleKey());
-        } else {
-            title = Component.translatable(((Program) target).kind().translationKey());
-        }
-        int titleY = cursorY - 2;
-        int titleWidth = submenu ? (width - TITLE_MARGIN) - BACK_W : (width - TITLE_MARGIN);
-        if (popup) {
-            // the small popup: its name in the normal font (Minecraft Seven), bold, centred on the close button
-            Component bold = title.copy().withStyle(ChatFormatting.BOLD);
-            need(screen.font().width(bold) + TITLE_MARGIN);
-            int textY = y + PAD + 1;
-            swatch = swatch.andThen(graphics -> EditorSkin.drawScrolling(graphics, x + PAD, textY - 1, titleWidth, 10,
-                    screen.font().width(bold), offset -> graphics.drawString(screen.font(), bold, x + PAD - offset, textY,
-                            Theme.get().panelText, false)));
-            cursorY += 13;
-        } else {
-            swatch = swatch.andThen(graphics -> EditorSkin.drawScrollingTitle(graphics, screen.font(), title, x + PAD, titleY,
-                    titleWidth, Theme.get().panelText));
-            cursorY += EditorSkin.TITLE_HEIGHT + 1;
-        }
-        if (submenu) {
-            add(new EditorSkin.IconButton("left", x + width - PAD - 16 - BACK_W, y + PAD - 3, 16,
-                    Component.translatable("npc_assembler.editor.settings_back"), value -> showBaseMenu(BaseMenu.MAIN)));
-        }
-        add(new EditorSkin.IconButton("close", x + width - PAD - 16, y + PAD - 3, 16,
-                Component.translatable("npc_assembler.editor.close_panel"), value -> screen.closeInspector()));
-        cursorY += 4;
-        contentTop = cursorY;
-
-        if (target == BASE) {
-            buildBase(screen.program().info);
-        } else {
-            Program block = (Program) target;
-            try {
-                BlockEditors.of(block).buildPanel(this, block);
-            } catch (RuntimeException error) {
-                NpcAssembler.LOGGER.error("Settings panel of {} failed", block.kind(), error);
-                warning(Component.literal(error.toString()));
-            }
-        }
-        endCategory();
-        height = cursorY - y + PAD - GAP;
-        home.clear();
-        for (AbstractWidget widget : widgets) {
-            home.put(widget, new int[]{widget.getX(), widget.getY()});
-        }
-    }
-
-    void remove() {
-        detach();
-        widgets.clear();
-    }
-
-    void detach() {
-        widgets.forEach(screen::removePanelWidget);
+    boolean isTyping() {
+        return activeFieldId != null || RichTextInput.anyFocused();
     }
 
     void startOpening(int bx, int by, int bw, int bh) {
@@ -268,25 +204,29 @@ public final class Inspector implements BlockPanel {
         fromH = Math.min(bh, 12);
         fromX = bx + (bw - fromW) / 2;
         fromY = by + (bh - fromH) / 2;
+        float duration = Math.max(0.001F, Theme.get().panelOpenMs / 1000.0F);
+        openTween = Tween.of(0.0F, 1.0F, duration, Easing.QUINT_OUT);
         motion = Motion.OPENING;
-        motionStart = Util.getMillis();
     }
 
-    // The popup shrinks back into the block at (bx, by, bw, bh): the opening animation, reversed.
     void startShrinking(int bx, int by, int bw, int bh) {
-        detach();
         fromW = Math.min(bw, 24);
         fromH = Math.min(bh, 12);
         fromX = bx + (bw - fromW) / 2;
         fromY = by + (bh - fromH) / 2;
+        float duration = Math.max(0.001F, Theme.get().panelOpenMs / 1000.0F);
+        if (motion != Motion.OPENING) {
+            openTween = Tween.of(0.0F, 1.0F, duration, Easing.QUINT_OUT);
+            openTween.finish();
+        }
+        openTween.playBackward();
         motion = Motion.SHRINKING;
-        motionStart = Util.getMillis();
     }
 
     void startClosing() {
-        detach();
+        float duration = Math.max(0.001F, Theme.get().panelCloseMs / 1000.0F);
+        closeTween = Tween.of(0.0F, 1.0F, duration, Easing.CUBIC_IN);
         motion = Motion.CLOSING;
-        motionStart = Util.getMillis();
     }
 
     boolean moving() {
@@ -294,82 +234,128 @@ public final class Inspector implements BlockPanel {
     }
 
     boolean closed() {
-        return motion == Motion.CLOSING && progress(Theme.get().panelCloseMs) >= 1.0F
-                || motion == Motion.SHRINKING && progress(Theme.get().panelOpenMs) >= 1.0F;
+        return (motion == Motion.CLOSING && closeTween.isFinished())
+                || (motion == Motion.SHRINKING && openTween.isFinished());
     }
 
-    private float progress(int duration) {
-        return duration <= 0 ? 1.0F : Math.min(1.0F, (Util.getMillis() - motionStart) / (float) duration);
-    }
+    void render(int screenW, boolean interactive) {
+        float unit = ImGuiScaling.guiPixel();
+        int shown = shownHeight();
+        float rx = x;
+        float ry = y;
+        float rw = width;
+        float rh = shown;
 
-    void render(GuiGraphics graphics, Font font, int screenW, int mouseX, int mouseY, float partialTick) {
-        Theme theme = Theme.get();
         if (motion == Motion.OPENING || motion == Motion.SHRINKING) {
-            float phase = progress(theme.panelOpenMs);
-            if (motion == Motion.SHRINKING) {
-                phase = 1.0F - phase; // the same path, backwards
-            }
-            // ease out (quint): leaves the block quickly, settles softly
-            float eased = 1.0F - (float) Math.pow(1.0F - phase, 5);
-            int rx = Math.round(fromX + (x - fromX) * eased);
-            int ry = Math.round(fromY + (y - fromY) * eased);
-            int rw = Math.round(fromW + (width - fromW) * eased);
-            int rh = Math.round(fromH + (shownHeight() - fromH) * eased);
-            GuiUtil.slicedShadowed(graphics, EditorSkin.PANEL, rx, ry, rw, rh);
-            graphics.flush();
-            // the content rides along with the frame's top-left corner and is revealed as it grows
-            graphics.enableScissor(rx + 1, ry + 1, rx + rw - 1, ry + rh - 1);
-            drawContent(graphics, font, rx - x, ry - y - (int) scroll, ry, ry + rh, mouseX, mouseY, partialTick);
-            graphics.disableScissor();
-            if (motion == Motion.OPENING && phase >= 1.0F) {
+            float eased = openTween.update();
+            rx = fromX + (x - fromX) * eased;
+            ry = fromY + (y - fromY) * eased;
+            rw = fromW + (width - fromW) * eased;
+            rh = fromH + (shown - fromH) * eased;
+            if (motion == Motion.OPENING && openTween.isFinished()) {
                 motion = Motion.STILL;
             }
-            return;
+        } else if (motion == Motion.CLOSING) {
+            float eased = closeTween.update();
+            rx = x + (screenW - x + 4) * eased;
         }
-        int dx = 0;
-        if (motion == Motion.CLOSING) {
-            float phase = progress(theme.panelCloseMs);
-            float eased = phase * phase * phase; // ease in: starts gently, then leaves
-            dx = Math.round((screenW - x + 4) * eased);
+
+        int flags = ImGuiWindowFlags.NoTitleBar
+                | ImGuiWindowFlags.NoResize
+                | ImGuiWindowFlags.NoMove
+                | ImGuiWindowFlags.NoCollapse
+                | ImGuiWindowFlags.NoSavedSettings
+                | ImGuiWindowFlags.NoScrollbar
+                | ImGuiWindowFlags.NoScrollWithMouse;
+        if (!interactive || motion != Motion.STILL) {
+            flags |= ImGuiWindowFlags.NoInputs;
         }
-        animateScroll();
-        int shown = shownHeight();
-        GuiUtil.slicedShadowed(graphics, EditorSkin.PANEL, x + dx, y, width, shown);
-        graphics.flush();
-        graphics.enableScissor(x + dx + 1, y + 1, x + dx + width - 1, y + shown - 1);
-        drawContent(graphics, font, dx, -(int) scroll, y, y + shown, mouseX, mouseY, partialTick);
-        graphics.disableScissor();
-        if (height > shown) {
-            // scroll bar: where the visible part sits in the whole panel
-            int barH = Math.max(12, shown * (shown - 4) / height);
-            int barY = y + 2 + (int) ((shown - 4 - barH) * scroll / (height - shown));
-            int barX = x + dx + width - 5;
-            graphics.fill(barX, barY, barX + 2, barY + barH, (theme.panelText & 0xFFFFFF) | 0xC0000000);
+
+        ImGui.setNextWindowPos(rx * unit, ry * unit);
+        ImGui.setNextWindowSize(Math.max(24.0F, rw) * unit, Math.max(24.0F, rh) * unit);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, PAD * unit, PAD * unit);
+        ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, GAP * unit, GAP * unit);
+        if (ImGuiPanel.LIGHT.begin("##inspector_" + instanceId, flags)) {
+            seq = 0;
+            needed = 0;
+            folded = false;
+            hadCategory = false;
+            pendingExternal = null;
+            row = null;
+            rowPendingCoin = null;
+            rowCoinLine = null;
+
+            renderHeader(unit);
+            float headerEndY = ImGui.getCursorPosY();
+            float bodyH = Math.max(1.0F, ImGui.getContentRegionAvailY());
+
+            ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0.0F, 0.0F);
+            int childFlags = ImGuiWindowFlags.NoScrollWithMouse;
+            if (popup && height <= maxHeight) {
+                childFlags |= ImGuiWindowFlags.NoScrollbar;
+            }
+            if (ImGui.beginChild("##inspector_body_" + instanceId, 0.0F, bodyH, false, childFlags)) {
+                smoothScroll.apply();
+                if (target == BASE) {
+                    buildBase(screen.program().info);
+                } else {
+                    Program block = (Program) target;
+                    try {
+                        BlockEditors.of(block).buildPanel(this, block);
+                    } catch (RuntimeException error) {
+                        NpcAssembler.LOGGER.error("Settings panel of {} failed", block.kind(), error);
+                        warning(Component.literal(error.toString()));
+                    }
+                }
+                float measuredBodyGui = ImGui.getCursorPosY() / unit;
+                if (motion == Motion.STILL || !hasMeasured) {
+                    int nextHeight = Math.max(40, Math.round(headerEndY / unit + measuredBodyGui + PAD));
+                    height = nextHeight;
+                    hasMeasured = true;
+                }
+            }
+            ImGui.endChild();
+            ImGui.popStyleVar();
+            ImGui.popStyleColor();
         }
+        ImGuiPanel.LIGHT.end();
+        ImGui.popStyleVar(2);
     }
 
-    private void drawContent(GuiGraphics graphics, Font font, int dx, int dy, int clipTop, int clipBottom,
-                             int mouseX, int mouseY, float partialTick) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(dx, dy, 0);
-        for (Label label : labels) {
-            graphics.drawString(font, label.text, label.x, label.y, label.color, false);
+    private void renderHeader(float unit) {
+        boolean submenu = target == BASE && baseMenu != BaseMenu.MAIN;
+        Component title = target == BASE
+                ? Component.translatable(baseTitleKey())
+                : Component.translatable(((Program) target).kind().translationKey());
+        float buttonsW = (submenu ? 16 + BACK_W : 16) * unit;
+        float availW = ImGui.getContentRegionAvailX();
+        float titleMaxW = Math.max(16.0F * unit, availW - buttonsW - 4.0F * unit);
+
+        float rowTop = ImGui.getCursorPosY();
+        if (popup) {
+            Component bold = title.copy().withStyle(ChatFormatting.BOLD);
+            need(Minecraft.getInstance().font.width(bold) + TITLE_MARGIN);
+            ImGui.setCursorPosY(rowTop + 3.0F * unit);
+            ImGuiText.of(bold).withColor(Theme.get().panelText).scrolling(titleMaxW).submit();
+        } else {
+            ImGuiWidgets.title(title, titleMaxW);
         }
-        swatch.accept(graphics);
-        graphics.pose().popPose();
-        boolean still = motion == Motion.STILL;
-        for (AbstractWidget widget : widgets) {
-            int[] pos = home.get(widget);
-            if (pos != null) {
-                widget.setX(pos[0] + dx);
-                widget.setY(pos[1] + dy);
+
+        float rightEdge = PAD * unit + availW;
+        if (submenu) {
+            ImGui.setCursorPos(rightEdge - (16 + BACK_W) * unit, rowTop);
+            if (ImGuiWidgets.iconButton(ImGuiIcon.LEFT, Component.translatable("npc_assembler.editor.settings_back"))) {
+                showBaseMenu(BaseMenu.MAIN);
             }
-            // scrolled out of sight: hidden, so it can't be clicked under the bars
-            widget.visible = widget.getY() + widget.getHeight() > clipTop && widget.getY() < clipBottom;
-            // no hover effects while the panel is moving
-            widget.render(graphics, still ? mouseX : -1000, still ? mouseY : -1000, partialTick);
         }
-        graphics.flush();
+        ImGui.setCursorPos(rightEdge - 16.0F * unit, rowTop);
+        if (ImGuiWidgets.iconButton(ImGuiIcon.CLOSE, Component.translatable("npc_assembler.editor.close_panel"))) {
+            screen.closeInspector();
+        }
+        float headerH = (popup ? 18.0F : 20.0F) * unit;
+        ImGui.setCursorPosY(Math.max(ImGui.getCursorPosY(), rowTop + headerH));
+        ImGui.dummy(0.0F, 2.0F * unit);
     }
 
     private String baseTitleKey() {
@@ -389,531 +375,708 @@ public final class Inspector implements BlockPanel {
     }
 
     private void buildBaseMenu() {
-        menuButton("menu_chat", "npc_assembler.editor.chat_settings_open",
+        menuButton(NpcImGui.TEX_MENU_CHAT, "npc_assembler.editor.chat_settings_open",
                 narrator() ? "npc_assembler.editor.chat_settings_hint_narrator" : "npc_assembler.editor.chat_settings_hint", BaseMenu.CHAT);
         if (narrator()) {
-            // no entity: no entity settings, and narrators are deleted from the Narrators screen
             return;
         }
-        menuButton("menu_entity", "npc_assembler.editor.entity_settings_open", "npc_assembler.editor.entity_settings_hint", BaseMenu.ENTITY);
+        menuButton(NpcImGui.TEX_MENU_ENTITY, "npc_assembler.editor.entity_settings_open",
+                "npc_assembler.editor.entity_settings_hint", BaseMenu.ENTITY);
 
-        category("npc_assembler.editor.category.remove");
-        // two clicks, so it is not removed by accident
-        Button remove = new EditorSkin.SkinnedButton("button_danger", x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.remove_npc"), text -> {
-            if (removeArmed) {
-                screen.removeNpc();
-            } else {
-                removeArmed = true;
-                text.setMessage(Component.translatable("npc_assembler.editor.remove_npc_confirm")
-                        .withStyle(ChatFormatting.RED));
+        if (category("npc_assembler.editor.category.remove")) {
+            Component label = removeArmed
+                    ? Component.translatable("npc_assembler.editor.remove_npc_confirm")
+                    : Component.translatable("npc_assembler.editor.remove_npc");
+            if (ImGuiButton.of(label).withStyle(ImGuiButtonStyle.DANGER).filled().withId("remove_npc").submit()) {
+                if (removeArmed) {
+                    screen.removeNpc();
+                } else {
+                    removeArmed = true;
+                }
             }
-        });
-        add(remove);
-        cursorY += FIELD_H + 2 + GAP;
+        }
     }
 
-    private void menuButton(String icon, String key, String hintKey, BaseMenu menu) {
-        add(new EditorSkin.IconTextButton(icon, x + PAD, cursorY, width - PAD * 2, MENU_BUTTON_H,
-                Component.translatable(key), pressed -> showBaseMenu(menu)));
-        cursorY += MENU_BUTTON_H + 3;
+    private void menuButton(ResourceLocation iconTex, String key, String hintKey, BaseMenu menu) {
+        float unit = ImGuiScaling.guiPixel();
+        float x0 = ImGui.getCursorScreenPosX();
+        float y0 = ImGui.getCursorScreenPosY();
+        float w = ImGui.getContentRegionAvailX();
+        float h = MENU_BUTTON_H * unit;
+        if (ImGuiButton.of(Component.translatable(key)).withSize(w, h).withId("menu_" + menu.name()).submit()) {
+            showBaseMenu(menu);
+        }
+        float inset = (h - 16.0F * unit) * 0.5F;
+        ImGuiTextures.of(iconTex).draw(ImGui.getWindowDrawList(), x0 + inset, y0 + inset, 16.0F * unit, 16.0F * unit);
         label(Component.translatable(hintKey));
-        cursorY += GAP + 4;
+        space(4);
     }
 
     private void showBaseMenu(BaseMenu menu) {
         baseMenu = menu;
         removeArmed = false;
-        scroll = 0;
-        targetScroll = 0;
-        screen.rebuildInspector();
+        resetBuffers();
     }
 
     // The conversation settings page: dialog box, voice, name tag, home.
     private void buildChatSettings(NpcInfo info) {
-        Font font = screen.font();
         category("npc_assembler.editor.category.visuals");
-        text("npc_assembler.editor.name", info.name, 64, value -> info.name = value);
+        if (!folded) {
+            plainText("npc_assembler.editor.name", info.name, 64, value -> info.name = value);
 
-        caption("npc_assembler.editor.name_color");
-        EditBox color = new EditorSkin.Field(font, x + PAD, cursorY, 70, FIELD_H, Component.empty());
-        color.setMaxLength(6);
-        color.setValue(String.format("%06X", info.nameColor & 0xFFFFFF));
-        color.setResponder(text -> {
-            try {
-                info.nameColor = Integer.parseInt(text, 16) & 0xFFFFFF;
-                screen.markEdited();
-            } catch (NumberFormatException ignored) {
-                // keep the last valid color while typing
+            caption("npc_assembler.editor.name_color");
+            float unit = ImGuiScaling.guiPixel();
+            String hexId = nextId("name_color");
+            ImString hexBuf = buffer(hexId, String.format("%06X", info.nameColor & 0xFFFFFF), 6);
+            ImGui.setNextItemWidth(70.0F * unit);
+            boolean hexChanged = ImGuiWidgets.textField("##" + hexId, hexBuf);
+            trackActive(hexId);
+            if (hexChanged) {
+                String trimmed = hexBuf.get().trim();
+                if (trimmed.length() > 6) {
+                    trimmed = trimmed.substring(0, 6);
+                    hexBuf.set(trimmed);
+                }
+                try {
+                    info.nameColor = Integer.parseInt(trimmed, 16) & 0xFFFFFF;
+                    screen.markEdited(hexId);
+                } catch (NumberFormatException ignored) {
+                    // keep last valid color while typing
+                }
             }
-        });
-        add(color);
-        add(new EditorSkin.ColorSwatch(x + PAD + 76, cursorY, FIELD_H, Component.translatable("npc_assembler.editor.color_picker_open"),
-                () -> info.nameColor, () -> Minecraft.getInstance().setScreen(new ColorPickerScreen(screen, info.nameColor, picked -> {
-            screen.pushUndo();
-            info.nameColor = picked;
-            screen.markEdited();
-        }))));
-        cursorY += FIELD_H + GAP;
-
-        if (!narrator()) {
-            buildModelOffset(info, font);
-        }
-        buildVoiceAndConversation(info, font);
-        if (!narrator()) {
-            buildHome(info, font);
-        }
-    }
-
-    // where the NPC stands in the dialog box's portrait frame, and its size there
-    private void buildModelOffset(NpcInfo info, Font font) {
-        caption("npc_assembler.editor.model_offset");
-        int third = (width - PAD * 4) / 3;
-        EditBox ox = new EditorSkin.Field(font, x + PAD, cursorY, third, FIELD_H, Component.empty());
-        ox.setValue(Integer.toString(info.modelOffsetX));
-        ox.setResponder(text -> parseInt(text, newValue -> info.modelOffsetX = newValue));
-        EditBox oy = new EditorSkin.Field(font, x + PAD * 2 + third, cursorY, third, FIELD_H, Component.empty());
-        oy.setValue(Integer.toString(info.modelOffsetY));
-        oy.setResponder(text -> parseInt(text, newValue -> info.modelOffsetY = newValue));
-        EditBox size = new EditorSkin.Field(font, x + PAD * 3 + third * 2, cursorY, third, FIELD_H, Component.empty());
-        size.setValue(Integer.toString(info.modelScale));
-        size.setResponder(text -> parseInt(text, newValue -> info.modelScale = clamp(newValue, 10, 400)));
-        add(ox);
-        add(oy);
-        add(size);
-        cursorY += FIELD_H + GAP;
-    }
-
-    private void buildVoiceAndConversation(NpcInfo info, Font font) {
-        category("npc_assembler.editor.category.voice");
-        caption("npc_assembler.editor.typing_speed");
-        EditBox speed = new EditorSkin.Field(font, x + PAD, cursorY, width - PAD * 2, FIELD_H, Component.empty());
-        speed.setValue(Float.toString(info.typingSpeed));
-        speed.setResponder(text -> {
-            try {
-                info.typingSpeed = Mth.clamp(Float.parseFloat(text), 0.05F, 20F);
-                screen.markEdited();
-            } catch (NumberFormatException ignored) {
-                // wait for a valid number
-            }
-        });
-        add(speed);
-        cursorY += FIELD_H + GAP;
-        caption("npc_assembler.editor.sound_pack");
-        SoundPacks.SoundPack pack = SoundPacks.of(info);
-        int playW = FIELD_H + 2;
-        add(new EditorSkin.SkinnedButton("button_blue", x + PAD, cursorY, width - PAD * 2 - playW - 4, FIELD_H + 2, pack.name(), value -> Minecraft.getInstance().setScreen(
-                new SoundPackScreen(screen, info, id -> {
+            ImGui.sameLine(0.0F, 6.0F * unit);
+            if (NpcImGui.colorSwatch("##name_color_swatch", FIELD_H * unit, info.nameColor,
+                    Component.translatable("npc_assembler.editor.color_picker_open"))) {
+                screen.defer(() -> Minecraft.getInstance().setScreen(new ColorPickerScreen(screen, info.nameColor, picked -> {
                     screen.pushUndo();
-                    if (id.equals(SoundPacks.CUSTOM) && info.customSound.isEmpty()) {
-                        // start the custom pack from the pack it replaces
-                        SoundPacks.SoundPack from = SoundPacks.of(info);
-                        info.customSound = from.sound().map(ResourceLocation::toString).orElse("");
-                        info.customVolume = from.volume();
-                        info.customPitch = from.pitch();
-                        info.customPitchRange = from.pitchRange();
-                        info.customEvery = from.every();
-                    }
-                    info.soundPack = id;
-                    screen.markEdited();
-                }))));
-        add(new EditorSkin.IconButton("right", x + width - PAD - playW, cursorY, playW,
-                Component.translatable("npc_assembler.sound_pack_picker.preview"),
-                value -> previewTyping(SoundPacks.of(info), info.typingSpeed)));
-        cursorY += FIELD_H + 2 + GAP;
-        if (SoundPacks.CUSTOM.equals(info.soundPack)) {
-            buildCustomSound(info);
+                    info.nameColor = picked;
+                    screen.markEdited(null);
+                    resetBuffers();
+                })));
+            }
+
+            if (!narrator()) {
+                buildModelOffset(info);
+            }
         }
-        caption("npc_assembler.editor.theme");
-        Component themeName = Themes.all().stream().filter(entry -> entry.id().toString().equals(info.theme)).findFirst()
-                .map(Themes::name).orElse(Component.literal(info.theme));
-        add(new EditorSkin.SkinnedButton("button_blue", x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, themeName,
-                value -> Minecraft.getInstance().setScreen(
+        buildVoiceAndConversation(info);
+        if (!narrator()) {
+            buildHome(info);
+        }
+    }
+
+    private void buildModelOffset(NpcInfo info) {
+        caption("npc_assembler.editor.model_offset");
+        row(1, 1, 1);
+        intField(null, info.modelOffsetX, value -> info.modelOffsetX = value);
+        intField(null, info.modelOffsetY, value -> info.modelOffsetY = value);
+        intField(null, info.modelScale, value -> info.modelScale = clamp(value, 10, 400));
+    }
+
+    private void buildVoiceAndConversation(NpcInfo info) {
+        category("npc_assembler.editor.category.voice");
+        if (!folded) {
+            float unit = ImGuiScaling.guiPixel();
+            caption("npc_assembler.editor.typing_speed");
+            String speedId = nextId("typing_speed");
+            ImString speedBuf = buffer(speedId, Float.toString(info.typingSpeed), 8);
+            ImGui.setNextItemWidth(ImGui.getContentRegionAvailX());
+            boolean speedChanged = ImGuiWidgets.textField("##" + speedId, speedBuf);
+            trackActive(speedId);
+            if (speedChanged) {
+                try {
+                    info.typingSpeed = Mth.clamp(Float.parseFloat(speedBuf.get().trim().replace(',', '.')), 0.05F, 20F);
+                    screen.markEdited(speedId);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+
+            caption("npc_assembler.editor.sound_pack");
+            SoundPacks.SoundPack pack = SoundPacks.of(info);
+            float avail = ImGui.getContentRegionAvailX();
+            float playW = 16.0F * unit;
+            float btnW = Math.max(24.0F * unit, avail - playW - GAP * unit);
+            if (ImGuiButton.of(pack.name()).withStyle(ImGuiButtonStyle.PRIMARY)
+                    .withSize(btnW, FIELD_H * unit).withId("sound_pack").submit()) {
+                screen.defer(() -> Minecraft.getInstance().setScreen(
+                        new SoundPackScreen(screen, info, id -> {
+                            screen.pushUndo();
+                            if (id.equals(SoundPacks.CUSTOM) && info.customSound.isEmpty()) {
+                                SoundPacks.SoundPack from = SoundPacks.of(info);
+                                info.customSound = from.sound().map(ResourceLocation::toString).orElse("");
+                                info.customVolume = from.volume();
+                                info.customPitch = from.pitch();
+                                info.customPitchRange = from.pitchRange();
+                                info.customEvery = from.every();
+                            }
+                            info.soundPack = id;
+                            screen.markEdited(null);
+                            resetBuffers();
+                        })));
+            }
+            ImGui.sameLine(0.0F, GAP * unit);
+            if (ImGuiWidgets.iconButton(ImGuiIcon.RIGHT, Component.translatable("npc_assembler.sound_pack_picker.preview"))) {
+                previewTyping(SoundPacks.of(info), info.typingSpeed);
+            }
+
+            if (SoundPacks.CUSTOM.equals(info.soundPack)) {
+                buildCustomSound(info);
+            }
+
+            caption("npc_assembler.editor.theme");
+            Component themeName = Themes.all().stream()
+                    .filter(entry -> entry.id().toString().equals(info.theme))
+                    .findFirst()
+                    .map(Themes::name)
+                    .orElse(Component.literal(info.theme));
+            if (ImGuiButton.of(themeName).withStyle(ImGuiButtonStyle.PRIMARY).filled().withId("theme").submit()) {
+                screen.defer(() -> Minecraft.getInstance().setScreen(
                         new ThemeScreen(screen, info, id -> {
                             screen.pushUndo();
                             info.theme = id;
-                            screen.markEdited();
-                        }))));
-        cursorY += FIELD_H + 2 + GAP;
+                            screen.markEdited(null);
+                        })));
+            }
 
-        if (!narrator()) {
-            // the cooldown is per NPC entity
-            number("npc_assembler.editor.cooldown", info.cooldownSeconds, value -> info.cooldownSeconds = Math.max(0, value));
+            if (!narrator()) {
+                intField("npc_assembler.editor.cooldown", info.cooldownSeconds,
+                        value -> info.cooldownSeconds = Math.max(0, value));
+            }
         }
+
         category("npc_assembler.editor.category.conversation");
-        toggle("npc_assembler.editor.freeze", info.freezePlayer, value -> info.freezePlayer = value);
-        if (!narrator()) {
-            toggle("npc_assembler.editor.lock_camera", info.lockCamera, value -> info.lockCamera = value);
-        }
-        toggle("npc_assembler.editor.allow_exit", info.allowExit, value -> info.allowExit = value);
-        cursorY += GAP;
-        if (narrator()) {
-            return; // looking at the player and the name tag are the entity's
-        }
-        add(new EditorSkin.Choice<>(x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.look"),
-                List.of(LookMode.values()), info.lookMode, mode -> Component.translatable(mode.translationKey()), newValue -> {
-            info.lookMode = newValue;
-            screen.markEdited();
-        }));
-        cursorY += FIELD_H + 2 + GAP;
-        add(new EditorSkin.Choice<>(x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.name_display"),
-                List.of(NameDisplay.values()), info.nameDisplay, display -> Component.translatable(display.translationKey()), newValue -> {
-            info.nameDisplay = newValue;
-            screen.markEdited();
-        }));
-        cursorY += FIELD_H + 2 + GAP;
-    }
-
-    private void buildHome(NpcInfo info, Font font) {
-        category("npc_assembler.editor.category.home");
-        caption("npc_assembler.editor.home_position");
-        int homeW = (width - PAD * 4) / 3;
-        int[] home = {info.homeX, info.homeY, info.homeZ};
-        for (int i = 0; i < 3; i++) {
-            int axis = i;
-            EditBox field = new EditorSkin.Field(font, x + PAD + (homeW + PAD) * i, cursorY, homeW, FIELD_H, Component.empty());
-            field.setMaxLength(9);
-            field.setValue(info.hasHome ? Integer.toString(home[i]) : "");
-            field.setResponder(text -> parseInt(text, newValue -> {
-                info.hasHome = true;
-                switch (axis) {
-                    case 0 -> info.homeX = newValue;
-                    case 1 -> info.homeY = newValue;
-                    default -> info.homeZ = newValue;
-                }
-            }));
-            add(field);
-        }
-        cursorY += FIELD_H + GAP;
-        Entity npcEntity = screen.npcEntity();
-        Button here = new EditorSkin.SkinnedButton("button", x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.home_here"), text -> {
-            Entity entity = screen.npcEntity();
-            if (entity == null) {
+        if (!folded) {
+            toggle("npc_assembler.editor.freeze", info.freezePlayer, value -> info.freezePlayer = value);
+            if (!narrator()) {
+                toggle("npc_assembler.editor.lock_camera", info.lockCamera, value -> info.lockCamera = value);
+            }
+            toggle("npc_assembler.editor.allow_exit", info.allowExit, value -> info.allowExit = value);
+            if (narrator()) {
                 return;
             }
+            labeledChoice("npc_assembler.editor.look", List.of(LookMode.values()), info.lookMode,
+                    mode -> Component.translatable(mode.translationKey()), value -> info.lookMode = value);
+            labeledChoice("npc_assembler.editor.name_display", List.of(NameDisplay.values()), info.nameDisplay,
+                    display -> Component.translatable(display.translationKey()), value -> info.nameDisplay = value);
+        }
+    }
+
+    private void buildHome(NpcInfo info) {
+        category("npc_assembler.editor.category.home");
+        if (folded) {
+            return;
+        }
+        caption("npc_assembler.editor.home_position");
+        float unit = ImGuiScaling.guiPixel();
+        float avail = ImGui.getContentRegionAvailX();
+        float axisW = (avail - GAP * 2.0F * unit) / 3.0F;
+        int[] home = {info.homeX, info.homeY, info.homeZ};
+        for (int i = 0; i < 3; i++) {
+            if (i > 0) {
+                ImGui.sameLine(0.0F, GAP * unit);
+            }
+            int axis = i;
+            String id = nextId("home_" + i);
+            ImString buf = buffer(id, info.hasHome ? Integer.toString(home[i]) : "", 9);
+            ImGui.setNextItemWidth(axisW);
+            boolean changed = ImGuiWidgets.textField("##" + id, buf);
+            trackActive(id);
+            if (changed) {
+                parseInt(buf.get(), id, newValue -> {
+                    info.hasHome = true;
+                    switch (axis) {
+                        case 0 -> info.homeX = newValue;
+                        case 1 -> info.homeY = newValue;
+                        default -> info.homeZ = newValue;
+                    }
+                });
+            }
+        }
+
+        Entity npcEntity = screen.npcEntity();
+        if (npcEntity == null) {
+            ImGui.beginDisabled();
+        }
+        if (ImGuiButton.of(Component.translatable("npc_assembler.editor.home_here")).filled().withId("home_here").submit()
+                && npcEntity != null) {
             screen.pushUndo();
-            info.setHome(entity.getBlockX(), entity.getBlockY(), entity.getBlockZ());
-            screen.markEdited();
-            screen.rebuildInspector();
-        });
-        here.active = npcEntity != null;
-        add(here);
-        cursorY += FIELD_H + 2 + GAP;
-        // home is the space on top of the clicked block
+            info.setHome(npcEntity.getBlockX(), npcEntity.getBlockY(), npcEntity.getBlockZ());
+            screen.markEdited(null);
+            resetBuffers();
+        }
+        if (npcEntity == null) {
+            ImGui.endDisabled();
+        }
+
         choosePositionButton(PositionPicker.Mode.WALK, clicked -> {
             BlockPos above = clicked.above();
             info.setHome(above.getX(), above.getY(), above.getZ());
         });
-        toggle("npc_assembler.editor.return_home", info.returnHome, text -> info.returnHome = text);
-        toggle("npc_assembler.editor.relative", info.relative, text -> setRelative(info, text));
+        toggle("npc_assembler.editor.return_home", info.returnHome, value -> info.returnHome = value);
+        toggle("npc_assembler.editor.relative", info.relative, value -> setRelative(info, value));
         if (info.relative) {
             label(Component.translatable("npc_assembler.editor.relative_hint"));
         }
     }
 
-    // The vanilla entity settings page: AI, damage, sounds, equipment.
     private void buildEntitySettings(NpcInfo info) {
         category("npc_assembler.editor.category.behavior");
-        toggle("npc_assembler.editor.disable_ai", info.disableAi, value -> info.disableAi = value);
-        toggle("npc_assembler.editor.invulnerable", info.invulnerable, value -> info.invulnerable = value);
-        toggle("npc_assembler.editor.silent", info.silent, value -> info.silent = value);
+        if (!folded) {
+            toggle("npc_assembler.editor.disable_ai", info.disableAi, value -> info.disableAi = value);
+            toggle("npc_assembler.editor.invulnerable", info.invulnerable, value -> info.invulnerable = value);
+            toggle("npc_assembler.editor.silent", info.silent, value -> info.silent = value);
+        }
 
         if (screen.npcEntity() instanceof Mannequin) {
             buildMannequin(info);
         }
 
         category("npc_assembler.editor.category.equipment");
-        // shown as the NPC's defaults from now on, even when the entity had nothing to fill it with
-        info.hasEquipment = true;
-        label(Component.translatable("npc_assembler.editor.equipment_count", info.equipment.itemCount()));
-        button(Component.translatable("npc_assembler.editor.equipment_edit"), () -> screen.openEquipmentEditor(info.equipment));
+        if (!folded) {
+            info.hasEquipment = true;
+            label(Component.translatable("npc_assembler.editor.equipment_count", info.equipment.itemCount()));
+            button(Component.translatable("npc_assembler.editor.equipment_edit"), () -> screen.openEquipmentEditor(info.equipment));
+        }
     }
 
     private void buildMannequin(NpcInfo info) {
-        // shown as the NPC's own from now on, like the equipment
         info.hasMannequin = true;
         category("npc_assembler.editor.category.mannequin");
-        text("npc_assembler.editor.mannequin_skin", info.mannequinSkin, 16, value -> info.mannequinSkin = value.trim());
-        add(new EditorSkin.Choice<>(x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.mannequin_pose"),
-                List.of(MannequinPose.values()), info.mannequinPose, pose -> Component.translatable(pose.translationKey()), newValue -> {
-            info.mannequinPose = newValue;
-            screen.markEdited();
-        }));
-        cursorY += FIELD_H + 2 + GAP;
+        if (!folded) {
+            plainText("npc_assembler.editor.mannequin_skin", info.mannequinSkin, 16, value -> info.mannequinSkin = value.trim());
+            labeledChoice("npc_assembler.editor.mannequin_pose", List.of(MannequinPose.values()), info.mannequinPose,
+                    pose -> Component.translatable(pose.translationKey()), value -> info.mannequinPose = value);
+        }
     }
 
     void buildDialog(Dialog dialog) {
-        Font font = screen.font();
+        float unit = ImGuiScaling.guiPixel();
 
         category("npc_assembler.editor.category.speech");
-        page = Mth.clamp(page, 0, dialog.pages.size() - 1);
-        Component pageLabel = Component.translatable("npc_assembler.editor.page", page + 1, dialog.pages.size());
-        labels.add(new Label(pageLabel, x + PAD, cursorY + 4, Theme.get().panelText));
-        int bx = x + width - PAD - 3 * 18 - 16;
-        add(small(bx, "left", "npc_assembler.editor.page_previous", page > 0, () -> page--));
-        add(small(bx + 18, "right", "npc_assembler.editor.page_next", page < dialog.pages.size() - 1, () -> page++));
-        add(small(bx + 36, "plus", "npc_assembler.editor.page_add", dialog.pages.size() < Dialog.MAX_PAGES, () -> {
-            screen.pushUndo();
-            dialog.pages.add(page + 1, "");
-            dialog.shiftPageExternals(page + 1, 1);
-            page++;
-        }));
-        add(small(bx + 54, "minus", "npc_assembler.editor.page_remove", dialog.pages.size() > 1, () -> {
-            screen.pushUndo();
-            dialog.shiftPageExternals(page, -1);
-            dialog.pages.remove(page);
-            page = Math.max(0, page - 1);
-        }));
-        cursorY += 18;
+        if (!folded) {
+            page = Mth.clamp(page, 0, dialog.pages.size() - 1);
+            float avail = ImGui.getContentRegionAvailX();
+            float rowTop = ImGui.getCursorPosY();
+            ImGui.setCursorPosY(rowTop + 4.0F * unit);
+            ImGuiText.of(Component.translatable("npc_assembler.editor.page", page + 1, dialog.pages.size()))
+                    .withColor(Theme.get().panelText).submit();
+            float buttonsX = ImGui.getCursorPosX() + avail - (4 * 16 + 3 * 2) * unit;
+            ImGui.setCursorPos(buttonsX, rowTop);
+            if (smallIcon(ImGuiIcon.LEFT, "npc_assembler.editor.page_previous", page > 0)) {
+                page--;
+                resetBuffers();
+            }
+            ImGui.sameLine(0.0F, 2.0F * unit);
+            if (smallIcon(ImGuiIcon.RIGHT, "npc_assembler.editor.page_next", page < dialog.pages.size() - 1)) {
+                page++;
+                resetBuffers();
+            }
+            ImGui.sameLine(0.0F, 2.0F * unit);
+            if (smallIcon(ImGuiIcon.PLUS, "npc_assembler.editor.page_add", dialog.pages.size() < Dialog.MAX_PAGES)) {
+                screen.pushUndo();
+                dialog.pages.add(page + 1, "");
+                dialog.shiftPageExternals(page + 1, 1);
+                page++;
+                screen.markEdited(null);
+                resetBuffers();
+            }
+            ImGui.sameLine(0.0F, 2.0F * unit);
+            if (smallIcon(ImGuiIcon.MINUS, "npc_assembler.editor.page_remove", dialog.pages.size() > 1)) {
+                screen.pushUndo();
+                dialog.shiftPageExternals(page, -1);
+                dialog.pages.remove(page);
+                page = Math.max(0, page - 1);
+                screen.markEdited(null);
+                resetBuffers();
+            }
 
-        MultiLineEditBox text = new RichTextArea(font, x + PAD, cursorY, width - PAD * 2 - 20, 62,
-                Component.translatable("npc_assembler.editor.text_hint"), Component.empty(), TextEditorScreen.PALETTE);
-        text.setCharacterLimit(Dialog.MAX_PAGE_LENGTH);
-        text.setValue(dialog.pages.get(page));
-        int editedPage = page;
-        text.setValueListener(newText -> {
-            dialog.pages.set(editedPage, newText);
-            screen.markEdited();
-        });
-        add(text);
-        add(pen(x + width - PAD - 16, text::getValue, Dialog.MAX_PAGE_LENGTH, newText -> dialog.pages.set(editedPage, newText)));
-        if (page < Dialog.MAX_PAGES) {
-            // the page's coin, centred under its pen: the page's text can come from a Text value block
-            int coinY = cursorY;
-            cursorY += 20;
-            externalButton(Dialog.pageSetting(page), text, ExternalButton.HEIGHT, x + width - PAD - 16 + (16 - ExternalButton.WIDTH) / 2);
-            cursorY = coinY;
+            ExternalSetting<?> pageSetting = page < Dialog.MAX_PAGES ? Dialog.pageSetting(page) : null;
+            boolean pageLocked = pageSetting != null && filled(pageSetting);
+            int editedPage = page;
+            String pageKey = "dialog_page_" + editedPage;
+            RichTextInput area = richEditors.computeIfAbsent(pageKey, k -> {
+                RichTextInput input = new RichTextInput(true, RichTextInput.DIALOG_PALETTE, RichTextInput.VARIABLE_NAMES);
+                input.setCharacterLimit(Dialog.MAX_PAGE_LENGTH);
+                input.setPlaceholder(Component.translatable("npc_assembler.editor.text_hint"));
+                input.setText(dialog.pages.get(editedPage));
+                return input;
+            });
+            if (!area.isFocused() && !area.text().equals(dialog.pages.get(editedPage))) {
+                area.setText(dialog.pages.get(editedPage));
+            }
+            area.setReadOnly(pageLocked);
+
+            float areaW = Math.max(40.0F * unit, avail - 20.0F * unit);
+            float areaH = 62.0F * unit;
+            float areaTopY = ImGui.getCursorPosY();
+            if (area.submit(pageKey, areaW, areaH)) {
+                dialog.pages.set(editedPage, area.text());
+                screen.markEdited(pageKey);
+            }
+            if (pageLocked && ImGui.isItemHovered()) {
+                ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+            }
+
+            float rightX = ImGui.getCursorPosX() + areaW + 4.0F * unit;
+            ImGui.setCursorPos(rightX, areaTopY);
+            if (smallIcon(ImGuiIcon.PEN, "npc_assembler.editor.open_text_editor", !pageLocked)) {
+                openTextEditor(dialog.pages.get(editedPage), Dialog.MAX_PAGE_LENGTH, newText -> {
+                    dialog.pages.set(editedPage, newText);
+                    resetBuffers();
+                });
+            }
+            if (pageLocked && ImGui.isItemHovered()) {
+                ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+            }
+            if (pageSetting != null) {
+                ImGui.setCursorPos(rightX + (16.0F - COIN_W) * 0.5F * unit, areaTopY + 20.0F * unit);
+                drawExternalCoin(pageSetting, COIN_H * unit);
+            }
+            ImGui.setCursorPosY(areaTopY + areaH + 2.0F * unit);
+            String counter = dialog.pages.get(editedPage).length() + "/" + Dialog.MAX_PAGE_LENGTH;
+            ImGuiText.of(Component.literal(counter)).withColor(Theme.get().panelText).submit();
         }
-        cursorY += 62 + GAP + 10;
 
         category("npc_assembler.editor.answers");
-        if (dialog.answers.isEmpty()) {
-            labels.add(new Label(Component.translatable("npc_assembler.editor.no_answers"), x + PAD, cursorY,
-                    Theme.get().panelText));
-            cursorY += 12;
-        }
-        for (int i = 0; i < dialog.answers.size(); i++) {
-            Dialog.Answer answer = dialog.answers.get(i);
-            int index = i;
-            // the answer's coin at the far right, after its pen and remove buttons
-            int coinRoom = i < Dialog.MAX_ANSWERS ? ExternalButton.SPACE : 0;
-            int answerW = width - PAD * 2 - 40 - coinRoom;
-            EditBox box = new EditorSkin.Field(font, x + PAD, cursorY, answerW, FIELD_H, Component.empty())
-                    .withVariables(VariableCompleter.NAMES);
-            if (i < Dialog.MAX_ANSWERS) {
-                externalButton(Dialog.answerSetting(i), box, FIELD_H);
+        if (!folded) {
+            if (dialog.answers.isEmpty()) {
+                ImGuiText.of(Component.translatable("npc_assembler.editor.no_answers"))
+                        .withColor(Theme.get().panelText).submit();
             }
-            box.setMaxLength(ANSWER_LENGTH);
-            box.setValue(answer.text);
-            box.setResponder(newValue -> {
-                answer.text = newValue;
-                screen.markEdited();
-            });
-            add(box);
-            add(pen(x + width - PAD - 36 - coinRoom, box::getValue, ANSWER_LENGTH, newText -> answer.text = newText));
-            add(small(x + width - PAD - 16 - coinRoom, "close", "npc_assembler.editor.answer_remove", true, () -> {
+            float avail = ImGui.getContentRegionAvailX();
+            int removeIndex = -1;
+            for (int i = 0; i < dialog.answers.size(); i++) {
+                Dialog.Answer answer = dialog.answers.get(i);
+                int index = i;
+                ExternalSetting<?> setting = i < Dialog.MAX_ANSWERS ? Dialog.answerSetting(i) : null;
+                boolean locked = setting != null && filled(setting);
+                float coinRoom = setting != null ? COIN_SPACE * unit : 0.0F;
+                float answerW = Math.max(24.0F * unit, avail - 38.0F * unit - coinRoom);
+                String fieldId = "answer_" + i;
+
+                ImGui.pushID(i);
+                if (locked) {
+                    lockedTextField(fieldId, answer.text, answerW);
+                } else {
+                    ImString buf = buffer(fieldId, answer.text, ANSWER_LENGTH);
+                    ImGui.setNextItemWidth(answerW);
+                    boolean changed = ImGuiWidgets.textField("##" + fieldId, buf);
+                    trackActive(fieldId);
+                    if (changed) {
+                        String val = clampLength(buf, ANSWER_LENGTH);
+                        answer.text = val;
+                        screen.markEdited(fieldId);
+                    }
+                }
+                ImGui.sameLine(0.0F, 3.0F * unit);
+                if (smallIcon(ImGuiIcon.PEN, "npc_assembler.editor.open_text_editor", !locked)) {
+                    openTextEditor(answer.text, ANSWER_LENGTH, newText -> {
+                        answer.text = newText;
+                        resetBuffers();
+                    });
+                }
+                if (locked && ImGui.isItemHovered()) {
+                    ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+                }
+                ImGui.sameLine(0.0F, 2.0F * unit);
+                if (ImGuiWidgets.iconButton(ImGuiIcon.CLOSE, Component.translatable("npc_assembler.editor.answer_remove"))) {
+                    removeIndex = index;
+                }
+                if (setting != null) {
+                    ImGui.sameLine(0.0F, 4.0F * unit);
+                    drawExternalCoin(setting, FIELD_H * unit);
+                }
+                ImGui.popID();
+            }
+            if (removeIndex >= 0) {
                 screen.pushUndo();
-                dialog.removeAnswerExternal(index);
-                dialog.answers.remove(index);
-            }));
-            cursorY += FIELD_H + 2;
+                dialog.removeAnswerExternal(removeIndex);
+                dialog.answers.remove(removeIndex);
+                screen.markEdited(null);
+                resetBuffers();
+            }
+
+            boolean canAdd = dialog.answers.size() < Dialog.MAX_ANSWERS;
+            if (!canAdd) {
+                ImGui.beginDisabled();
+            }
+            if (ImGuiButton.of(Component.translatable("npc_assembler.editor.add_answer"))
+                    .withStyle(ImGuiButtonStyle.PRIMARY).filled().withId("add_answer").submit() && canAdd) {
+                screen.pushUndo();
+                dialog.answers.add(new Dialog.Answer(
+                        Component.translatable("npc_assembler.editor.new_answer").getString(), ShortcutKey.NONE, new ArrayList<>()));
+                screen.markEdited(null);
+                resetBuffers();
+            }
+            if (!canAdd) {
+                ImGui.endDisabled();
+            }
         }
-        cursorY += 2;
-        Button addAnswer = new EditorSkin.SkinnedButton("button_blue", x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.add_answer"), value -> {
-            screen.pushUndo();
-            dialog.answers.add(new Dialog.Answer(
-                    Component.translatable("npc_assembler.editor.new_answer").getString(), ShortcutKey.NONE, new ArrayList<>()));
-            screen.rebuildInspector();
-        });
-        addAnswer.active = dialog.answers.size() < Dialog.MAX_ANSWERS;
-        add(addAnswer);
-        cursorY += FIELD_H + 2 + GAP;
     }
 
     void buildCommand(Command command) {
-        // the coin at the box's top right: a Text value block can give the commands (one per line)
-        MultiLineEditBox box = new EditorSkin.Area(screen.font(), x + PAD, cursorY, width - PAD * 2 - ExternalButton.SPACE, 70,
-                Component.translatable("npc_assembler.editor.commands_hint"), Component.empty());
-        externalButton(Command.COMMANDS_SETTING, box, FIELD_H);
-        box.setCharacterLimit(4000);
-        box.setValue(String.join("\n", command.commands));
-        box.setValueListener(value -> {
-            command.commands = new ArrayList<>(Arrays.asList(value.split("\n", -1)));
-            screen.markEdited();
+        float unit = ImGuiScaling.guiPixel();
+        float avail = ImGui.getContentRegionAvailX();
+        boolean locked = filled(Command.COMMANDS_SETTING);
+        String joined = String.join("\n", command.commands);
+        String key = "cmd_area";
+        RichTextInput area = richEditors.computeIfAbsent(key, k -> {
+            RichTextInput input = new RichTextInput(false, RichTextInput.PLAIN_PALETTE, RichTextInput.VARIABLE_NAMES);
+            input.setCharacterLimit(4000);
+            input.setPlaceholder(Component.translatable("npc_assembler.editor.commands_hint"));
+            input.setText(joined);
+            return input;
         });
-        add(box);
-        cursorY += 70 + GAP + 10; // room for the "12/4000" counter under the box
-        add(new EditorSkin.Choice<>(x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.run_as"),
-                List.of(Command.RunAs.values()), command.runAs, value -> Component.translatable(value.translationKey()), newValue -> {
-            command.runAs = newValue;
-            screen.markEdited();
-        }));
-        cursorY += FIELD_H + 2 + GAP;
+        if (!area.isFocused() && !area.text().equals(joined)) {
+            area.setText(joined);
+        }
+        area.setReadOnly(locked);
+
+        float areaW = Math.max(40.0F * unit, avail - COIN_SPACE * unit);
+        float areaH = 70.0F * unit;
+        float topY = ImGui.getCursorPosY();
+        if (area.submit(key, areaW, areaH)) {
+            command.commands = new ArrayList<>(Arrays.asList(area.text().split("\n", -1)));
+            screen.markEdited(key);
+        }
+        if (locked && ImGui.isItemHovered()) {
+            ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+        }
+        ImGui.setCursorPos(ImGui.getCursorPosX() + areaW + 4.0F * unit, topY + (FIELD_H - COIN_H) * 0.5F * unit);
+        drawExternalCoin(Command.COMMANDS_SETTING, COIN_H * unit);
+        ImGui.setCursorPosY(topY + areaH + 2.0F * unit);
+        ImGuiText.of(Component.literal(joined.length() + "/4000")).withColor(Theme.get().panelText).submit();
+
+        labeledChoice("npc_assembler.editor.run_as", List.of(Command.RunAs.values()), command.runAs,
+                value -> Component.translatable(value.translationKey()), value -> command.runAs = value);
     }
 
     void buildTrade(Trade block) {
-        Font font = screen.font();
+        float unit = ImGuiScaling.guiPixel();
         Theme theme = Theme.get();
         if (block.trades.isEmpty()) {
-            label(Component.translatable("npc_assembler.editor.no_trades"), theme.panelText);
+            label(Component.translatable("npc_assembler.editor.no_trades"));
         }
+        int removeIndex = -1;
         for (int i = 0; i < block.trades.size(); i++) {
             Trade.Offer trade = block.trades.get(i);
             int index = i;
+            ImGui.pushID(i);
             if (i > 0) {
-                int lineY = cursorY - 3;
-                swatch = swatch.andThen(graphics -> graphics.fill(x + PAD, lineY, x + width - PAD, lineY + 1,
-                        (Theme.get().panelText & 0xFFFFFF) | 0x40000000));
+                ImGuiWidgets.separator();
             }
-            labels.add(new Label(Component.translatable("npc_assembler.editor.trade_number", i + 1), x + PAD, cursorY + 4,
-                    theme.panelText));
-            // each item row and the uses get a coin at the far right (an item and its amount turn external together)
+            float avail = ImGui.getContentRegionAvailX();
+            float rowTop = ImGui.getCursorPosY();
+            ImGui.setCursorPosY(rowTop + 4.0F * unit);
+            ImGuiText.of(Component.translatable("npc_assembler.editor.trade_number", i + 1))
+                    .withColor(theme.panelText).submit();
+            ImGui.setCursorPos(ImGui.getCursorPosX() + avail - 16.0F * unit, rowTop);
+            if (ImGuiWidgets.iconButton(ImGuiIcon.CLOSE, Component.translatable("npc_assembler.editor.trade_remove"))) {
+                removeIndex = index;
+            }
+            ImGui.setCursorPosY(Math.max(ImGui.getCursorPosY(), rowTop + 18.0F * unit));
+
+            tradeItemRow(trade, i, Trade.Slot.COST_A, "npc_assembler.editor.trade_cost");
+            tradeItemRow(trade, i, Trade.Slot.COST_B, "npc_assembler.editor.trade_cost_b");
+            tradeItemRow(trade, i, Trade.Slot.RESULT, "npc_assembler.editor.trade_result");
+
             boolean coins = i < Trade.MAX_TRADES;
-            int coinRoom = coins ? ExternalButton.SPACE : 0;
-            add(small(x + width - PAD - 16, "close", "npc_assembler.editor.trade_remove", true, () -> {
-                screen.pushUndo();
-                block.removeTradeExternals(index);
-                block.trades.remove(index);
-            }));
-            cursorY += 18;
-            itemRow(font, trade, i, Trade.Slot.COST_A, "npc_assembler.editor.trade_cost");
-            itemRow(font, trade, i, Trade.Slot.COST_B, "npc_assembler.editor.trade_cost_b");
-            itemRow(font, trade, i, Trade.Slot.RESULT, "npc_assembler.editor.trade_result");
-            labels.add(new Label(Component.translatable("npc_assembler.editor.trade_uses"), x + PAD, cursorY + 4,
-                    theme.panelText));
-            EditBox uses = new EditorSkin.Field(font, x + width - PAD - TRADE_COUNT_W - coinRoom, cursorY, TRADE_COUNT_W, FIELD_H,
-                    Component.translatable("npc_assembler.editor.trade_uses"));
-            uses.setMaxLength(3);
-            uses.setValue(Integer.toString(trade.maxUses));
-            uses.setResponder(text -> parseInt(text, newValue -> trade.maxUses = clamp(newValue, 1, Trade.MAX_USES)));
-            if (coins) {
-                externalButton(Trade.usesSetting(i), uses, FIELD_H);
+            ExternalSetting<?> usesSetting = coins ? Trade.usesSetting(i) : null;
+            boolean usesLocked = usesSetting != null && filled(usesSetting);
+            float coinRoom = coins ? COIN_SPACE * unit : 0.0F;
+            float usesTop = ImGui.getCursorPosY();
+            ImGui.setCursorPosY(usesTop + 4.0F * unit);
+            ImGuiText.of(Component.translatable("npc_assembler.editor.trade_uses")).withColor(theme.panelText).submit();
+            ImGui.setCursorPos(ImGui.getCursorPosX() + avail - TRADE_COUNT_W * unit - coinRoom, usesTop);
+            String usesId = "trade_uses_" + i;
+            if (usesLocked) {
+                lockedTextField(usesId, Integer.toString(trade.maxUses), TRADE_COUNT_W * unit);
+            } else {
+                ImString usesBuf = buffer(usesId, Integer.toString(trade.maxUses), 3);
+                ImGui.setNextItemWidth(TRADE_COUNT_W * unit);
+                boolean changed = ImGuiWidgets.textField("##" + usesId, usesBuf);
+                trackActive(usesId);
+                if (changed) {
+                    parseInt(usesBuf.get(), usesId, newValue -> trade.maxUses = clamp(newValue, 1, Trade.MAX_USES));
+                }
             }
-            add(uses);
-            cursorY += FIELD_H + GAP + 6;
+            if (coins) {
+                ImGui.sameLine(0.0F, 4.0F * unit);
+                drawExternalCoin(usesSetting, FIELD_H * unit);
+            }
+            ImGui.popID();
+            space(2);
         }
-        Button addTrade = new EditorSkin.SkinnedButton("button_blue", x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.add_trade"), text -> {
+        if (removeIndex >= 0) {
+            screen.pushUndo();
+            block.removeTradeExternals(removeIndex);
+            block.trades.remove(removeIndex);
+            screen.markEdited(null);
+            resetBuffers();
+        }
+
+        boolean canAdd = block.trades.size() < Trade.MAX_TRADES;
+        if (!canAdd) {
+            ImGui.beginDisabled();
+        }
+        if (ImGuiButton.of(Component.translatable("npc_assembler.editor.add_trade"))
+                .withStyle(ImGuiButtonStyle.PRIMARY).filled().withId("add_trade").submit() && canAdd) {
             screen.pushUndo();
             block.trades.add(Trade.Offer.createDefault());
-            screen.markEdited();
-            screen.rebuildInspector();
-        });
-        addTrade.active = block.trades.size() < Trade.MAX_TRADES;
-        add(addTrade);
-        cursorY += FIELD_H + 2 + GAP;
-        labels.add(new Label(Component.translatable("npc_assembler.editor.trade_help"), x + PAD, cursorY, theme.panelText));
-        cursorY += 12;
+            screen.markEdited(null);
+            resetBuffers();
+        }
+        if (!canAdd) {
+            ImGui.endDisabled();
+        }
+        label(Component.translatable("npc_assembler.editor.trade_help"));
     }
 
-    private static final int TRADE_COUNT_W = 28;
-
-    // An item slot, id field and count field on one line. Picked items keep their custom data.
-    private void itemRow(Font font, Trade.Offer trade, int index, Trade.Slot slot, String hintKey) {
+    private void tradeItemRow(Trade.Offer trade, int index, Trade.Slot slot, String hintKey) {
+        float unit = ImGuiScaling.guiPixel();
+        Theme theme = Theme.get();
         boolean coin = index < Trade.MAX_TRADES;
-        int coinRoom = coin ? ExternalButton.SPACE : 0;
-        int rowY = cursorY;
-        int fieldX = x + PAD + 22;
-        int fieldW = width - PAD * 2 - 22 - 4 - TRADE_COUNT_W - coinRoom;
+        ExternalSetting<?> itemSetting = coin ? Trade.itemSetting(index, slot) : null;
+        ExternalSetting<?> countSetting = coin ? Trade.countSetting(index, slot) : null;
+        boolean itemLocked = itemSetting != null && filled(itemSetting);
+        boolean countLocked = countSetting != null && filled(countSetting);
+
         HolderLookup.Provider registries = screen.registries();
-        ItemStack[] shown = {trade.stack(slot, registries)};
-        EditorSkin.Field box = new EditorSkin.Field(font, fieldX, rowY, fieldW, FIELD_H, Component.translatable(hintKey));
-        box.setMaxLength(100);
-        box.setValue(trade.id(slot));
-        box.setHint(Component.translatable(hintKey).withStyle(ChatFormatting.GRAY));
-        Runnable recolor = () -> {
-            Theme theme = Theme.get();
-            String id = trade.id(slot);
-            if (trade.data[slot.ordinal()] != null) {
-                box.setTextColor(theme.fieldTextCustom);
-            } else if (id.isBlank() || Trade.item(id).isPresent()) {
-                box.setTextColor(theme.fieldText);
-            } else {
-                box.setTextColor(theme.colorWarning);
-            }
-        };
-        recolor.run();
-        box.setResponder(newValue -> {
-            trade.setId(slot, newValue.trim());
-            shown[0] = trade.stack(slot, registries);
-            recolor.run();
-            screen.markEdited();
-        });
-        add(box);
-        EditBox amount = new EditorSkin.Field(font, x + width - PAD - TRADE_COUNT_W - coinRoom, rowY, TRADE_COUNT_W, FIELD_H,
-                Component.translatable("npc_assembler.editor.trade_count_field"));
-        amount.setMaxLength(2);
-        amount.setValue(Integer.toString(trade.count(slot)));
-        amount.setResponder(text -> parseInt(text, newValue -> {
-            trade.setCount(slot, newValue);
-            shown[0] = trade.stack(slot, registries);
-        }));
-        add(amount);
-        EditorSkin.ItemSlot itemSlot = add(new EditorSkin.ItemSlot(x + PAD, rowY - 1, Component.translatable("npc_assembler.editor.trade_pick"),
-                () -> shown[0].isEmpty() && !trade.id(slot).isBlank() ? new ItemStack(Items.BARRIER) : shown[0],
-                () -> screen.openItemPicker(picked -> {
-                    screen.pushUndo();
-                    boolean fromInventory = ItemPickerScreen.lastPickFromInventory;
-                    trade.data[slot.ordinal()] = null;
-                    trade.setId(slot, ItemData.itemId(picked));
-                    if (ItemData.isCustom(picked)) {
-                        ItemStack one = picked.copyWithCount(1);
-                        trade.data[slot.ordinal()] = ItemData.save(one, registries).orElse(null);
-                    }
-                    if (fromInventory) {
-                        trade.setCount(slot, picked.getCount());
-                    }
-                    screen.markEdited();
-                })));
-        if (coin) {
-            // the item from an Item value block, the amount from a Number value block
-            externalButton(Trade.itemSetting(index, slot), box, FIELD_H);
-            if (filled(Trade.itemSetting(index, slot))) {
-                lock(itemSlot);
-            }
-            if (filled(Trade.countSetting(index, slot))) {
-                lock(amount);
+        ItemStack stack = trade.stack(slot, registries);
+        ItemStack display = stack.isEmpty() && !trade.id(slot).isBlank() ? new ItemStack(Items.BARRIER) : stack;
+
+        float avail = ImGui.getContentRegionAvailX();
+        float coinRoom = coin ? COIN_SPACE * unit : 0.0F;
+        float slotSize = 18.0F * unit;
+        float countW = TRADE_COUNT_W * unit;
+        float fieldW = Math.max(24.0F * unit, avail - slotSize - 4.0F * unit - countW - 4.0F * unit - coinRoom);
+
+        String slotId = "trade_slot_" + index + "_" + slot.ordinal();
+        if (itemLocked) {
+            lockedItemSlot(slotId, display);
+        } else if (ImGuiWidgets.itemSlot(slotId, display)) {
+            screen.openItemPicker(picked -> {
+                screen.pushUndo();
+                boolean fromInventory = ItemPickerScreen.lastPickFromInventory;
+                trade.data[slot.ordinal()] = null;
+                trade.setId(slot, ItemData.itemId(picked));
+                if (ItemData.isCustom(picked)) {
+                    ItemStack one = picked.copyWithCount(1);
+                    trade.data[slot.ordinal()] = ItemData.save(one, registries).orElse(null);
+                }
+                if (fromInventory) {
+                    trade.setCount(slot, picked.getCount());
+                }
+                screen.markEdited(null);
+                resetBuffers();
+            });
+        }
+        if (!itemLocked && ImGui.isItemHovered() && display.isEmpty()) {
+            ImGuiWidgets.tooltip(Component.translatable("npc_assembler.editor.trade_pick"));
+        }
+
+        ImGui.sameLine(0.0F, 4.0F * unit);
+        String idField = "trade_id_" + index + "_" + slot.ordinal();
+        if (itemLocked) {
+            lockedTextField(idField, trade.id(slot), fieldW);
+        } else {
+            ImString buf = buffer(idField, trade.id(slot), 100);
+            String curId = buf.get().trim();
+            int textColor = trade.data[slot.ordinal()] != null
+                    ? theme.fieldTextCustom
+                    : (curId.isBlank() || Trade.item(curId).isPresent() ? theme.fieldText : theme.colorWarning);
+            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | textColor));
+            ImGui.setNextItemWidth(fieldW);
+            boolean changed = ImGuiWidgets.textField("##" + idField, Component.translatable(hintKey).getString(), buf);
+            ImGui.popStyleColor();
+            trackActive(idField);
+            if (changed) {
+                trade.setId(slot, clampLength(buf, 100).trim());
+                screen.markEdited(idField);
             }
         }
-        cursorY += FIELD_H + 2;
+
+        ImGui.sameLine(0.0F, 4.0F * unit);
+        String amtField = "trade_cnt_" + index + "_" + slot.ordinal();
+        if (countLocked) {
+            lockedTextField(amtField, Integer.toString(trade.count(slot)), countW);
+        } else {
+            ImString amtBuf = buffer(amtField, Integer.toString(trade.count(slot)), 2);
+            ImGui.setNextItemWidth(countW);
+            boolean changed = ImGuiWidgets.textField("##" + amtField, amtBuf);
+            trackActive(amtField);
+            if (changed) {
+                parseInt(amtBuf.get(), amtField, newValue -> trade.setCount(slot, newValue));
+            }
+        }
+
+        if (coin) {
+            ImGui.sameLine(0.0F, 4.0F * unit);
+            drawExternalCoin(itemSetting, FIELD_H * unit);
+        }
     }
 
     void buildParticles(Particle block) {
-        Font font = screen.font();
+        float unit = ImGuiScaling.guiPixel();
         Theme theme = Theme.get();
         caption("npc_assembler.editor.particle_id");
-        int chooseW = 50;
-        int iconW = 18;
-        int fieldX = x + PAD + iconW + 4;
-        int coinRoom = ExternalButton.SPACE; // a Text value block can give the particle id
-        EditBox id = new EditorSkin.Field(font, fieldX, cursorY, x + width - PAD * 2 - chooseW - coinRoom - fieldX, FIELD_H, Component.empty());
-        id.setMaxLength(200);
-        id.setValue(block.particle);
-        id.setCursorPosition(0);
-        id.setHighlightPos(0);
-        id.setTextColor(ClientParticles.options(block.particle).isPresent() ? theme.fieldText : theme.colorWarning);
-        id.setResponder(text -> {
-            block.particle = text.trim();
-            id.setTextColor(ClientParticles.options(text).isPresent() ? theme.fieldText : theme.colorWarning);
-            screen.markEdited();
-        });
-        add(id);
-        int iconX = x + PAD;
-        int iconY = cursorY - 2;
-        swatch = swatch.andThen(graphics -> {
-            EditorSkin.drawSlot(graphics, iconX, iconY);
-            ParticlePickerScreen.drawParticle(graphics, block.particle, iconX + 1, iconY + 1, 16);
-        });
-        Button choose = add(new EditorSkin.SkinnedButton("button", x + width - PAD - chooseW - coinRoom, cursorY - 1, chooseW, FIELD_H + 2, Component.translatable("npc_assembler.editor.sound_choose"), value -> screen.openParticlePicker(picked -> {
-            screen.pushUndo();
-            block.particle = picked.getNamespace().equals("minecraft") ? picked.getPath() : picked.toString();
-            screen.markEdited();
-        })));
-        externalButton(Particle.PARTICLE_SETTING, id, FIELD_H);
-        if (filled(Particle.PARTICLE_SETTING)) {
-            lock(choose);
-        }
-        cursorY += FIELD_H + GAP;
 
-        // each setting on its own row with its coin (x, y and z share one, like their holes on the block)
+        boolean idLocked = filled(Particle.PARTICLE_SETTING);
+        float avail = ImGui.getContentRegionAvailX();
+        float iconSize = 18.0F * unit;
+        float chooseW = 50.0F * unit;
+        float coinRoom = COIN_SPACE * unit;
+        float fieldW = Math.max(24.0F * unit, avail - iconSize - chooseW - coinRoom - 8.0F * unit);
+
+        float ix = ImGui.getCursorScreenPosX();
+        float iy = ImGui.getCursorScreenPosY();
+        ImGui.dummy(iconSize, iconSize);
+        if (ImGui.isItemVisible()) {
+            ImDrawList dl = ImGui.getWindowDrawList();
+            ImGuiSprite.ofTexture(NpcImGui.TEX_ITEM_SLOT).draw(dl, ix, iy, iconSize, iconSize);
+            ParticlePickerScreen.drawParticle(dl, block.particle, ix + unit, iy + unit, 16.0F * unit);
+        }
+
+        ImGui.sameLine(0.0F, 4.0F * unit);
+        String idKey = nextId("particle_id");
+        if (idLocked) {
+            lockedTextField(idKey, block.particle, fieldW);
+        } else {
+            ImString buf = buffer(idKey, block.particle, 200);
+            int color = ClientParticles.options(buf.get()).isPresent() ? theme.fieldText : theme.colorWarning;
+            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            ImGui.setNextItemWidth(fieldW);
+            boolean changed = ImGuiWidgets.textField("##" + idKey, buf);
+            ImGui.popStyleColor();
+            trackActive(idKey);
+            if (changed) {
+                block.particle = clampLength(buf, 200).trim();
+                screen.markEdited(idKey);
+            }
+        }
+
+        ImGui.sameLine(0.0F, 4.0F * unit);
+        if (idLocked) {
+            ImGui.beginDisabled();
+        }
+        if (ImGuiButton.of(Component.translatable("npc_assembler.editor.sound_choose"))
+                .withSize(chooseW, FIELD_H * unit).withId("particle_choose").submit() && !idLocked) {
+            screen.openParticlePicker(picked -> {
+                screen.pushUndo();
+                block.particle = picked.getNamespace().equals("minecraft") ? picked.getPath() : picked.toString();
+                screen.markEdited(null);
+                resetBuffers();
+            });
+        }
+        if (idLocked) {
+            ImGui.endDisabled();
+            if (ImGui.isItemHovered()) {
+                ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+            }
+        }
+        ImGui.sameLine(0.0F, 4.0F * unit);
+        drawExternalCoin(Particle.PARTICLE_SETTING, FIELD_H * unit);
+
         caption("npc_assembler.editor.particle_offset");
         row(1, 1, 1);
         external(Particle.X_SETTING.key());
@@ -928,17 +1091,17 @@ public final class Inspector implements BlockPanel {
         numberField("npc_assembler.editor.particle_radius", block.radius, value -> block.radius = Particle.clampRadius(value));
         external(Particle.SPEED_SETTING.key());
         numberField("npc_assembler.editor.particle_speed", block.speed, value -> block.speed = Particle.clampSpeed(value));
-        // empty = the particle's own gravity
         external(Particle.GRAVITY_SETTING.key());
-        EditBox gravity = field("npc_assembler.editor.particle_gravity", block.hasGravity() ? formatSpeed(block.gravity) : "", 5, text -> {
-            if (text.isBlank()) {
-                block.gravity = Double.NaN;
-                screen.markEdited();
-            } else {
-                parseFloat(text, newValue -> block.gravity = Particle.clampGravity(newValue));
-            }
-        });
-        gravity.setHint(Component.translatable("npc_assembler.editor.particle_gravity_default").withStyle(ChatFormatting.GRAY));
+        String gravHint = Component.translatable("npc_assembler.editor.particle_gravity_default").getString();
+        textFieldWithHint("npc_assembler.editor.particle_gravity",
+                block.hasGravity() ? formatSpeed(block.gravity) : "", gravHint, 5, (text, id) -> {
+                    if (text.isBlank()) {
+                        block.gravity = Double.NaN;
+                        screen.markEdited(id);
+                    } else {
+                        parseFloat(text, id, newValue -> block.gravity = Particle.clampGravity(newValue));
+                    }
+                });
     }
 
     private static void previewTyping(SoundPacks.SoundPack pack, float speed) {
@@ -948,7 +1111,7 @@ public final class Inspector implements BlockPanel {
         SoundPackAudio.typed(pack, -1, 0);
     }
 
-    private static SoundPacks.SoundPack PREVIEW;
+    private static SoundPacks.@Nullable SoundPack PREVIEW;
     private static float previewShown;
     private static float previewSpeed;
 
@@ -966,124 +1129,117 @@ public final class Inspector implements BlockPanel {
     }
 
     private void buildCustomSound(NpcInfo info) {
-        Font font = screen.font();
+        float unit = ImGuiScaling.guiPixel();
         Theme theme = Theme.get();
         caption("npc_assembler.editor.sound_id");
-        int chooseW = 50;
-        EditBox id = new EditorSkin.Field(font, x + PAD, cursorY, width - PAD * 3 - chooseW, FIELD_H, Component.empty());
-        id.setMaxLength(200);
-        id.setValue(info.customSound);
-        id.setCursorPosition(0);
-        id.setHighlightPos(0);
+        float avail = ImGui.getContentRegionAvailX();
+        float chooseW = 50.0F * unit;
+        float fieldW = Math.max(24.0F * unit, avail - chooseW - GAP * unit);
         Predicate<String> known = value -> {
             ResourceLocation key = ResourceLocation.tryParse(value.trim().toLowerCase(Locale.ROOT));
-            return value.isBlank() || key != null && Minecraft.getInstance().getSoundManager().getAvailableSounds().contains(key);
+            return value.isBlank() || (key != null && Minecraft.getInstance().getSoundManager().getAvailableSounds().contains(key));
         };
-        id.setTextColor(known.test(info.customSound) ? theme.fieldText : theme.colorWarning);
-        id.setResponder(text -> {
-            info.customSound = text.trim();
-            id.setTextColor(known.test(text) ? theme.fieldText : theme.colorWarning);
-            screen.markEdited();
-        });
-        add(id);
-        add(new EditorSkin.SkinnedButton("button", x + width - PAD - chooseW, cursorY - 1, chooseW, FIELD_H + 2, Component.translatable("npc_assembler.editor.sound_choose"), value -> screen.openSoundPicker(picked -> {
-            screen.pushUndo();
-            info.customSound = picked.toString();
-            screen.markEdited();
-        })));
-        cursorY += FIELD_H + GAP;
-        int half = (width - PAD * 3) / 2;
-        labels.add(new Label(Component.translatable("npc_assembler.editor.sound_volume"), x + PAD, cursorY, theme.panelText));
-        labels.add(new Label(Component.translatable("npc_assembler.editor.sound_pitch"), x + PAD * 2 + half, cursorY, theme.panelText));
-        cursorY += 12;
-        EditBox volume = new EditorSkin.Field(font, x + PAD, cursorY, half, FIELD_H, Component.empty());
-        volume.setMaxLength(5);
-        volume.setValue(formatSpeed(info.customVolume));
-        volume.setResponder(text -> parseFloat(text, newValue -> info.customVolume = Mth.clamp(newValue, 0, 1)));
-        EditBox pitch = new EditorSkin.Field(font, x + PAD * 2 + half, cursorY, half, FIELD_H, Component.empty());
-        pitch.setMaxLength(5);
-        pitch.setValue(formatSpeed(info.customPitch));
-        pitch.setResponder(text -> parseFloat(text, newValue -> info.customPitch = Mth.clamp(newValue, 0.5F, 2)));
-        add(volume);
-        add(pitch);
-        cursorY += FIELD_H + GAP;
-        labels.add(new Label(Component.translatable("npc_assembler.editor.sound_pitch_range"), x + PAD, cursorY, theme.panelText));
-        labels.add(new Label(Component.translatable("npc_assembler.editor.sound_every"), x + PAD * 2 + half, cursorY, theme.panelText));
-        cursorY += 12;
-        EditBox range = new EditorSkin.Field(font, x + PAD, cursorY, half, FIELD_H, Component.empty());
-        range.setMaxLength(5);
-        range.setValue(formatSpeed(info.customPitchRange));
-        range.setResponder(text -> parseFloat(text, newValue -> info.customPitchRange = Mth.clamp(newValue, 0, 1.5F)));
-        EditBox every = new EditorSkin.Field(font, x + PAD * 2 + half, cursorY, half, FIELD_H, Component.empty());
-        every.setMaxLength(2);
-        every.setValue(Integer.toString(info.customEvery));
-        every.setResponder(text -> parseInt(text, newValue -> info.customEvery = Mth.clamp(newValue, 1, 20)));
-        add(range);
-        add(every);
-        cursorY += FIELD_H + GAP;
+        String idKey = nextId("custom_sound_id");
+        ImString idBuf = buffer(idKey, info.customSound, 200);
+        int color = known.test(idBuf.get()) ? theme.fieldText : theme.colorWarning;
+        ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+        ImGui.setNextItemWidth(fieldW);
+        boolean changed = ImGuiWidgets.textField("##" + idKey, idBuf);
+        ImGui.popStyleColor();
+        trackActive(idKey);
+        if (changed) {
+            info.customSound = clampLength(idBuf, 200).trim();
+            screen.markEdited(idKey);
+        }
+        ImGui.sameLine(0.0F, GAP * unit);
+        if (ImGuiButton.of(Component.translatable("npc_assembler.editor.sound_choose"))
+                .withSize(chooseW, FIELD_H * unit).withId("custom_sound_choose").submit()) {
+            screen.openSoundPicker(picked -> {
+                screen.pushUndo();
+                info.customSound = picked.toString();
+                screen.markEdited(null);
+                resetBuffers();
+            });
+        }
+
+        float half = (avail - GAP * unit) * 0.5F;
+        ImGuiText.of(Component.translatable("npc_assembler.editor.sound_volume")).withColor(theme.panelText).submit();
+        ImGui.sameLine(half + (PAD + GAP) * unit);
+        ImGuiText.of(Component.translatable("npc_assembler.editor.sound_pitch")).withColor(theme.panelText).submit();
+        row(1, 1);
+        numberField(null, info.customVolume, value -> info.customVolume = Mth.clamp((float) value, 0, 1));
+        numberField(null, info.customPitch, value -> info.customPitch = Mth.clamp((float) value, 0.5F, 2));
+
+        ImGuiText.of(Component.translatable("npc_assembler.editor.sound_pitch_range")).withColor(theme.panelText).submit();
+        ImGui.sameLine(half + (PAD + GAP) * unit);
+        ImGuiText.of(Component.translatable("npc_assembler.editor.sound_every")).withColor(theme.panelText).submit();
+        row(1, 1);
+        numberField(null, info.customPitchRange, value -> info.customPitchRange = Mth.clamp((float) value, 0, 1.5F));
+        intField(null, info.customEvery, value -> info.customEvery = Mth.clamp(value, 1, 20));
     }
 
     void buildSound(Sound block) {
-        Font font = screen.font();
+        float unit = ImGuiScaling.guiPixel();
         Theme theme = Theme.get();
         caption("npc_assembler.editor.sound_id");
-        int chooseW = 50;
-        int coinRoom = ExternalButton.SPACE; // a Text value block can give the sound id
-        EditBox id = new EditorSkin.Field(font, x + PAD, cursorY, width - PAD * 3 - chooseW - coinRoom, FIELD_H, Component.empty());
-        id.setMaxLength(200);
-        id.setValue(block.sound);
-        id.setCursorPosition(0);
-        id.setHighlightPos(0);
+        boolean idLocked = filled(Sound.SOUND_SETTING);
+        float avail = ImGui.getContentRegionAvailX();
+        float chooseW = 50.0F * unit;
+        float coinRoom = COIN_SPACE * unit;
+        float fieldW = Math.max(24.0F * unit, avail - chooseW - coinRoom - GAP * unit);
         Predicate<String> known = text -> {
             ResourceLocation key = ResourceLocation.tryParse(text.trim().toLowerCase(Locale.ROOT));
             return key != null && Minecraft.getInstance().getSoundManager().getAvailableSounds().contains(key);
         };
-        id.setTextColor(known.test(block.sound) ? theme.fieldText : theme.colorWarning);
-        id.setResponder(text -> {
-            block.sound = text.trim();
-            id.setTextColor(known.test(text) ? theme.fieldText : theme.colorWarning);
-            screen.markEdited();
-        });
-        add(id);
-        Button choose = add(new EditorSkin.SkinnedButton("button", x + width - PAD - chooseW - coinRoom, cursorY - 1, chooseW, FIELD_H + 2, Component.translatable("npc_assembler.editor.sound_choose"), value -> screen.openSoundPicker(picked -> {
-            screen.pushUndo();
-            block.sound = picked.getNamespace().equals("minecraft") ? picked.getPath() : picked.toString();
-            screen.markEdited();
-        })));
-        externalButton(Sound.SOUND_SETTING, id, FIELD_H);
-        if (filled(Sound.SOUND_SETTING)) {
-            lock(choose);
+        String idKey = nextId("sound_id");
+        if (idLocked) {
+            lockedTextField(idKey, block.sound, fieldW);
+        } else {
+            ImString buf = buffer(idKey, block.sound, 200);
+            int color = known.test(buf.get()) ? theme.fieldText : theme.colorWarning;
+            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            ImGui.setNextItemWidth(fieldW);
+            boolean changed = ImGuiWidgets.textField("##" + idKey, buf);
+            ImGui.popStyleColor();
+            trackActive(idKey);
+            if (changed) {
+                block.sound = clampLength(buf, 200).trim();
+                screen.markEdited(idKey);
+            }
         }
-        cursorY += FIELD_H + GAP;
+        ImGui.sameLine(0.0F, GAP * unit);
+        if (idLocked) {
+            ImGui.beginDisabled();
+        }
+        if (ImGuiButton.of(Component.translatable("npc_assembler.editor.sound_choose"))
+                .withSize(chooseW, FIELD_H * unit).withId("sound_choose").submit() && !idLocked) {
+            screen.openSoundPicker(picked -> {
+                screen.pushUndo();
+                block.sound = picked.getNamespace().equals("minecraft") ? picked.getPath() : picked.toString();
+                screen.markEdited(null);
+                resetBuffers();
+            });
+        }
+        if (idLocked) {
+            ImGui.endDisabled();
+            if (ImGui.isItemHovered()) {
+                ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+            }
+        }
+        ImGui.sameLine(0.0F, 4.0F * unit);
+        drawExternalCoin(Sound.SOUND_SETTING, FIELD_H * unit);
 
-        // one per row, each with its coin
         external(Sound.VOLUME_SETTING.key());
         numberField("npc_assembler.editor.sound_volume", block.volume, value -> block.volume = Sound.clampVolume((float) value));
         external(Sound.PITCH_SETTING.key());
         numberField("npc_assembler.editor.sound_pitch", block.pitch, value -> block.pitch = Sound.clampPitch((float) value));
 
-        caption("npc_assembler.editor.sound_heard_by");
-        add(new EditorSkin.Choice<>(x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.empty(),
-                List.of(Sound.Target.values()), block.target, text -> Component.translatable(text.translationKey()), newValue -> {
-            block.target = newValue;
-            screen.markEdited();
-        }));
-        cursorY += FIELD_H + 2 + GAP;
-        add(new EditorSkin.SkinnedButton("button", x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.translatable("npc_assembler.editor.sound_preview"),
-                text -> SoundPickerScreen.preview(block.sound, block.volume, block.pitch)));
-        cursorY += FIELD_H + 2 + GAP;
+        choice("npc_assembler.editor.sound_heard_by", List.of(Sound.Target.values()), block.target,
+                value -> Component.translatable(value.translationKey()), value -> block.target = value);
+        button(Component.translatable("npc_assembler.editor.sound_preview"),
+                () -> SoundPickerScreen.preview(block.sound, block.volume, block.pitch));
     }
 
-    private void parseFloat(String text, Consumer<Float> setter) {
-        try {
-            setter.accept(Float.parseFloat(text.trim().replace(',', '.')));
-            screen.markEdited();
-        } catch (NumberFormatException ignored) {
-            // wait for a valid number
-        }
-    }
-
-    // Toggles relative positions, converting Walk positions so they keep pointing at the same blocks.
     private void setRelative(NpcInfo info, boolean relative) {
         if (relative == info.relative) {
             return;
@@ -1107,10 +1263,9 @@ public final class Inspector implements BlockPanel {
             shiftGetBlockValues(block, sign, info);
         });
         info.relative = relative;
-        screen.rebuildInspector();
+        resetBuffers();
     }
 
-    // The Get block at value blocks in a block's holes (and in theirs), moved like the World blocks' positions.
     private static void shiftGetBlockValues(Program block, int sign, NpcInfo info) {
         for (ExternalSetting<?> setting : block.externalSettings()) {
             ValueBlock<?> value = block.input(setting.key());
@@ -1126,8 +1281,6 @@ public final class Inspector implements BlockPanel {
         }
     }
 
-    // Get block at (in its popup): X Y Z with one coin (their holes are inside the block), and the button to click the
-    // block instead.
     void buildGetBlock(GetBlockValue block) {
         caption(screen.program().info.relative ? "npc_assembler.editor.walk_offset" : "npc_assembler.editor.walk_position");
         row(1, 1, 1);
@@ -1152,89 +1305,98 @@ public final class Inspector implements BlockPanel {
 
     void buildWalk(Walk walk) {
         category("npc_assembler.editor.category.destination");
-        caption(screen.program().info.relative ? "npc_assembler.editor.walk_offset" : "npc_assembler.editor.walk_position");
-        // x, y and z on one row with one coin, like their holes on one block line
-        row(1, 1, 1);
-        external(Walk.X_SETTING.key());
-        intField(null, walk.x, value -> walk.x = value);
-        external(Walk.Y_SETTING.key());
-        intField(null, walk.y, value -> walk.y = value);
-        external(Walk.Z_SETTING.key());
-        intField(null, walk.z, value -> walk.z = value);
-        // the NPC walks to the space on top of the clicked block
-        choosePositionButton(PositionPicker.Mode.WALK, clicked -> {
-            BlockPos here = walkPosition(screen.program(), clicked.above());
-            walk.x = here.getX();
-            walk.y = here.getY();
-            walk.z = here.getZ();
-        });
+        if (!folded) {
+            caption(screen.program().info.relative ? "npc_assembler.editor.walk_offset" : "npc_assembler.editor.walk_position");
+            row(1, 1, 1);
+            external(Walk.X_SETTING.key());
+            intField(null, walk.x, value -> walk.x = value);
+            external(Walk.Y_SETTING.key());
+            intField(null, walk.y, value -> walk.y = value);
+            external(Walk.Z_SETTING.key());
+            intField(null, walk.z, value -> walk.z = value);
+            choosePositionButton(PositionPicker.Mode.WALK, clicked -> {
+                BlockPos here = walkPosition(screen.program(), clicked.above());
+                walk.x = here.getX();
+                walk.y = here.getY();
+                walk.z = here.getZ();
+            });
+        }
         category("npc_assembler.editor.category.options");
-        external(Walk.TELEPORT_SETTING.key());
-        toggle("npc_assembler.editor.walk_teleport", walk.teleport, text -> {
-            walk.teleport = text;
-            screen.rebuildInspector();
-        });
-        // a teleport has no speed and nothing to wait for, unless a value block decides whether it teleports
-        boolean walks = !walk.teleport || walk.isExternal(Walk.TELEPORT_SETTING.key());
-        if (walks) {
-            external(Walk.SPEED_SETTING.key());
-            numberField("npc_assembler.editor.walk_speed", walk.speed, value -> walk.speed = Walk.clampSpeed(value));
+        if (!folded) {
+            external(Walk.TELEPORT_SETTING.key());
+            toggle("npc_assembler.editor.walk_teleport", walk.teleport, value -> walk.teleport = value);
+            boolean walks = !walk.teleport || walk.isExternal(Walk.TELEPORT_SETTING.key());
+            if (walks) {
+                external(Walk.SPEED_SETTING.key());
+                numberField("npc_assembler.editor.walk_speed", walk.speed, value -> walk.speed = Walk.clampSpeed(value));
+            }
+            external(Walk.FOLLOW_SETTING.key());
+            toggle("npc_assembler.editor.walk_follow", walk.followPlayer, value -> walk.followPlayer = value);
+            if (walks) {
+                external(Walk.WAIT_SETTING.key());
+                toggle("npc_assembler.editor.walk_wait", walk.waitArrival, value -> walk.waitArrival = value);
+            }
+            external(Walk.RETURN_SETTING.key());
+            toggle("npc_assembler.editor.walk_return", walk.returnAfter, value -> walk.returnAfter = value);
         }
-        external(Walk.FOLLOW_SETTING.key());
-        toggle("npc_assembler.editor.walk_follow", walk.followPlayer, value -> walk.followPlayer = value);
-        if (walks) {
-            external(Walk.WAIT_SETTING.key());
-            toggle("npc_assembler.editor.walk_wait", walk.waitArrival, value -> walk.waitArrival = value);
-        }
-        external(Walk.RETURN_SETTING.key());
-        toggle("npc_assembler.editor.walk_return", walk.returnAfter, value -> walk.returnAfter = value);
     }
 
     void buildRandomOutput(RandomOutput block) {
+        float unit = ImGuiScaling.guiPixel();
         label(Component.translatable("npc_assembler.editor.random_output_help"));
-        Component countLabel = Component.translatable("npc_assembler.editor.random_output_count", block.branchCount(), RandomOutput.MAX_OUTPUTS);
-        labels.add(new Label(countLabel, x + PAD, cursorY + 4, Theme.get().panelText));
-        int buttonX = x + width - PAD - 2 * 18 + 2;
-        add(small(buttonX, "plus", "npc_assembler.editor.random_output_add", block.canAddOutput(), () -> {
+        float avail = ImGui.getContentRegionAvailX();
+        float rowTop = ImGui.getCursorPosY();
+        ImGui.setCursorPosY(rowTop + 4.0F * unit);
+        ImGuiText.of(Component.translatable("npc_assembler.editor.random_output_count", block.branchCount(), RandomOutput.MAX_OUTPUTS))
+                .withColor(Theme.get().panelText).submit();
+        ImGui.setCursorPos(ImGui.getCursorPosX() + avail - 34.0F * unit, rowTop);
+        if (smallIcon(ImGuiIcon.PLUS, "npc_assembler.editor.random_output_add", block.canAddOutput())) {
             screen.pushUndo();
             block.addOutput();
-        }));
-        add(small(buttonX + 18, "minus", "npc_assembler.editor.random_output_remove", block.canRemoveOutput(), () -> {
+            screen.markEdited(null);
+        }
+        ImGui.sameLine(0.0F, 2.0F * unit);
+        if (smallIcon(ImGuiIcon.MINUS, "npc_assembler.editor.random_output_remove", block.canRemoveOutput())) {
             screen.pushUndo();
             block.removeOutput();
-        }));
-        cursorY += 18 + GAP;
+            screen.markEdited(null);
+        }
     }
 
-    // If: how many "Else if" outputs (+ adds one above Else, - removes the last one).
     void buildIf(IfCondition block) {
+        float unit = ImGuiScaling.guiPixel();
         label(Component.translatable("npc_assembler.editor.if_help"));
-        Component countLabel = Component.translatable("npc_assembler.editor.if_count", block.conditionCount() - 1, IfCondition.MAX_CONDITIONS - 1);
-        labels.add(new Label(countLabel, x + PAD, cursorY + 4, Theme.get().panelText));
-        int buttonX = x + width - PAD - 2 * 18 + 2;
-        add(small(buttonX, "plus", "npc_assembler.editor.if_add", block.canAddCondition(), () -> {
+        float avail = ImGui.getContentRegionAvailX();
+        float rowTop = ImGui.getCursorPosY();
+        ImGui.setCursorPosY(rowTop + 4.0F * unit);
+        ImGuiText.of(Component.translatable("npc_assembler.editor.if_count", block.conditionCount() - 1, IfCondition.MAX_CONDITIONS - 1))
+                .withColor(Theme.get().panelText).submit();
+        ImGui.setCursorPos(ImGui.getCursorPosX() + avail - 34.0F * unit, rowTop);
+        if (smallIcon(ImGuiIcon.PLUS, "npc_assembler.editor.if_add", block.canAddCondition())) {
             screen.pushUndo();
             block.addCondition();
-        }));
-        add(small(buttonX + 18, "minus", "npc_assembler.editor.if_remove", block.canRemoveCondition(), () -> {
+            screen.markEdited(null);
+        }
+        ImGui.sameLine(0.0F, 2.0F * unit);
+        if (smallIcon(ImGuiIcon.MINUS, "npc_assembler.editor.if_remove", block.canRemoveCondition())) {
             screen.pushUndo();
             block.removeCondition();
-        }));
-        cursorY += 18 + GAP;
+            screen.markEdited(null);
+        }
     }
 
-    // Loop: how it works, then how many times (a coin makes the count a hole on the Repeat bar).
     void buildLoop(Loop block) {
         label(Component.translatable("npc_assembler.editor.loop_help", Loop.MAX_TIMES));
         external(Loop.TIMES_SETTING.key());
         intField("npc_assembler.editor.loop_count", block.times, value -> block.times = Loop.clampTimes(value));
     }
 
-    // The X Y Z fields of a World block, with a button to click the block instead.
     void buildWorldPosition(WorldBlock block) {
         category("npc_assembler.editor.category.target_block");
+        if (folded) {
+            return;
+        }
         caption(screen.program().info.relative ? "npc_assembler.editor.walk_offset" : "npc_assembler.editor.walk_position");
-        // x, y and z on one row with one coin, like their holes on one block line (as in Walk)
         row(1, 1, 1);
         external(WorldBlock.X_SETTING.key());
         intField(null, block.x, value -> block.x = value);
@@ -1250,21 +1412,20 @@ public final class Inspector implements BlockPanel {
         });
     }
 
-    // Closes the editor until a block is clicked, then applies it as one undo step.
     private void choosePositionButton(PositionPicker.Mode mode, Consumer<BlockPos> setter) {
-        add(new EditorSkin.SkinnedButton("button_blue", x + PAD, cursorY, width - PAD * 2, FIELD_H + 2,
-                Component.translatable("npc_assembler.editor.walk_choose"), button ->
-                PositionPicker.start(screen, mode, clicked -> {
-                    screen.pushUndo();
-                    setter.accept(clicked);
-                    screen.markEdited();
-                })));
-        cursorY += FIELD_H + 2 + GAP;
+        if (ImGuiButton.of(Component.translatable("npc_assembler.editor.walk_choose"))
+                .withStyle(ImGuiButtonStyle.PRIMARY).filled().withId(nextId("choose_pos")).submit()) {
+            screen.defer(() -> PositionPicker.start(screen, mode, clicked -> {
+                screen.pushUndo();
+                setter.accept(clicked);
+                screen.markEdited(null);
+                resetBuffers();
+            }));
+        }
     }
 
     static final double LOOK_REACH = 64.0;
 
-    // Get block at, made from the palette: the block under the player's crosshair, like the World blocks.
     static void setToLookedAtBlock(NpcProgram program, GetBlockValue block) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
@@ -1280,18 +1441,15 @@ public final class Inspector implements BlockPanel {
         block.z = here.getZ();
     }
 
-    // The block under the player's crosshair (entities ignored, up to 64 blocks), else the player's position.
     static void setToLookedAtBlock(NpcProgram program, WorldBlock block) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
             return;
         }
-
         BlockPos here = player.blockPosition();
         if (player.pick(LOOK_REACH, 1.0F, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             here = hit.getBlockPos();
         }
-
         here = walkPosition(program, here);
         block.x = here.getX();
         block.y = here.getY();
@@ -1306,7 +1464,7 @@ public final class Inspector implements BlockPanel {
     void buildGoto(Goto jump) {
         List<Dialog> dialogs = screen.program().dialogs();
         if (dialogs.isEmpty()) {
-            label(Component.translatable("npc_assembler.editor.goto_none"), Theme.get().colorWarning);
+            warning(Component.translatable("npc_assembler.editor.goto_none"));
             return;
         }
         List<String> ids = new ArrayList<>();
@@ -1316,291 +1474,443 @@ public final class Inspector implements BlockPanel {
         String initial = ids.contains(jump.target) ? jump.target : ids.get(0);
         if (!initial.equals(jump.target)) {
             jump.target = initial;
-            screen.markEdited();
+            screen.markEdited(null);
         }
-        caption("npc_assembler.editor.goto_target");
-        add(new EditorSkin.Choice<>(x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, Component.empty(), ids, initial, id ->
-                Component.literal(BlockPainter.findDialog(screen.program(), id).map(Dialog::displayName).orElse(id)), newValue -> {
-            jump.target = newValue;
-            screen.markEdited();
-        }));
-        cursorY += FIELD_H + 2 + GAP;
-        labels.add(new Label(Component.translatable("npc_assembler.editor.goto_help"), x + PAD, cursorY,
-                Theme.get().panelText));
-        cursorY += 12;
+        choice("npc_assembler.editor.goto_target", ids, initial, id ->
+                Component.literal(BlockPainter.findDialog(screen.program(), id).map(Dialog::displayName).orElse(id)),
+                newValue -> jump.target = newValue);
+        label(Component.translatable("npc_assembler.editor.goto_help"));
+    }
+
+    // ---- BlockPanel API implementation ----
+
+    @Override
+    public void space(float guiUnits) {
+        if (folded || guiUnits <= 0.0F) {
+            return;
+        }
+        ImGui.dummy(0.0F, guiUnits * ImGuiScaling.guiPixel());
     }
 
     @Override
-    public Font font() {
-        return screen.font();
+    public boolean category(String key) {
+        pendingExternal = null;
+        row = null;
+        rowPendingCoin = null;
+        rowCoinLine = null;
+        if (hadCategory) {
+            ImGui.dummy(0.0F, 4.0F * ImGuiScaling.guiPixel());
+        }
+        hadCategory = true;
+        ImBoolean open = new ImBoolean(!COLLAPSED.contains(key));
+        boolean expanded = ImGuiWidgets.section(Component.translatable(key), open);
+        if (expanded) {
+            COLLAPSED.remove(key);
+        } else {
+            COLLAPSED.add(key);
+        }
+        folded = !expanded;
+        return expanded;
     }
 
     @Override
-    public int left() {
-        return x + PAD;
-    }
-
-    @Override
-    public int contentWidth() {
-        return width - PAD * 2;
-    }
-
-    @Override
-    public int cursorY() {
-        return cursorY;
-    }
-
-    @Override
-    public void space(int pixels) {
-        cursorY += pixels;
+    public void caption(String key) {
+        if (folded) {
+            return;
+        }
+        Component text = Component.translatable(key);
+        need(Minecraft.getInstance().font.width(text) + PAD * 2);
+        ImGuiText.of(text).withColor(Theme.get().panelText).submit();
     }
 
     @Override
     public void label(Component text) {
-        wrapped(text, Theme.get().panelText);
+        if (folded) {
+            return;
+        }
+        wrappedText(text, Theme.get().panelText);
     }
 
     @Override
     public void warning(Component text) {
-        wrapped(text, Theme.get().colorWarning);
-    }
-
-    private void wrapped(Component text, int color) {
-        need(screen.font().width(text) + PAD * 2); // wraps only past the popup's widest
-        for (FormattedCharSequence line : screen.font().split(text, width - PAD * 2)) {
-            int ly = cursorY;
-            swatch = swatch.andThen(graphics -> graphics.drawString(screen.font(), line, x + PAD, ly, color, false));
-            cursorY += 10;
+        if (folded) {
+            return;
         }
-        cursorY += 2;
+        wrappedText(text, Theme.get().colorWarning);
+    }
+
+    private void wrappedText(Component text, int color) {
+        need(Minecraft.getInstance().font.width(text) + PAD * 2);
+        float avail = Math.max(20.0F, ImGui.getContentRegionAvailX());
+        ImGuiText.of(text).withColor(color).wrapped(avail).submit();
     }
 
     @Override
-    public EditBox textField(String key, String value, int maxLength, Consumer<String> setter) {
-        return field(key, value, maxLength, newValue -> {
-            setter.accept(newValue);
-            screen.markEdited();
-        }).withVariables(VariableCompleter.NAMES);
-    }
-
-    @Override
-    public EditBox displayTextField(String key, String value, int maxLength, Consumer<String> setter) {
-        ExternalSetting<?> external = pendingExternal; // taken by field(): the coin goes at the far right, after the pen
-        EditBox box = field(key, value, maxLength, width - PAD * 2 - 20, newValue -> {
-            setter.accept(newValue);
-            screen.markEdited();
-        }).withVariables(VariableCompleter.NAMES);
-        int penX = x + width - PAD - 16 - (external != null ? ExternalButton.SPACE : 0);
-        // the box's own y is its text's (inset inside the frame): the pen lines up with the frame
-        AbstractWidget pen = add(new EditorSkin.IconButton("pen", penX, box.getY() - (FIELD_H - 8) / 2, 16,
-                Component.translatable("npc_assembler.editor.open_text_editor"), button -> openTextEditor(box.getValue(), maxLength, setter)));
-        if (external != null && filled(external)) {
-            lock(pen);
-        }
-        return box;
-    }
-
-    @Override
-    public EditBox intField(String key, int value, IntConsumer setter) {
-        return field(key, Integer.toString(value), 11, text -> parseInt(text, setter::accept));
-    }
-
-    @Override
-    public EditBox numberField(String key, double value, DoubleConsumer setter) {
-        return field(key, formatSpeed(value), 12, text -> parseFloat(text, setter::accept));
-    }
-
-    private EditorSkin.Field field(String key, String value, int maxLength, Consumer<String> responder) {
-        return field(key, value, maxLength, width - PAD * 2, responder);
-    }
-
-    private EditorSkin.Field field(String key, String value, int maxLength, int width, Consumer<String> responder) {
-        if (key != null) {
-            caption(key);
-        }
+    public void toggle(String key, boolean value, Consumer<Boolean> setter) {
         ExternalSetting<?> external = takeExternal();
-        int[] slot = slot(external, width);
-        // in a row, as tall as the choice buttons next to it
-        int fieldH = row != null ? FIELD_H + 2 : FIELD_H;
-        EditorSkin.Field box = new EditorSkin.Field(screen.font(), slot[0], cursorY, slot[1], fieldH,
-                key != null ? Component.translatable(key) : Component.empty());
-        if (external != null) {
-            externalButton(external, box, fieldH);
+        if (folded) {
+            finishSlot(null);
+            return;
         }
-        box.setMaxLength(maxLength);
-        box.setValue(value);
-        box.setCursorPosition(0);
-        box.setHighlightPos(0);
-        box.setResponder(responder);
-        add(box);
-        endSlot(fieldH + GAP);
-        return box;
-    }
-
-    @Override
-    public void itemField(String key, ItemSpec item) {
-        itemField(key, item, false, true);
-    }
-
-    // An item field that only takes blocks (the Block value block): no amount, and the picker lists only blocks.
-    void blockField(String key, ItemSpec item) {
-        itemField(key, item, true, false);
-    }
-
-    // An item field without the amount (the Item value block: amounts come from Number value blocks).
-    void itemOnlyField(String key, ItemSpec item) {
-        itemField(key, item, false, false);
-    }
-
-    // A widget made read-only: a value block gives its value.
-    private static void lock(AbstractWidget widget) {
-        widget.active = false;
-        if (widget instanceof EditBox box) {
-            box.setEditable(false);
+        float unit = ImGuiScaling.guiPixel();
+        Component text = Component.translatable(key);
+        if (row == null) {
+            need(Minecraft.getInstance().font.width(text) + TOGGLE_ROOM + PAD * 2 + (external != null ? COIN_SPACE : 0));
         }
-        widget.setTooltip(Tooltip.create(Component.translatable("npc_assembler.editor.external_filled")));
-    }
-
-    private static boolean isBlock(String id) {
-        return BlockIcons.isBlock(id);
-    }
-
-    private void itemField(String key, ItemSpec item, boolean blocksOnly, boolean withAmount) {
-        if (key != null) {
-            caption(key);
-        }
-        ExternalSetting<?> external = takeExternal();
-        Font font = screen.font();
-        int countW = withAmount ? 40 : 0;
-        int coinRoom = external != null ? ExternalButton.SPACE : 0;
-        int rowY = cursorY;
-        int fieldX = x + PAD + 22;
-        int fieldW = width - PAD * 2 - 22 - (withAmount ? 4 : 0) - countW - coinRoom;
-        HolderLookup.Provider registries = screen.registries();
-        // a block value holds a block id (water and fire have no item), shown by its item or a stand-in
-        Supplier<ItemStack> icon = blocksOnly ? () -> BlockIcons.icon(item.id) : () -> item.stack(registries);
-        ItemStack[] shown = {icon.get()};
-        EditorSkin.Field box = new EditorSkin.Field(font, fieldX, rowY, fieldW, FIELD_H, Component.translatable("npc_assembler.editor.item_id"));
-        box.setMaxLength(100);
-        box.setValue(item.id);
-        box.setCursorPosition(0);
-        box.setHighlightPos(0);
-        Runnable recolor = () -> {
-            Theme theme = Theme.get();
-            String typed = box.getValue().trim();
-            boolean valid = blocksOnly ? isBlock(typed) : Trade.item(typed).isPresent();
-            if (!valid) {
-                box.setTextColor(theme.colorWarning);
-            } else if (item.data != null) {
-                box.setTextColor(theme.fieldTextCustom);
+        float slotW = beginSlot(external);
+        boolean locked = external != null && filled(external);
+        ImGui.pushID(nextId("toggle"));
+        if (locked) {
+            lockedToggle(text, value, slotW);
+        } else {
+            ImBoolean state = new ImBoolean(value);
+            // constrain width when an external coin sits beside the toggle
+            if (external != null || row != null) {
+                ImGui.beginGroup();
+                ImGui.pushItemWidth(slotW);
+            }
+            if (slotW < ImGui.getContentRegionAvailX() - 1.0F) {
+                // draw toggle inside a fixed-width childless block by clamping content region via dummy?
+                // Use a tiny invisible sub-group: ImGuiWidgets.toggle uses getContentRegionAvailX(), so use a borderless child!
+                ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
+                ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0.0F, 0.0F);
+                if (ImGui.beginChild("##trow_" + seq, slotW, 14.0F * unit, false,
+                        ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)) {
+                    if (ImGuiWidgets.toggle(text, state)) {
+                        setter.accept(state.get());
+                        screen.markEdited(null);
+                    }
+                }
+                ImGui.endChild();
+                ImGui.popStyleVar();
+                ImGui.popStyleColor();
             } else {
-                box.setTextColor(theme.fieldText);
+                if (ImGuiWidgets.toggle(text, state)) {
+                    setter.accept(state.get());
+                    screen.markEdited(null);
+                }
             }
-        };
-        recolor.run();
-        box.setResponder(newValue -> {
-            // a Block value only ever holds a block: other ids are shown in red and not kept
-            if (!blocksOnly || isBlock(newValue.trim())) {
-                item.setId(newValue.trim());
-                shown[0] = icon.get();
-                screen.markEdited();
+            if (external != null || row != null) {
+                ImGui.popItemWidth();
+                ImGui.endGroup();
             }
-            recolor.run();
-        });
-        add(box);
-        EditBox amount = null;
-        if (withAmount) {
-            amount = new EditorSkin.Field(font, x + width - PAD - countW - coinRoom, rowY, countW, FIELD_H,
-                    Component.translatable("npc_assembler.editor.trade_count_field"));
-            amount.setMaxLength(4);
-            amount.setValue(Integer.toString(item.count));
-            amount.setResponder(text -> parseInt(text, newValue -> item.count = ItemSpec.clampCount(newValue)));
-            add(amount);
         }
-        EditorSkin.ItemSlot slot = add(new EditorSkin.ItemSlot(x + PAD, rowY - 1, Component.translatable("npc_assembler.editor.trade_pick"),
-                () -> shown[0].isEmpty() && !item.id.isBlank() ? new ItemStack(Items.BARRIER) : shown[0],
-                () -> pickItem(blocksOnly, picked -> {
-                    screen.pushUndo();
-                    if (blocksOnly) {
-                        Block block = ItemPickerScreen.lastPickedBlock;
-                        if (block != null) {
-                            item.data = null;
-                            item.setId(BlockIcons.id(block));
-                        }
-                        screen.markEdited();
-                        return;
-                    }
-                    boolean fromInventory = ItemPickerScreen.lastPickFromInventory;
-                    item.data = null;
-                    item.setId(ItemData.itemId(picked));
-                    if (ItemData.isCustom(picked)) {
-                        item.data = ItemData.save(picked.copyWithCount(1), registries).orElse(null);
-                    }
-                    if (fromInventory && withAmount) {
-                        item.count = ItemSpec.clampCount(picked.getCount());
-                    }
-                    screen.markEdited();
-                })));
-        if (external != null) {
-            externalButton(external, box, FIELD_H);
-            if (filled(external)) {
-                lock(slot);
-            }
-            // the amount comes from a Number value block in the hole after the item's, on the same block line
-            for (ExternalSetting<?> other : ((Program) target).externalSettings()) {
-                if (amount != null && other != external && other.line().equals(external.line()) && filled(other)) {
-                    lock(amount);
+        ImGui.popID();
+        finishSlot(external);
+    }
+
+    @Override
+    public void external(String key) {
+        pendingExternal = null;
+        if (target instanceof Program block) {
+            for (ExternalSetting<?> setting : block.externalSettings()) {
+                if (setting.key().equals(key)) {
+                    pendingExternal = setting;
+                    break;
                 }
             }
         }
-        cursorY += FIELD_H + 2 + GAP;
     }
 
     @Override
-    public <T> EditorSkin.Choice<T> choice(String key, List<T> values, T text, Function<T, Component> name,
-                                           Consumer<T> setter) {
+    public void row(float... widths) {
+        row = widths.length > 1 ? widths.clone() : null;
+        rowIndex = 0;
+        rowHasCoin = false;
+        rowPendingCoin = null;
+        rowCoinLine = null;
+    }
+
+    @Override
+    public void textField(@Nullable String key, String value, int maxLength, Consumer<String> setter) {
+        textFieldWithHint(key, value, "", maxLength, (newVal, id) -> {
+            setter.accept(newVal);
+            screen.markEdited(id);
+        });
+    }
+
+    private void plainText(String key, String value, int maxLength, Consumer<String> setter) {
+        textField(key, value, maxLength, setter);
+    }
+
+    @Override
+    public void displayTextField(@Nullable String key, String value, int maxLength, Consumer<String> setter) {
+        ExternalSetting<?> external = takeExternal();
+        if (folded) {
+            finishSlot(null);
+            return;
+        }
         if (key != null) {
             caption(key);
         }
+        float unit = ImGuiScaling.guiPixel();
+        float avail = ImGui.getContentRegionAvailX();
+        float coinRoom = external != null ? COIN_SPACE * unit : 0.0F;
+        float penRoom = 20.0F * unit;
+        float fieldW = Math.max(24.0F * unit, avail - penRoom - coinRoom);
+        boolean locked = external != null && filled(external);
+        String id = nextId("dtext");
+        if (locked) {
+            lockedTextField(id, value, fieldW);
+        } else {
+            ImString buf = buffer(id, value, maxLength);
+            ImGui.setNextItemWidth(fieldW);
+            boolean changed = ImGuiWidgets.textField("##" + id, buf);
+            trackActive(id);
+            if (changed) {
+                setter.accept(clampLength(buf, maxLength));
+                screen.markEdited(id);
+            }
+        }
+        ImGui.sameLine(0.0F, 4.0F * unit);
+        if (smallIcon(ImGuiIcon.PEN, "npc_assembler.editor.open_text_editor", !locked)) {
+            openTextEditor(value, maxLength, newText -> {
+                setter.accept(newText);
+                screen.markEdited(null);
+                resetBuffers();
+            });
+        }
+        if (locked && ImGui.isItemHovered()) {
+            ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+        }
+        if (external != null) {
+            ImGui.sameLine(0.0F, 4.0F * unit);
+            drawExternalCoin(external, FIELD_H * unit);
+        }
+    }
+
+    @Override
+    public void intField(@Nullable String key, int value, IntConsumer setter) {
+        textFieldWithHint(key, Integer.toString(value), "", 11, (text, id) -> parseInt(text, id, setter::accept));
+    }
+
+    @Override
+    public void numberField(@Nullable String key, double value, DoubleConsumer setter) {
+        textFieldWithHint(key, formatSpeed(value), "", 12, (text, id) -> parseFloat(text, id, setter::accept));
+    }
+
+    private void textFieldWithHint(@Nullable String key, String value, String hint, int maxLength,
+                                   BiConsumer<String, String> onChange) {
         ExternalSetting<?> external = takeExternal();
+        if (folded) {
+            finishSlot(null);
+            return;
+        }
+        if (key != null) {
+            caption(key);
+        }
+        float slotW = beginSlot(external);
+        boolean locked = external != null && filled(external);
+        String id = nextId("fld");
+        if (locked) {
+            lockedTextField(id, value, slotW);
+        } else {
+            ImString buf = buffer(id, value, maxLength);
+            ImGui.setNextItemWidth(slotW);
+            boolean changed = ImGuiWidgets.textField("##" + id, hint, buf);
+            trackActive(id);
+            if (changed) {
+                onChange.accept(clampLength(buf, maxLength), id);
+            }
+        }
+        finishSlot(external);
+    }
+
+    @Override
+    public void itemField(@Nullable String key, ItemSpec item) {
+        itemField(key, item, false, true);
+    }
+
+    void blockField(@Nullable String key, ItemSpec item) {
+        itemField(key, item, true, false);
+    }
+
+    void itemOnlyField(@Nullable String key, ItemSpec item) {
+        itemField(key, item, false, false);
+    }
+
+    private void itemField(@Nullable String key, ItemSpec item, boolean blocksOnly, boolean withAmount) {
+        ExternalSetting<?> external = takeExternal();
+        if (folded) {
+            return;
+        }
+        if (key != null) {
+            caption(key);
+        }
+        float unit = ImGuiScaling.guiPixel();
+        Theme theme = Theme.get();
+        HolderLookup.Provider registries = screen.registries();
+        ItemStack shown = blocksOnly ? BlockIcons.icon(item.id) : item.stack(registries);
+        ItemStack display = shown.isEmpty() && !item.id.isBlank() ? new ItemStack(Items.BARRIER) : shown;
+
+        boolean itemLocked = external != null && filled(external);
+        boolean countLocked = false;
+        if (external != null && withAmount && target instanceof Program block) {
+            for (ExternalSetting<?> other : block.externalSettings()) {
+                if (other != external && other.line().equals(external.line()) && filled(other)) {
+                    countLocked = true;
+                    break;
+                }
+            }
+        }
+
+        float avail = ImGui.getContentRegionAvailX();
+        float slotSize = 18.0F * unit;
+        float countW = withAmount ? 40.0F * unit : 0.0F;
+        float coinRoom = external != null ? COIN_SPACE * unit : 0.0F;
+        float fieldW = Math.max(24.0F * unit, avail - slotSize - 4.0F * unit - (withAmount ? countW + 4.0F * unit : 0.0F) - coinRoom);
+
+        String slotId = nextId("item_slot");
+        if (itemLocked) {
+            lockedItemSlot(slotId, display);
+        } else if (ImGuiWidgets.itemSlot(slotId, display)) {
+            pickItem(blocksOnly, picked -> {
+                screen.pushUndo();
+                if (blocksOnly) {
+                    Block block = ItemPickerScreen.lastPickedBlock;
+                    if (block != null) {
+                        item.data = null;
+                        item.setId(BlockIcons.id(block));
+                    }
+                    screen.markEdited(null);
+                    resetBuffers();
+                    return;
+                }
+                boolean fromInventory = ItemPickerScreen.lastPickFromInventory;
+                item.data = null;
+                item.setId(ItemData.itemId(picked));
+                if (ItemData.isCustom(picked)) {
+                    item.data = ItemData.save(picked.copyWithCount(1), registries).orElse(null);
+                }
+                if (fromInventory && withAmount) {
+                    item.count = ItemSpec.clampCount(picked.getCount());
+                }
+                screen.markEdited(null);
+                resetBuffers();
+            });
+        }
+        if (!itemLocked && ImGui.isItemHovered() && display.isEmpty()) {
+            ImGuiWidgets.tooltip(Component.translatable("npc_assembler.editor.trade_pick"));
+        }
+
+        ImGui.sameLine(0.0F, 4.0F * unit);
+        String idKey = nextId("item_id");
+        if (itemLocked) {
+            lockedTextField(idKey, item.id, fieldW);
+        } else {
+            ImString buf = buffer(idKey, item.id, 100);
+            String typed = buf.get().trim();
+            boolean valid = blocksOnly ? BlockIcons.isBlock(typed) : Trade.item(typed).isPresent();
+            int color = !valid ? theme.colorWarning : item.data != null ? theme.fieldTextCustom : theme.fieldText;
+            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            ImGui.setNextItemWidth(fieldW);
+            boolean changed = ImGuiWidgets.textField("##" + idKey, buf);
+            ImGui.popStyleColor();
+            trackActive(idKey);
+            if (changed) {
+                String clean = clampLength(buf, 100).trim();
+                if (!blocksOnly || BlockIcons.isBlock(clean)) {
+                    item.setId(clean);
+                    screen.markEdited(idKey);
+                }
+            }
+        }
+
+        if (withAmount) {
+            ImGui.sameLine(0.0F, 4.0F * unit);
+            String cntKey = nextId("item_cnt");
+            if (countLocked) {
+                lockedTextField(cntKey, Integer.toString(item.count), countW);
+            } else {
+                ImString amtBuf = buffer(cntKey, Integer.toString(item.count), 4);
+                ImGui.setNextItemWidth(countW);
+                boolean changed = ImGuiWidgets.textField("##" + cntKey, amtBuf);
+                trackActive(cntKey);
+                if (changed) {
+                    parseInt(amtBuf.get(), cntKey, newValue -> item.count = ItemSpec.clampCount(newValue));
+                }
+            }
+        }
+
+        if (external != null) {
+            ImGui.sameLine(0.0F, 4.0F * unit);
+            drawExternalCoin(external, FIELD_H * unit);
+        }
+    }
+
+    @Override
+    public <T> void choice(@Nullable String key, List<T> values, T current, Function<T, Component> name, Consumer<T> setter) {
+        ExternalSetting<?> external = takeExternal();
+        if (folded || values.isEmpty()) {
+            finishSlot(null);
+            return;
+        }
+        if (key != null) {
+            caption(key);
+        }
         if (row == null) {
-            // the longest option, with the button's text margins
+            Font font = Minecraft.getInstance().font;
             int longest = 0;
             for (T value : values) {
-                longest = Math.max(longest, screen.font().width(name.apply(value)));
+                longest = Math.max(longest, font.width(name.apply(value)));
             }
-            need(longest + CHOICE_TEXT_MARGIN + PAD * 2 + (external != null ? ExternalButton.SPACE : 0));
+            need(longest + CHOICE_TEXT_MARGIN + PAD * 2 + (external != null ? COIN_SPACE : 0));
         }
-        int[] slot = slot(external, width - PAD * 2);
-        EditorSkin.Choice<T> button = add(new EditorSkin.Choice<>(slot[0], cursorY, slot[1], FIELD_H + 2, Component.empty(),
-                values, text, name, newValue -> {
-            setter.accept(newValue);
-            screen.markEdited();
-        }));
-        if (external != null) {
-            externalButton(external, button, FIELD_H + 2);
+        submitChoiceButton(Component.empty(), values, current, name, setter, external);
+    }
+
+    private <T> void labeledChoice(String labelKey, List<T> values, T current, Function<T, Component> name, Consumer<T> setter) {
+        if (folded || values.isEmpty()) {
+            return;
         }
-        endSlot(FIELD_H + 2 + GAP);
-        return button;
+        submitChoiceButton(Component.translatable(labelKey), values, current, name, setter, null);
+    }
+
+    private <T> void submitChoiceButton(Component prefix, List<T> values, T current, Function<T, Component> name,
+                                        Consumer<T> setter, @Nullable ExternalSetting<?> external) {
+        float unit = ImGuiScaling.guiPixel();
+        float slotW = beginSlot(external);
+        boolean locked = external != null && filled(external);
+        int idx = Math.max(0, values.indexOf(current));
+        Component shown = prefix.getString().isEmpty()
+                ? name.apply(values.get(idx))
+                : Component.empty().append(prefix).append(": ").append(name.apply(values.get(idx)));
+        String id = nextId("choice");
+        if (locked) {
+            ImGui.beginDisabled();
+        }
+        if (ImGuiButton.of(shown).withSize(slotW, FIELD_H * unit).withId(id).submit() && !locked) {
+            int step = ImGui.getIO().getKeyShift() ? -1 : 1;
+            int next = Math.floorMod(idx + step, values.size());
+            setter.accept(values.get(next));
+            screen.markEdited(null);
+        }
+        if (locked) {
+            ImGui.endDisabled();
+            if (ImGui.isItemHovered()) {
+                ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+            }
+        }
+        finishSlot(external);
     }
 
     @Override
-    public Button button(Component text, Runnable action) {
-        Button button = add(new EditorSkin.SkinnedButton("button", x + PAD, cursorY, width - PAD * 2, FIELD_H + 2, text, pressed -> action.run()));
-        cursorY += FIELD_H + 2 + GAP;
-        return button;
+    public boolean button(Component text, Runnable action) {
+        if (folded) {
+            return false;
+        }
+        if (ImGuiButton.of(text).filled().withId(nextId("btn")).submit()) {
+            action.run();
+            return true;
+        }
+        return false;
     }
 
     @Override
-    public <W extends AbstractWidget> W widget(W widget, int height) {
-        add(widget);
-        cursorY += height;
-        return widget;
-    }
-
-    @Override
-    public void draw(Consumer<GuiGraphics> drawer) {
-        swatch = swatch.andThen(drawer);
+    public void custom(Runnable render) {
+        if (!folded) {
+            render.run();
+        }
     }
 
     @Override
@@ -1610,12 +1920,12 @@ public final class Inspector implements BlockPanel {
 
     @Override
     public void changed() {
-        screen.markEdited();
+        screen.markEdited(null);
     }
 
     @Override
     public void rebuild() {
-        screen.rebuildInspector();
+        resetBuffers();
     }
 
     @Override
@@ -1638,85 +1948,233 @@ public final class Inspector implements BlockPanel {
         screen.openParticlePicker(onPick);
     }
 
-    private void label(Component text, int color) {
-        labels.add(new Label(text, x + PAD, cursorY, color));
-        cursorY += 12;
-    }
+    // ---- Row & external slot layout helpers ----
 
-    @Override
-    public void toggle(String key, boolean text, Consumer<Boolean> setter) {
-        ExternalSetting<?> external = takeExternal();
+    private float beginSlot(@Nullable ExternalSetting<?> external) {
+        float unit = ImGuiScaling.guiPixel();
         if (row == null) {
-            need(screen.font().width(Component.translatable(key)) + TOGGLE_ROOM + PAD * 2 + (external != null ? ExternalButton.SPACE : 0));
-        }
-        int[] slot = slot(external, width - PAD * 2);
-        EditorSkin.Toggle toggle = add(new EditorSkin.Toggle(slot[0], cursorY, slot[1], Component.translatable(key), text, newValue -> {
-            setter.accept(newValue);
-            screen.markEdited();
-        }));
-        if (external != null) {
-            externalButton(external, toggle, EditorSkin.Toggle.HEIGHT);
-        }
-        endSlot(EditorSkin.Toggle.HEIGHT + 2);
-    }
-
-    @Override
-    public void external(String key) {
-        pendingExternal = null;
-        if (target instanceof Program block) {
-            for (ExternalSetting<?> setting : block.externalSettings()) {
-                if (setting.key().equals(key)) {
-                    pendingExternal = setting;
-                }
-            }
-        }
-    }
-
-    @Override
-    public void row(float... widths) {
-        row = widths.length > 1 ? widths.clone() : null;
-        rowIndex = 0;
-        rowHeight = 0;
-        rowCoinLine = null;
-    }
-
-    // {x, width} of the next setting widget: the whole width (minus the coin's room when it has one), or its part of a row.
-    private int[] slot(ExternalSetting<?> external, int width) {
-        if (row == null) {
-            return new int[]{x + PAD, width - (external != null ? ExternalButton.SPACE : 0)};
+            float avail = ImGui.getContentRegionAvailX();
+            return Math.max(20.0F * unit, avail - (external != null ? COIN_SPACE * unit : 0.0F));
         }
         if (rowIndex == 0) {
-            rowX = x + PAD;
-            rowCoin = external != null;
-        }
-        int gaps = GAP * (row.length - 1);
-        int room = this.width - PAD * 2 - (rowCoin ? ExternalButton.SPACE : 0) - gaps;
-        int w;
-        if (rowIndex == row.length - 1) {
-            w = x + PAD + room + gaps - rowX; // the last one takes what is left
+            rowAvailWidth = ImGui.getContentRegionAvailX();
+            rowHasCoin = external != null;
+            rowPendingCoin = null;
+            rowCoinLine = null;
         } else {
-            float total = 0;
-            for (float part : row) {
-                total += part;
-            }
-            w = Math.round(room * row[rowIndex] / total);
+            ImGui.sameLine(0.0F, GAP * unit);
         }
-        int[] result = {rowX, w};
-        rowX += w + GAP;
-        return result;
+        if (external != null && !external.line().equals(rowCoinLine)) {
+            rowCoinLine = external.line();
+            rowPendingCoin = external;
+        }
+        float gaps = GAP * unit * (row.length - 1);
+        float room = Math.max(20.0F * unit, rowAvailWidth - (rowHasCoin ? COIN_SPACE * unit : 0.0F) - gaps);
+        float total = 0.0F;
+        for (float part : row) {
+            total += part;
+        }
+        return Math.max(16.0F * unit, room * row[rowIndex] / total);
     }
 
-    // Moves down after a setting widget: at once, or after the last widget of a row (by the tallest).
-    private void endSlot(int height) {
+    private void finishSlot(@Nullable ExternalSetting<?> external) {
+        float unit = ImGuiScaling.guiPixel();
         if (row == null) {
-            cursorY += height;
+            if (external != null) {
+                ImGui.sameLine(0.0F, 4.0F * unit);
+                drawExternalCoin(external, FIELD_H * unit);
+            }
             return;
         }
-        rowHeight = Math.max(rowHeight, height);
         rowIndex++;
         if (rowIndex >= row.length) {
+            if (rowPendingCoin != null) {
+                ImGui.sameLine(0.0F, 4.0F * unit);
+                drawExternalCoin(rowPendingCoin, FIELD_H * unit);
+            }
             row = null;
-            cursorY += rowHeight;
+            rowPendingCoin = null;
+            rowCoinLine = null;
+        }
+    }
+
+    private @Nullable ExternalSetting<?> takeExternal() {
+        ExternalSetting<?> setting = pendingExternal;
+        pendingExternal = null;
+        return setting;
+    }
+
+    private boolean filled(ExternalSetting<?> setting) {
+        return target instanceof Program block && block.input(setting.key()) != null;
+    }
+
+    private void drawExternalCoin(ExternalSetting<?> setting, float rowHeightPx) {
+        if (!(target instanceof Program block)) {
+            return;
+        }
+        float unit = ImGuiScaling.guiPixel();
+        boolean external = block.isExternal(setting.key());
+        float cw = COIN_W * unit;
+        float ch = COIN_H * unit;
+        float yOffset = Math.max(0.0F, (rowHeightPx - ch) * 0.5F);
+        float cx = ImGui.getCursorScreenPosX();
+        float cy = ImGui.getCursorScreenPosY() + yOffset;
+        ImGui.setCursorPosY(ImGui.getCursorPosY() + yOffset);
+        boolean clicked = ImGui.invisibleButton("##coin_" + setting.key() + "_" + (seq++), cw, ch);
+        boolean hovered = ImGui.isItemHovered();
+        if (ImGui.isItemVisible()) {
+            ResourceLocation tex = external ? NpcImGui.TEX_EXTERNAL_ON : NpcImGui.TEX_EXTERNAL_OFF;
+            NpcImGui.drawShadowed(ImGui.getWindowDrawList(), ImGuiSprite.ofTexture(tex), cx, cy, cw, ch);
+        }
+        if (hovered) {
+            ImGuiWidgets.tooltip(Component.translatable(
+                    external ? "npc_assembler.editor.external_on" : "npc_assembler.editor.external_off"));
+        }
+        if (clicked) {
+            List<String> keys = new ArrayList<>();
+            for (ExternalSetting<?> other : block.externalSettings()) {
+                if (other.line().equals(setting.line())) {
+                    keys.add(other.key());
+                }
+            }
+            screen.setExternal(block, keys, !external);
+        }
+    }
+
+    // ---- Locked-widget read-only rendering ----
+
+    private void lockedTextField(String id, String value, float widthPx) {
+        float unit = ImGuiScaling.guiPixel();
+        float h = FIELD_H * unit;
+        float x0 = ImGui.getCursorScreenPosX();
+        float y0 = ImGui.getCursorScreenPosY();
+        ImGui.invisibleButton("##locked_" + id, widthPx, h);
+        if (ImGui.isItemVisible()) {
+            ImDrawList dl = ImGui.getWindowDrawList();
+            ImGuiSprite.ofTexture(NpcImGui.TEX_TEXT_FIELD).withAlpha(0.55F).draw(dl, x0, y0, widthPx, h);
+            if (!value.isEmpty()) {
+                dl.pushClipRect(x0 + 3.0F * unit, y0, x0 + widthPx - 3.0F * unit, y0 + h, true);
+                ImGuiText.of(Component.literal(value))
+                        .withColor(Theme.get().fieldText)
+                        .withAlpha(0.55F)
+                        .draw(dl, x0 + 4.0F * unit, y0 + (h - 9.0F * unit) * 0.5F);
+                dl.popClipRect();
+            }
+        }
+        if (ImGui.isItemHovered()) {
+            ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+        }
+    }
+
+    private void lockedToggle(Component label, boolean value, float widthPx) {
+        float unit = ImGuiScaling.guiPixel();
+        float h = 14.0F * unit;
+        float x0 = ImGui.getCursorScreenPosX();
+        float y0 = ImGui.getCursorScreenPosY();
+        ImGui.invisibleButton("##locked_t_" + (seq++), widthPx, h);
+        if (ImGui.isItemVisible()) {
+            ImDrawList dl = ImGui.getWindowDrawList();
+            ImGuiText.of(label).withColor(Theme.get().panelText).withAlpha(0.55F)
+                    .draw(dl, x0, y0 + (h - 9.0F * unit) * 0.5F);
+            ResourceLocation tex = value
+                    ? NpcAssembler.id("textures/gui/editor/ui/toggle_on.png")
+                    : NpcAssembler.id("textures/gui/editor/ui/toggle_off.png");
+            float tw = 22.0F * unit;
+            float th = 12.0F * unit;
+            ImGuiSprite.ofTexture(tex).withAlpha(0.55F).draw(dl, x0 + widthPx - tw, y0 + (h - th) * 0.5F, tw, th);
+        }
+        if (ImGui.isItemHovered()) {
+            ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+        }
+    }
+
+    private void lockedItemSlot(String id, ItemStack stack) {
+        float unit = ImGuiScaling.guiPixel();
+        float size = 18.0F * unit;
+        float x0 = ImGui.getCursorScreenPosX();
+        float y0 = ImGui.getCursorScreenPosY();
+        ImGui.invisibleButton("##locked_slot_" + id, size, size);
+        if (ImGui.isItemVisible()) {
+            ImDrawList dl = ImGui.getWindowDrawList();
+            ImGuiSprite.ofTexture(NpcImGui.TEX_ITEM_SLOT).withAlpha(0.55F).draw(dl, x0, y0, size, size);
+            if (!stack.isEmpty()) {
+                ImGuiItems.draw(dl, stack, x0 + unit, y0 + unit, 16.0F * unit);
+            }
+        }
+        if (ImGui.isItemHovered()) {
+            ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
+        }
+    }
+
+    private boolean smallIcon(ImGuiIcon icon, String tooltipKey, boolean enabled) {
+        Component tooltip = Component.translatable(tooltipKey);
+        if (enabled) {
+            return ImGuiWidgets.iconButton(icon, tooltip);
+        }
+        float unit = ImGuiScaling.guiPixel();
+        float size = 16.0F * unit;
+        float x0 = ImGui.getCursorScreenPosX();
+        float y0 = ImGui.getCursorScreenPosY();
+        ImGui.invisibleButton("##dis_icon_" + (seq++), size, size);
+        if (ImGui.isItemVisible()) {
+            ImGuiSprite.of(icon.sprite()).withColor(0xA0A0A0).withAlpha(0.5F)
+                    .draw(ImGui.getWindowDrawList(), x0, y0, size, size);
+        }
+        if (ImGui.isItemHovered()) {
+            ImGuiWidgets.tooltip(tooltip);
+        }
+        return false;
+    }
+
+    // ---- Field buffer & parsing helpers ----
+
+    private String nextId(String prefix) {
+        return prefix + "_" + (seq++);
+    }
+
+    private ImString buffer(String id, String modelValue, int maxLength) {
+        ImString buf = textBuffers.get(id);
+        if (buf == null) {
+            buf = new ImString(modelValue, Math.max(maxLength + 1, 64));
+            textBuffers.put(id, buf);
+        } else if (!id.equals(activeFieldId) && !buf.get().equals(modelValue)) {
+            buf.set(modelValue);
+        }
+        return buf;
+    }
+
+    private void trackActive(String id) {
+        if (ImGui.isItemActive()) {
+            activeFieldId = id;
+        } else if (id.equals(activeFieldId)) {
+            activeFieldId = null;
+        }
+    }
+
+    private static String clampLength(ImString buf, int maxLength) {
+        String text = buf.get();
+        if (text.length() > maxLength) {
+            text = text.substring(0, maxLength);
+            buf.set(text);
+        }
+        return text;
+    }
+
+    private void parseInt(String text, String fieldId, Consumer<Integer> setter) {
+        try {
+            setter.accept(Integer.parseInt(text.trim()));
+            screen.markEdited(fieldId);
+        } catch (NumberFormatException ignored) {
+            // wait for a valid number
+        }
+    }
+
+    private void parseFloat(String text, String fieldId, Consumer<Float> setter) {
+        try {
+            setter.accept(Float.parseFloat(text.trim().replace(',', '.')));
+            screen.markEdited(fieldId);
+        } catch (NumberFormatException ignored) {
+            // wait for a valid number
         }
     }
 
@@ -1728,164 +2186,8 @@ public final class Inspector implements BlockPanel {
         }
     }
 
-    // Whether a value block fills the setting's hole (its widgets are then locked).
-    private boolean filled(ExternalSetting<?> setting) {
-        return target instanceof Program block && block.input(setting.key()) != null;
-    }
-
-    private ExternalSetting<?> takeExternal() {
-        ExternalSetting<?> setting = pendingExternal;
-        pendingExternal = null;
-        return setting;
-    }
-
-    // The coin at the right of a setting's widget (rowHeight tall). While a value block fills the setting's
-    // hole, the widget is locked: the value comes from the block in the hole.
-    private void externalButton(ExternalSetting<?> setting, AbstractWidget widget, int rowHeight) {
-        externalButton(setting, widget, rowHeight, x + width - PAD - ExternalButton.WIDTH);
-    }
-
-    // A coin alone at (coinX, coinY): toggles every setting on the setting's block line.
-    private void externalCoin(ExternalSetting<?> setting, int coinX, int coinY) {
-        Program block = (Program) target;
-        boolean external = block.isExternal(setting.key());
-        List<String> keys = new ArrayList<>();
-        for (ExternalSetting<?> other : block.externalSettings()) {
-            if (other.line().equals(setting.line())) {
-                keys.add(other.key());
-            }
-        }
-        add(new ExternalButton(coinX, coinY, external, button -> screen.setExternal(block, keys, !external)));
-    }
-
-    private void externalButton(ExternalSetting<?> setting, AbstractWidget widget, int rowHeight, int coinX) {
-        Program block = (Program) target;
-        // one coin per block line: settings sharing a line (e.g. a time and its unit) turn external together
-        boolean coin = row == null || !setting.line().equals(rowCoinLine);
-        if (row != null) {
-            rowCoinLine = setting.line();
-        }
-        if (coin) {
-            externalCoin(setting, coinX, cursorY + (rowHeight - ExternalButton.HEIGHT) / 2);
-        }
-        if (block.input(setting.key()) != null) {
-            widget.active = false;
-            if (widget instanceof EditBox box) {
-                box.setEditable(false);
-            }
-            widget.setTooltip(Tooltip.create(
-                    Component.translatable("npc_assembler.editor.external_filled")));
-        }
-    }
-
-    @Override
-    public void category(String key) {
-        endCategory();
-        if (cursorY != contentTop) {
-            cursorY += 4 + CATEGORY_MARGIN;
-        }
-        Component text = Component.translatable(key).withStyle(ChatFormatting.BOLD);
-        int ty = cursorY;
-        boolean collapsed = COLLAPSED.contains(key);
-        // the arrow and the whole title row fold the category's content away
-        add(new EditorSkin.FoldButton(x + PAD, ty - 1, width - PAD * 2, 10, text, EditorSkin.FoldArrow.of(collapsed), button -> {
-            if (!COLLAPSED.remove(key)) {
-                COLLAPSED.add(key);
-            }
-            screen.rebuildInspector();
-        }));
-        int textX = x + PAD + EditorSkin.FoldButton.ARROW_SIZE + 3;
-        labels.add(new Label(text, textX, ty, Theme.get().panelText));
-        int lineX = textX + screen.font().width(text) + 4;
-        swatch = swatch.andThen(graphics -> graphics.fill(lineX, ty + 4, x + width - PAD, ty + 5, Theme.get().panelText));
-        cursorY += 14;
-        if (collapsed) {
-            // until the next category, add() ignores widgets and endCategory takes back the labels
-            foldedFrom = cursorY;
-            foldedLabels = labels.size();
-            foldedSwatch = swatch;
-        }
-    }
-
-    // Drops the content of a folded category, once the builder has moved past it.
-    private void endCategory() {
-        if (foldedFrom < 0) {
-            return;
-        }
-        while (labels.size() > foldedLabels) {
-            labels.remove(labels.size() - 1);
-        }
-        swatch = foldedSwatch;
-        cursorY = foldedFrom;
-        foldedFrom = -1;
-    }
-
-    @Override
-    public void caption(String key) {
-        need(screen.font().width(Component.translatable(key)) + PAD * 2);
-        labels.add(new Label(Component.translatable(key), x + PAD, cursorY, Theme.get().panelText));
-        cursorY += 11;
-    }
-
-    private void text(String key, String text, int max, Consumer<String> setter) {
-        caption(key);
-        EditBox box = new EditorSkin.Field(screen.font(), x + PAD, cursorY, width - PAD * 2, FIELD_H, Component.translatable(key));
-        box.setMaxLength(max);
-        box.setValue(text);
-        box.setResponder(newValue -> {
-            setter.accept(newValue);
-            screen.markEdited();
-        });
-        add(box);
-        cursorY += FIELD_H + GAP;
-    }
-
-    private void number(String key, int value, Consumer<Integer> setter) {
-        caption(key);
-        EditBox box = new EditorSkin.Field(screen.font(), x + PAD, cursorY, width - PAD * 2, FIELD_H, Component.translatable(key));
-        box.setMaxLength(6);
-        box.setValue(Integer.toString(value));
-        box.setResponder(text -> parseInt(text, setter));
-        add(box);
-        cursorY += FIELD_H + GAP;
-    }
-
-    private void parseInt(String text, Consumer<Integer> setter) {
-        try {
-            setter.accept(Integer.parseInt(text.trim()));
-            screen.markEdited();
-        } catch (NumberFormatException ignored) {
-            // wait for a valid number
-        }
-    }
-
-    private Button small(int bx, String icon, String nameKey, boolean active, Runnable action) {
-        Button button = new EditorSkin.IconButton(icon, bx, cursorY, 16, Component.translatable(nameKey), text -> {
-            action.run();
-            screen.markEdited();
-            screen.rebuildInspector();
-        });
-        button.active = active;
-        return button;
-    }
-
-    private Button pen(int bx, Supplier<String> text, int characterLimit, Consumer<String> onSave) {
-        return new EditorSkin.IconButton("pen", bx, cursorY, 16, Component.translatable("npc_assembler.editor.open_text_editor"),
-                button -> openTextEditor(text.get(), characterLimit, onSave));
-    }
-
     private void openTextEditor(String text, int characterLimit, Consumer<String> onSave) {
-        Minecraft.getInstance().setScreen(new TextEditorScreen(screen, text, characterLimit, onSave));
-    }
-
-    <W extends AbstractWidget> W add(W widget) {
-        if (foldedFrom >= 0) {
-            return widget; // inside a folded category
-        }
-
-        widgets.add(widget);
-        screen.addPanelWidget(widget);
-        return widget;
+        screen.defer(() -> Minecraft.getInstance().setScreen(new TextEditorScreen(screen, text, characterLimit, onSave)));
     }
 
     private static int clamp(int value, int min, int max) {

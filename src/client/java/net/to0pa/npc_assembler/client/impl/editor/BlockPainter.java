@@ -1,37 +1,46 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.macuguita.mod_assembler.client.api.ImGuiScaling;
+import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
+import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
+import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import com.macuguita.mod_assembler.client.api.render.ImGuiTexture;
+import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
+import com.mojang.blaze3d.platform.NativeImage;
+import imgui.ImDrawList;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
-import net.to0pa.npc_assembler.impl.block.SetVariable;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.api.value.ValueType;
-import net.to0pa.npc_assembler.impl.block.InlineValue;
-import net.to0pa.npc_assembler.impl.block.NotValue;
-import net.to0pa.npc_assembler.impl.block.SlotValue;
-import net.to0pa.npc_assembler.impl.block.BlockValue;
-import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.client.api.BlockEditor;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
-import net.to0pa.npc_assembler.client.impl.GuiUtil;
-import net.to0pa.npc_assembler.client.impl.Slice;
 import net.to0pa.npc_assembler.client.impl.SelectedTextures;
+import net.to0pa.npc_assembler.impl.block.BlockValue;
 import net.to0pa.npc_assembler.impl.block.Dialog;
+import net.to0pa.npc_assembler.impl.block.InlineValue;
+import net.to0pa.npc_assembler.impl.block.NotValue;
+import net.to0pa.npc_assembler.impl.block.SetVariable;
+import net.to0pa.npc_assembler.impl.block.SlotValue;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -39,8 +48,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-// Draws editor blocks. Blocks are drawn top to bottom, so a block's top hole shows the bump of the
-// block above. Every skin is cut per its .png.mcmeta (see Slice).
+// Draws editor blocks onto an ImGui draw list. Blocks are drawn top to bottom, so a block's top hole shows the bump
+// of the block above. Every skin is sliced per its .png.mcmeta via Mod-Assembler's ImGuiSprite.
 @ApiStatus.Internal
 public final class BlockPainter {
     public static final ResourceLocation BASE = tex("block_base");
@@ -62,6 +71,61 @@ public final class BlockPainter {
     public static final ResourceLocation LOGIC_HOLE_DARK = tex("value_hole_logic_dark");
     public static final ResourceLocation LOGIC_HOLE_LIGHT = tex("value_hole_logic_light");
 
+    /**
+     * Transform mapping logical canvas/GUI coordinates to ImGui screen coordinates on a draw list.
+     */
+    record Canvas(ImDrawList drawList, float originX, float originY, float zoom) {
+        static Canvas atZoom(ImDrawList drawList, float originX, float originY, float zoom) {
+            return new Canvas(drawList, originX, originY, zoom);
+        }
+
+        static Canvas unzoomed(ImDrawList drawList, float originX, float originY) {
+            return new Canvas(drawList, originX, originY, 1.0F);
+        }
+
+        float pixel() {
+            return zoom * ImGuiScaling.guiPixel();
+        }
+
+        float sx(float cx) {
+            return originX + cx * pixel();
+        }
+
+        float sy(float cy) {
+            return originY + cy * pixel();
+        }
+
+        void fill(float cx0, float cy0, float cx1, float cy1, int argb) {
+            drawList.addRectFilled(sx(cx0), sy(cy0), sx(cx1), sy(cy1), NpcImGui.colorU32(argb));
+        }
+
+        void text(Component component, float cx, float cy, int rgb, boolean shadow) {
+            ImGuiText text = ImGuiText.of(component).withColor(rgb).withZoom(zoom);
+            if (shadow) {
+                text = text.withShadow();
+            }
+            text.draw(drawList, sx(cx), sy(cy));
+        }
+
+        void text(String string, float cx, float cy, int rgb, boolean shadow) {
+            if (!string.isEmpty()) {
+                text(Component.literal(string), cx, cy, rgb, shadow);
+            }
+        }
+
+        void blitSub(ImGuiTexture tex, int texW, int texH, float cx, float cy, float cw, float ch,
+                     int u, int v, int uw, int vh, int tintU32) {
+            if (cw <= 0.0F || ch <= 0.0F || texW <= 0 || texH <= 0) {
+                return;
+            }
+            float u0 = (float) u / texW;
+            float v0 = (float) v / texH;
+            float u1 = (float) (u + uw) / texW;
+            float v1 = (float) (v + vh) / texH;
+            drawList.addImage(tex.textureId(), sx(cx), sy(cy), sx(cx + cw), sy(cy + ch), u0, v0, u1, v1, tintU32);
+        }
+    }
+
     // A hole's look: its layers, the texture's size, and the columns kept on the left and right when it is
     // stretched wider (the column after the left ones is repeated).
     record HoleShape(ResourceLocation outline, ResourceLocation inside, ResourceLocation dark, ResourceLocation light,
@@ -72,6 +136,9 @@ public final class BlockPainter {
             EditorLayout.HOLE_TEX_W, EditorLayout.HOLE_H, 5, 5, 2, 15);
     static final HoleShape POINTY_HOLE = new HoleShape(LOGIC_HOLE, LOGIC_HOLE_INSIDE, LOGIC_HOLE_DARK, LOGIC_HOLE_LIGHT,
             40, EditorLayout.LOGIC_HOLE_H, 6, 5, 3, 16);
+
+    private record SliceMeta(int width, int height, int left, int right, int bottom, int padBottom) {
+    }
 
     static HoleShape holeShape(ValueType<?> type) {
         return EditorLayout.pointy(type) ? POINTY_HOLE : ROUND_HOLE;
@@ -126,36 +193,36 @@ public final class BlockPainter {
 
     // A block drawn in the palette like on the canvas: a value block with its holes, or a block with outputs with
     // only its first output (empty), w wide.
-    static void drawPreview(GuiGraphics graphics, Font font, Program block, int x, int y, int w) {
+    static void drawPreview(Canvas canvas, Program block, int x, int y, int w) {
         palette = true;
         try {
             if (block instanceof ValueBlock<?> value) {
-                drawValue(graphics, font, value, x, y, Selection.NONE, true);
+                drawValue(canvas, value, x, y, Selection.NONE, true);
                 return;
             }
+            Font font = Minecraft.getInstance().font;
             Theme theme = Theme.get();
             ResourceLocation[] shape = BlockEditors.shape(block.kind());
             int header = EditorLayout.headerHeight(block);
             int overlap = EditorLayout.OVERLAP;
             int h = previewHeight(block);
             int barH = EditorLayout.barHeight(block, 0);
-            GuiUtil.slicedShadowed(graphics, shape[0], x, y, w, header + overlap);
+            drawSprite(canvas, shape[0], Selection.NONE, x, y, w, header + overlap, true);
             if (EditorLayout.titleless(block)) {
-                drawBarBottom(graphics, shape[3], x, y, w, header + overlap);
+                drawBarBottom(canvas, shape[3], Selection.NONE, x, y, w, header + overlap);
             }
-            GuiUtil.slicedShadowed(graphics, shape[1], x, y + header, EditorLayout.ARM_W, h - header - EditorLayout.FOOTER_H);
-            GuiUtil.slicedShadowed(graphics, shape[2], x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap);
+            drawSprite(canvas, shape[1], Selection.NONE, x, y + header, EditorLayout.ARM_W, h - header - EditorLayout.FOOTER_H, true);
+            drawSprite(canvas, shape[2], Selection.NONE, x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap, true);
             int cy = y + header;
             if (barH > 0) {
-                GuiUtil.slicedShadowed(graphics, shape[3], x, cy, w, barH + overlap);
+                drawSprite(canvas, shape[3], Selection.NONE, x, cy, w, barH + overlap, true);
             }
             List<List<ExternalSetting<?>>> barLines = block.externalLines(0);
             if (barLines.isEmpty()) {
-                graphics.drawString(font, font.plainSubstrByWidth(block.branchLabel(0).getString(), w - 14),
+                canvas.text(font.plainSubstrByWidth(block.branchLabel(0).getString(), w - 14),
                         x + EditorLayout.BAR_TEXT_X, EditorLayout.barTextTop(block, 0, y, cy), theme.blockText, false);
             } else {
-                graphics.flush();
-                drawLineList(graphics, font, block, barLines, x + EditorLayout.BAR_TEXT_X,
+                drawLineList(canvas, block, barLines, x + EditorLayout.BAR_TEXT_X,
                         x + EditorLayout.barHoleColumn(block, 0), EditorLayout.barLinesTop(block, 0, y, cy), theme.blockText, false);
             }
             if (EditorLayout.titleless(block)) {
@@ -163,30 +230,79 @@ public final class BlockPainter {
             }
             BlockEditor<Program> editor = BlockEditors.of(block);
             String title = Component.translatable(block.kind().translationKey()).getString();
-            graphics.drawString(font, font.plainSubstrByWidth(title, w - 10), x + 6, y + EditorLayout.TEXT_Y,
+            canvas.text(font.plainSubstrByWidth(title, w - 10), x + 6, y + EditorLayout.TEXT_Y,
                     editor.textColor(theme), theme.blockTextShadow != 0);
         } finally {
             palette = false;
         }
     }
 
+    // Draws a block sprite with its .mcmeta scaling, selection outline override and optional drop shadow.
+    static void drawSprite(Canvas canvas, ResourceLocation baseTex, Selection selection, int x, int y, int w, int h, boolean shadow) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        float p = canvas.pixel();
+        ImGuiSprite sprite = spriteOf(baseTex, selection).withPixelSize(p);
+        float sx = canvas.sx(x);
+        float sy = canvas.sy(y);
+        float sw = w * p;
+        float sh = h * p;
+        if (shadow) {
+            Theme theme = Theme.get();
+            int offset = theme.uiShadowOffset;
+            int alpha = theme.uiShadow >>> 24 & 0xFF;
+            if (offset != 0 && alpha > 0) {
+                sprite.withColor(theme.uiShadow & 0xFFFFFF)
+                        .withAlpha(alpha / 255.0F)
+                        .draw(canvas.drawList(), sx + offset * p, sy + offset * p, sw, sh);
+            }
+        }
+        sprite.draw(canvas.drawList(), sx, sy, sw, sh);
+    }
+
+    static ImGuiSprite spriteOf(ResourceLocation baseTex, Selection selection) {
+        ImGuiSprite sprite = ImGuiSprite.ofTexture(baseTex);
+        if (selection == Selection.SELECTED) {
+            return sprite.withTexture(ImGuiTextures.of(SelectedTextures.of(baseTex)));
+        }
+        if (selection == Selection.MULTI) {
+            return sprite.withTexture(ImGuiTextures.of(SelectedTextures.blue(baseTex)));
+        }
+        return sprite;
+    }
+
     // The bottom band of the output bar piece (with its bump into the output), over the bottom of a header piece
     // drawn h tall at y: for a block whose first output's bar is its header (Condition), so it has the bump too.
-    private static void drawBarBottom(GuiGraphics graphics, ResourceLocation tex, int x, int y, int w, int h) {
-        Slice slice = Slice.of(tex);
+    private static void drawBarBottom(Canvas canvas, ResourceLocation baseTex, Selection selection, int x, int y, int w, int h) {
+        SliceMeta slice = sliceMeta(baseTex);
         int tw = slice.width;
         int th = slice.height;
         int band = slice.bottom;
         int left = slice.left;
         int right = slice.right;
+        if (band <= 0 || tw <= 0 || th <= 0) {
+            return;
+        }
         int top = y + h + slice.padBottom - band;
-        GuiUtil.withShadow(graphics, () -> {
-            graphics.blit(tex, x, top, left, band, 0, th - band, left, band, tw, th);
-            if (w > left + right) {
-                graphics.blit(tex, x + left, top, w - left - right, band, left, th - band, 1, band, tw, th);
-            }
-            graphics.blit(tex, x + w - right, top, right, band, tw - right, th - band, right, band, tw, th);
-        });
+        ImGuiTexture tex = ImGuiTextures.of(look(baseTex, selection));
+        Theme theme = Theme.get();
+        int offset = theme.uiShadowOffset;
+        int shadowAlpha = theme.uiShadow >>> 24 & 0xFF;
+        if (offset != 0 && shadowAlpha > 0) {
+            int shadowTint = NpcImGui.colorU32(theme.uiShadow);
+            blitBarBand(canvas, tex, tw, th, x + offset, top + offset, w, left, right, band, shadowTint);
+        }
+        blitBarBand(canvas, tex, tw, th, x, top, w, left, right, band, 0xFFFFFFFF);
+    }
+
+    private static void blitBarBand(Canvas canvas, ImGuiTexture tex, int tw, int th,
+                                    int x, int top, int w, int left, int right, int band, int tint) {
+        canvas.blitSub(tex, tw, th, x, top, left, band, 0, th - band, left, band, tint);
+        if (w > left + right) {
+            canvas.blitSub(tex, tw, th, x + left, top, w - left - right, band, left, th - band, 1, band, tint);
+        }
+        canvas.blitSub(tex, tw, th, x + w - right, top, right, band, tw - right, th - band, right, band, tint);
     }
 
     enum Selection {
@@ -195,25 +311,25 @@ public final class BlockPainter {
         MULTI
     }
 
-    static void drawHat(GuiGraphics graphics, Font font, NpcProgram program, int x, int y, Selection selection, String titleKey) {
+    static void drawHat(Canvas canvas, NpcProgram program, int x, int y, Selection selection, String titleKey) {
+        Font font = Minecraft.getInstance().font;
         Theme theme = Theme.get();
-        GuiUtil.slicedShadowed(graphics, look(BASE, selection), x, y, EditorLayout.BLOCK_W, EditorLayout.HAT_H + EditorLayout.OVERLAP);
-        graphics.drawString(font, Component.translatable(titleKey), x + 6, y + 6, theme.blockText, theme.blockTextShadow != 0);
-        graphics.fill(x + 6, y + 18, x + 14, y + 26, 0xFF000000);
-        graphics.fill(x + 7, y + 19, x + 13, y + 25, 0xFF000000 | program.info.nameColor);
-        graphics.drawString(font, font.plainSubstrByWidth(program.info.name, EditorLayout.BLOCK_W - 24), x + 18, y + 18,
+        drawSprite(canvas, BASE, selection, x, y, EditorLayout.BLOCK_W, EditorLayout.HAT_H + EditorLayout.OVERLAP, true);
+        canvas.text(Component.translatable(titleKey), x + 6, y + 6, theme.blockText, theme.blockTextShadow != 0);
+        canvas.fill(x + 6, y + 18, x + 14, y + 26, 0xFF000000);
+        canvas.fill(x + 7, y + 19, x + 13, y + 25, 0xFF000000 | program.info.nameColor);
+        canvas.text(font.plainSubstrByWidth(program.info.name, EditorLayout.BLOCK_W - 24), x + 18, y + 18,
                 theme.blockText, theme.blockTextShadow != 0);
     }
 
-    static void drawStack(GuiGraphics graphics, Font font, List<Program> stack, int x, int y, NpcProgram program) {
+    static void drawStack(Canvas canvas, List<Program> stack, int x, int y, NpcProgram program) {
         for (Program block : stack) {
-            drawBlock(graphics, font, block, x, y, program, Selection.NONE);
-            graphics.flush();
+            drawBlock(canvas, block, x, y, program, Selection.NONE);
             if (block.branchCount() > 0) {
                 int cy = y + EditorLayout.headerHeight(block);
                 for (int branch = 0; branch < block.branchCount(); branch++) {
                     cy += EditorLayout.answerTop(branch) + EditorLayout.barHeight(block, branch);
-                    drawStack(graphics, font, block.branch(branch), x + EditorLayout.BODY_INDENT, cy, program);
+                    drawStack(canvas, block.branch(branch), x + EditorLayout.BODY_INDENT, cy, program);
                     cy += EditorLayout.bodyHeight(block.branch(branch));
                 }
             }
@@ -221,12 +337,13 @@ public final class BlockPainter {
         }
     }
 
-    static void drawBlock(GuiGraphics graphics, Font font, Program block, int x, int y, NpcProgram program, Selection selection) {
+    static void drawBlock(Canvas canvas, Program block, int x, int y, NpcProgram program, Selection selection) {
         Theme theme = Theme.get();
         if (block instanceof ValueBlock<?> value) {
-            drawValue(graphics, font, value, x, y, selection, true);
+            drawValue(canvas, value, x, y, selection, true);
             return;
         }
+        Font font = Minecraft.getInstance().font;
         int w = EditorLayout.width(block);
         int h = EditorLayout.height(block);
         ResourceLocation skin = skin(block.kind());
@@ -234,36 +351,34 @@ public final class BlockPainter {
             ResourceLocation[] shape = BlockEditors.shape(block.kind());
             int overlap = EditorLayout.OVERLAP;
             int header = EditorLayout.headerHeight(block);
-            GuiUtil.slicedShadowed(graphics, look(shape[0], selection), x, y, w, header + overlap);
+            drawSprite(canvas, shape[0], selection, x, y, w, header + overlap, true);
             if (EditorLayout.titleless(block)) {
-                drawBarBottom(graphics, look(shape[3], selection), x, y, w, header + overlap);
+                drawBarBottom(canvas, shape[3], selection, x, y, w, header + overlap);
             }
-            GuiUtil.slicedShadowed(graphics, look(shape[1], selection), x, y + header, EditorLayout.ARM_W,
-                    h - header - EditorLayout.FOOTER_H);
-            GuiUtil.slicedShadowed(graphics, look(shape[2], selection), x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap);
+            drawSprite(canvas, shape[1], selection, x, y + header, EditorLayout.ARM_W,
+                    h - header - EditorLayout.FOOTER_H, true);
+            drawSprite(canvas, shape[2], selection, x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap, true);
             int cy = y + header;
             for (int branch = 0; branch < block.branchCount(); branch++) {
                 cy += EditorLayout.answerTop(branch);
                 int barH = EditorLayout.barHeight(block, branch);
                 if (barH > 0) {
-                    GuiUtil.slicedShadowed(graphics, look(shape[3], selection), x, cy, w, barH + overlap);
+                    drawSprite(canvas, shape[3], selection, x, cy, w, barH + overlap, true);
                 }
                 List<List<ExternalSetting<?>>> barLines = block.externalLines(branch);
                 if (barLines.isEmpty()) {
                     String text = block.branchLabel(branch).getString();
-                    graphics.drawString(font, font.plainSubstrByWidth(text, w - 14), x + EditorLayout.BAR_TEXT_X,
+                    canvas.text(font.plainSubstrByWidth(text, w - 14), x + EditorLayout.BAR_TEXT_X,
                             EditorLayout.barTextTop(block, branch, y, cy), theme.blockText, false);
                 } else {
-                    // the bar's setting is external: its name, then its hole (drawn after the bar's text color)
-                    graphics.flush();
-                    drawLineList(graphics, font, block, barLines, x + EditorLayout.BAR_TEXT_X,
+                    drawLineList(canvas, block, barLines, x + EditorLayout.BAR_TEXT_X,
                             x + EditorLayout.barHoleColumn(block, branch), EditorLayout.barLinesTop(block, branch, y, cy),
                             theme.blockText, false);
                 }
                 cy += barH + EditorLayout.bodyHeight(block.branch(branch));
             }
         } else {
-            GuiUtil.slicedShadowed(graphics, look(skin, selection), x, y, w, h + EditorLayout.OVERLAP);
+            drawSprite(canvas, skin, selection, x, y, w, h + EditorLayout.OVERLAP, true);
         }
         if (EditorLayout.titleless(block)) {
             return; // its first output's bar is its top row
@@ -271,7 +386,7 @@ public final class BlockPainter {
         String title = Component.translatable(block.kind().translationKey()).getString();
         int titleW = font.width(title);
         BlockEditor<Program> editor = BlockEditors.of(block);
-        graphics.drawString(font, title, x + 6, y + EditorLayout.TEXT_Y, editor.textColor(theme), theme.blockTextShadow != 0);
+        canvas.text(title, x + 6, y + EditorLayout.TEXT_Y, editor.textColor(theme), theme.blockTextShadow != 0);
         // the summary repeats the settings, so it is hidden once a setting is external (its value is on the block)
         // (Set variable: its value hole is always there, so its name shows unless the name is external too)
         boolean hidden = block instanceof SetVariable set ? set.hasExternalName() : block.hasExternal();
@@ -282,63 +397,61 @@ public final class BlockPainter {
         } catch (RuntimeException e) {
             warn = true;
         }
-        graphics.drawString(font, font.plainSubstrByWidth(summary, w - titleW - 18), x + titleW + 12, y + EditorLayout.TEXT_Y,
+        canvas.text(font.plainSubstrByWidth(summary, w - titleW - 18), x + titleW + 12, y + EditorLayout.TEXT_Y,
                 warn ? theme.colorWarning : editor.summaryColor(theme), false);
-        drawLines(graphics, font, block, x, y, editor.textColor(theme));
+        drawLines(canvas, block, x, y, editor.textColor(theme));
     }
 
     // The external settings' lines: the line's name, then its holes. A value block sits on its hole, whose
     // outline it overlaps (the hole's shading still shows around it).
-    private static void drawLines(GuiGraphics graphics, Font font, Program block, int x, int y, int color) {
+    private static void drawLines(Canvas canvas, Program block, int x, int y, int color) {
         List<List<ExternalSetting<?>>> lines = block.externalLines();
         if (!lines.isEmpty()) {
-            drawLineList(graphics, font, block, lines, x + EditorLayout.LINE_TEXT_X, x + EditorLayout.holeColumn(block),
+            drawLineList(canvas, block, lines, x + EditorLayout.LINE_TEXT_X, x + EditorLayout.holeColumn(block),
                     y + EditorLayout.linesTop(), color, Theme.get().blockTextShadow != 0);
         }
     }
 
     // Lines of holes: each line's name at textX, its holes from column, the first line at top, each next one below.
-    private static void drawLineList(GuiGraphics graphics, Font font, Program block, List<List<ExternalSetting<?>>> lines,
+    private static void drawLineList(Canvas canvas, Program block, List<List<ExternalSetting<?>>> lines,
                                      int textX, int column, int top, int color, boolean shadow) {
         int nextY = top;
         for (List<ExternalSetting<?>> line : lines) {
             int lineY = nextY;
             nextY += EditorLayout.lineHeight(block, line);
-            graphics.drawString(font, EditorLayout.lineLabel(line), textX, lineY + EditorLayout.labelTop(block, line), color, shadow);
+            canvas.text(EditorLayout.lineLabel(line), textX, lineY + EditorLayout.labelTop(block, line), color, shadow);
             int holeX = column;
             for (ExternalSetting<?> setting : line) {
                 int w = EditorLayout.slotWidth(block, setting);
-                drawFilledHole(graphics, font, block, setting, holeX, lineY + EditorLayout.holeTop(block, line, setting), w);
+                drawFilledHole(canvas, block, setting, holeX, lineY + EditorLayout.holeTop(block, line, setting), w);
                 holeX += w + EditorLayout.SLOT_GAP;
             }
         }
-        graphics.flush();
     }
 
     // A setting's hole at (x, y), and the value block in it if any.
-    private static void drawFilledHole(GuiGraphics graphics, Font font, Program block, ExternalSetting<?> setting, int x, int y, int w) {
-        drawHole(graphics, block, EditorLayout.holeType(block, setting), x, y, w, EditorLayout.holeHeight(block, setting), false, false);
+    private static void drawFilledHole(Canvas canvas, Program block, ExternalSetting<?> setting, int x, int y, int w) {
+        drawHole(canvas, block, EditorLayout.holeType(block, setting), x, y, w, EditorLayout.holeHeight(block, setting), false, false);
         ValueBlock<?> value = block.input(setting.key());
         if (value != null) {
             // no drop shadow in a hole: it would cover the hole's shading
-            drawValue(graphics, font, value, x, y + 1, Selection.NONE, false);
-            graphics.flush();
+            drawValue(canvas, value, x, y + 1, Selection.NONE, false);
         }
     }
 
     // A hole w wide for values of type: see-through (the canvas pattern inside), the outline around. highlighted = a
     // value block is about to drop in. The canvas pattern is drawn in canvas units, so x and y must be canvas coordinates.
     // wrong: a dragged value block that doesn't fit is near (red outline).
-    static void drawHole(GuiGraphics graphics, Program owner, ValueType<?> type, int x, int y, int w, int h, boolean highlighted,
+    static void drawHole(Canvas canvas, Program owner, ValueType<?> type, int x, int y, int w, int h, boolean highlighted,
                          boolean wrong) {
         HoleShape shape = holeShape(type);
         int texW = shape.texW();
         int stretch = w - texW;
         int[][] rows = holeRows(shape, h);
-        graphics.flush();
-        Slice tile = Slice.of(EditorSkin.BACKGROUND);
-        int tw = Math.max(1, tile.width);
-        int th = Math.max(1, tile.height);
+        ImGuiSprite bgSprite = ImGuiSprite.ofTexture(NpcImGui.TEX_BACKGROUND);
+        ImGuiTexture bgTex = ImGuiTextures.of(NpcImGui.TEX_BACKGROUND);
+        int tw = Math.max(1, bgSprite.spriteWidth());
+        int th = Math.max(1, bgSprite.spriteHeight());
         for (int[] run : holeInside(shape.inside())) {
             int px0 = x + run[0];
             int end = px0 + run[2] + stretch;
@@ -346,13 +459,12 @@ public final class BlockPainter {
                 if (run[1] < part[1] || run[1] >= part[1] + part[2]) {
                     continue;
                 }
-                // the texture row run[1] lands on these hole rows
                 int first = part[0] + (part[2] == part[3] ? run[1] - part[1] : 0);
                 int count = part[2] == part[3] ? 1 : part[3];
                 for (int row = first; row < first + count; row++) {
                     int py = y + row;
                     if (palette) {
-                        graphics.fill(px0, py, end, py + 1, PALETTE_HOLE_COLOR); // no canvas behind the palette
+                        canvas.fill(px0, py, end, py + 1, PALETTE_HOLE_COLOR); // no canvas behind the palette
                         continue;
                     }
                     int v = Math.floorMod(py + patternY, th);
@@ -360,30 +472,27 @@ public final class BlockPainter {
                     while (px < end) {
                         int u = Math.floorMod(px + patternX, tw);
                         int len = Math.min(end - px, tw - u);
-                        graphics.blit(EditorSkin.BACKGROUND, px, py, u, v, len, 1, tw, th);
+                        canvas.blitSub(bgTex, tw, th, px, py, len, 1, u, v, len, 1, 0xFFFFFFFF);
                         px += len;
                     }
                 }
             }
         }
-        graphics.flush();
         if (!palette) {
-            // no cast shadow in the palette's holes (To0pa)
-            drawHoleShadow(graphics, shape, x, y, w, h, rows, stretch);
+            // no cast shadow in the palette's holes
+            drawHoleShadow(canvas, shape, x, y, w, h, rows, stretch);
         }
-        RenderSystem.enableBlend();
         int[] shading = shading(skin(owner.kind()));
-        blitHole(graphics, shape, shape.dark(), x, y, w, rows, shading[0]);
-        blitHole(graphics, shape, shape.light(), x, y, w, rows, shading[1]);
+        blitHole(canvas, shape, shape.dark(), x, y, w, rows, shading[0]);
+        blitHole(canvas, shape, shape.light(), x, y, w, rows, shading[1]);
         // the red outline: the white one tinted
         Selection outline = highlighted || wrong ? Selection.SELECTED : Selection.NONE;
-        blitHole(graphics, shape, look(shape.outline(), outline), x, y, w, rows, wrong ? WRONG_COLOR : 0xFFFFFF);
-        RenderSystem.disableBlend();
+        blitHole(canvas, shape, look(shape.outline(), outline), x, y, w, rows, wrong ? WRONG_COLOR : 0xFFFFFF);
     }
 
     // The shadow the block casts into its hole (the theme's block shadow, offset like the blocks' own): the inside
     // pixels whose spot offset up-left lies outside the inside (on the block's body) are shaded.
-    private static void drawHoleShadow(GuiGraphics graphics, HoleShape shape, int x, int y, int w, int h, int[][] rows, int stretch) {
+    private static void drawHoleShadow(Canvas canvas, HoleShape shape, int x, int y, int w, int h, int[][] rows, int stretch) {
         Theme theme = Theme.get();
         int offset = theme.uiShadowOffset;
         int color = theme.uiShadow;
@@ -413,12 +522,11 @@ public final class BlockPainter {
                 if (shaded && start < 0) {
                     start = col;
                 } else if (!shaded && start >= 0) {
-                    graphics.fill(x + start, y + row, x + col, y + row + 1, color);
+                    canvas.fill(x + start, y + row, x + col, y + row + 1, color);
                     start = -1;
                 }
             }
         }
-        graphics.flush();
     }
 
     // How the hole texture's rows make a hole h tall: {to row, from row, rows, drawn rows}. A taller hole (for the
@@ -446,25 +554,86 @@ public final class BlockPainter {
 
     // One layer of the hole, w wide, tinted: 3 columns (the shape's left columns, the next column stretched, its
     // right columns), each in the row parts of holeRows.
-    private static void blitHole(GuiGraphics graphics, HoleShape shape, ResourceLocation tex, int x, int y, int w, int[][] rows, int rgb) {
+    private static void blitHole(Canvas canvas, HoleShape shape, ResourceLocation texId, int x, int y, int w, int[][] rows, int rgb) {
         int texW = shape.texW();
         int texH = shape.texH();
         int left = shape.left();
         int right = shape.right();
-        GuiUtil.shaderColor((rgb >> 16 & 0xFF) / 255.0F, (rgb >> 8 & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F, 1.0F);
+        ImGuiTexture tex = ImGuiTextures.of(texId);
+        int tint = NpcImGui.colorU32(rgb, 1.0F);
         for (int[] part : rows) {
             int py = y + part[0];
-            graphics.blit(tex, x, py, left, part[3], 0, part[1], left, part[2], texW, texH);
+            canvas.blitSub(tex, texW, texH, x, py, left, part[3], 0, part[1], left, part[2], tint);
             if (w > left + right) {
-                graphics.blit(tex, x + left, py, w - left - right, part[3], left, part[1], 1, part[2], texW, texH);
+                canvas.blitSub(tex, texW, texH, x + left, py, w - left - right, part[3], left, part[1], 1, part[2], tint);
             }
-            graphics.blit(tex, x + w - right, py, right, part[3], texW - right, part[1], right, part[2], texW, texH);
+            canvas.blitSub(tex, texW, texH, x + w - right, py, right, part[3], texW - right, part[1], right, part[2], tint);
         }
-        graphics.flush();
-        GuiUtil.resetShaderColor();
     }
 
     private static final Map<ResourceLocation, int[]> SHADING = new HashMap<>();
+    private static final Map<ResourceLocation, SliceMeta> SLICE_META = new HashMap<>();
+
+    // Reads nine-slice borders and bottom padding from a texture's .mcmeta (for drawBarBottom and tall value blocks).
+    private static SliceMeta sliceMeta(ResourceLocation tex) {
+        return SLICE_META.computeIfAbsent(tex, id -> {
+            ImGuiSprite sprite = ImGuiSprite.ofTexture(id);
+            int width = Math.max(1, sprite.spriteWidth());
+            int height = Math.max(1, sprite.spriteHeight());
+            int left = 0;
+            int right = 0;
+            int bottom = 0;
+            int padBottom = 0;
+            ResourceLocation metaId = id.withPath(id.getPath() + ".mcmeta");
+            Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(metaId);
+            if (res.isPresent()) {
+                try (InputStream in = res.get().open();
+                     InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                    JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+                    if (root.has("gui") && root.get("gui").isJsonObject()) {
+                        JsonObject gui = root.getAsJsonObject("gui");
+                        if (gui.has("scaling") && gui.get("scaling").isJsonObject()) {
+                            JsonObject scaling = gui.getAsJsonObject("scaling");
+                            if (scaling.has("width")) {
+                                width = scaling.get("width").getAsInt();
+                            }
+                            if (scaling.has("height")) {
+                                height = scaling.get("height").getAsInt();
+                            }
+                            if (scaling.has("border")) {
+                                JsonElement border = scaling.get("border");
+                                if (border.isJsonPrimitive()) {
+                                    int b = border.getAsInt();
+                                    left = b;
+                                    right = b;
+                                    bottom = b;
+                                } else if (border.isJsonObject()) {
+                                    JsonObject bo = border.getAsJsonObject();
+                                    if (bo.has("left")) left = bo.get("left").getAsInt();
+                                    if (bo.has("right")) right = bo.get("right").getAsInt();
+                                    if (bo.has("bottom")) bottom = bo.get("bottom").getAsInt();
+                                }
+                            }
+                        }
+                    }
+                    if (root.has("mod_assembler") && root.get("mod_assembler").isJsonObject()) {
+                        JsonObject ma = root.getAsJsonObject("mod_assembler");
+                        if (ma.has("padding")) {
+                            JsonElement pad = ma.get("padding");
+                            if (pad.isJsonPrimitive()) {
+                                padBottom = pad.getAsInt();
+                            } else if (pad.isJsonObject() && pad.getAsJsonObject().has("bottom")) {
+                                padBottom = pad.getAsJsonObject().get("bottom").getAsInt();
+                            }
+                        }
+                    }
+                } catch (IOException | RuntimeException e) {
+                    NpcAssembler.LOGGER.warn("Could not read slice metadata of {}", id, e);
+                }
+            }
+            return new SliceMeta(width, height, left, right, bottom, padBottom);
+        });
+    }
 
     // {dark, light} shading colors (0xRRGGBB) of a block skin: of its opaque colors other than black, the most
     // used is the fill; of the next two, the darker is the shade and the lighter the highlight.
@@ -533,37 +702,32 @@ public final class BlockPainter {
         return image.getPixelRGBA(x, y) >>> 24; // alpha is the top byte in either channel order
     }
 
-    // Forgets the hole shape (resource reload).
+    // Forgets cached texture metadata and hole shapes (resource reload).
     public static void clearHoleCache() {
         HOLE_INSIDE_RUNS.clear();
         SHADING.clear();
+        SLICE_META.clear();
     }
 
-    private static void drawValue(GuiGraphics graphics, Font font, ValueBlock<?> value, int x, int y, Selection selection, boolean shadow) {
+    private static void drawValue(Canvas canvas, ValueBlock<?> value, int x, int y, Selection selection, boolean shadow) {
         Theme theme = Theme.get();
         int w = value instanceof NotValue not ? EditorLayout.notOwnWidth(not) : EditorLayout.valueWidth(value);
         int h = EditorLayout.valueHeight(value);
-        ResourceLocation skin = look(valueSkin(value), selection);
-        if (shadow) {
-            GuiUtil.withShadow(graphics, () -> drawValueSkin(graphics, skin, x, y, w, h));
-        } else {
-            drawValueSkin(graphics, skin, x, y, w, h);
-        }
+        ResourceLocation baseSkin = valueSkin(value);
+        drawValueSkin(canvas, baseSkin, selection, x, y, w, h, shadow);
         if (value instanceof NotValue not) {
             // "not", then the Logic block snapped on its right (no hole)
             BlockEditor<Program> editor = BlockEditors.of(value);
-            graphics.drawString(font, Component.translatable(not.prefixKey()), x + EditorLayout.padLeft(not),
+            canvas.text(Component.translatable(not.prefixKey()), x + EditorLayout.padLeft(not),
                     y + EditorLayout.valueTextY(value), editor.textColor(theme), theme.blockTextShadow != 0);
             ValueBlock<?> child = not.input(NotValue.INPUT.key());
             if (child != null) {
-                graphics.flush();
-                drawValue(graphics, font, child, x + EditorLayout.notChildX(not), y, Selection.NONE, false);
+                drawValue(canvas, child, x + EditorLayout.notChildX(not), y, Selection.NONE, false);
             }
             return;
         }
         if (value instanceof InlineValue<?> calc && EditorLayout.hasInlineHoles(calc)) {
             // [prefix] [hole] (symbol [hole]...)
-            graphics.flush();
             List<ExternalSetting<?>> holes = calc.holes();
             BlockEditor<Program> editor = BlockEditors.of(value);
             int textY = y + EditorLayout.valueTextY(value);
@@ -571,29 +735,32 @@ public final class BlockPainter {
                 ExternalSetting<?> setting = holes.get(i);
                 int holeX = x + EditorLayout.calcHoleX(calc, i);
                 if (EditorLayout.isTextSlot(calc, setting)) {
-                    // a setting that isn't external: its value as text
-                    graphics.drawString(font, calc.inlineText(setting), holeX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
+                    canvas.text(calc.inlineText(setting), holeX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
                     continue;
                 }
-                drawFilledHole(graphics, font, calc, setting, holeX,
+                drawFilledHole(canvas, calc, setting, holeX,
                         y + EditorLayout.calcHoleY(calc, setting), EditorLayout.slotWidth(calc, setting));
             }
             Component prefix = calc.prefix();
             if (prefix != null) {
-                graphics.drawString(font, prefix, x + EditorLayout.padLeft(calc), textY,
+                canvas.text(prefix, x + EditorLayout.padLeft(calc), textY,
                         editor.textColor(theme), theme.blockTextShadow != 0);
             }
             // the symbol between each two holes
             for (int i = 1; i < holes.size(); i++) {
                 int symbolX = x + EditorLayout.calcHoleX(calc, i) - EditorLayout.CALC_GAP - EditorLayout.operatorWidth(calc, i);
-                graphics.drawString(font, calc.symbolText(i), symbolX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
+                canvas.text(calc.symbolText(i), symbolX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
             }
             return;
         }
         if (value instanceof SlotValue slot) {
             // the item in the slot, no text
             ItemStack icon = slot instanceof BlockValue ? BlockIcons.icon(slot.item.id) : slot.item.stack(registries());
-            graphics.renderItem(icon, x + EditorLayout.SLOT_ITEM_X, y + EditorLayout.SLOT_ITEM_Y);
+            if (!icon.isEmpty()) {
+                ImGuiItems.draw(canvas.drawList(), icon,
+                        canvas.sx(x + EditorLayout.SLOT_ITEM_X), canvas.sy(y + EditorLayout.SLOT_ITEM_Y),
+                        16.0F * canvas.pixel());
+            }
             return;
         }
         BlockEditor<Program> editor = BlockEditors.of(value);
@@ -604,34 +771,51 @@ public final class BlockPainter {
             // the icon on the text's middle line, then the text
             BlockEditor.ValueIcon valueIcon = icon.get();
             int iy = textY + (8 - valueIcon.height()) / 2;
-            graphics.blit(valueIcon.texture(), textX, iy, 0, 0, valueIcon.width(), valueIcon.height(), valueIcon.width(), valueIcon.height());
+            ImGuiTextures.of(valueIcon.texture()).draw(canvas.drawList(),
+                    canvas.sx(textX), canvas.sy(iy),
+                    valueIcon.width() * canvas.pixel(), valueIcon.height() * canvas.pixel());
             textX += valueIcon.width() + EditorLayout.VALUE_ICON_GAP;
         }
-        graphics.drawString(font, valueText(value), textX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
+        canvas.text(valueText(value), textX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
     }
 
     // A value block's skin over (x, y, w, h). Taller than the texture (a Calculation holding another one), the plain
     // rows above and below the side notches are repeated, so the notches keep their shape.
-    private static void drawValueSkin(GuiGraphics graphics, ResourceLocation tex, int x, int y, int w, int h) {
-        Slice slice = Slice.of(tex);
+    private static void drawValueSkin(Canvas canvas, ResourceLocation baseTex, Selection selection,
+                                      int x, int y, int w, int h, boolean shadow) {
+        SliceMeta slice = sliceMeta(baseTex);
         int texH = slice.height;
         // the plain rows of the value textures: rows 2 and 13 of the round ones, 2 and 15 of Logic's pointy one
         int plainBottom = texH == EditorLayout.VALUE_H ? 13 : texH == EditorLayout.LOGIC_VALUE_H ? 15 : -1;
         if (h <= texH || plainBottom < 0) {
-            GuiUtil.sliced(graphics, tex, x, y, w, h);
+            drawSprite(canvas, baseTex, selection, x, y, w, h, shadow);
             return;
         }
         int texW = slice.width;
         int left = slice.left;
         int right = slice.right;
         int[][] rows = rows(texH, 2, plainBottom, h);
+        ImGuiTexture tex = ImGuiTextures.of(look(baseTex, selection));
+        if (shadow) {
+            Theme theme = Theme.get();
+            int offset = theme.uiShadowOffset;
+            int shadowAlpha = theme.uiShadow >>> 24 & 0xFF;
+            if (offset != 0 && shadowAlpha > 0) {
+                blitValueRows(canvas, tex, texW, texH, x + offset, y + offset, w, left, right, rows, NpcImGui.colorU32(theme.uiShadow));
+            }
+        }
+        blitValueRows(canvas, tex, texW, texH, x, y, w, left, right, rows, 0xFFFFFFFF);
+    }
+
+    private static void blitValueRows(Canvas canvas, ImGuiTexture tex, int texW, int texH,
+                                      int x, int y, int w, int left, int right, int[][] rows, int tint) {
         for (int[] part : rows) {
             int py = y + part[0];
-            graphics.blit(tex, x, py, left, part[3], 0, part[1], left, part[2], texW, texH);
+            canvas.blitSub(tex, texW, texH, x, py, left, part[3], 0, part[1], left, part[2], tint);
             if (w > left + right) {
-                graphics.blit(tex, x + left, py, w - left - right, part[3], left, part[1], 1, part[2], texW, texH);
+                canvas.blitSub(tex, texW, texH, x + left, py, w - left - right, part[3], left, part[1], 1, part[2], tint);
             }
-            graphics.blit(tex, x + w - right, py, right, part[3], texW - right, part[1], right, part[2], texW, texH);
+            canvas.blitSub(tex, texW, texH, x + w - right, py, right, part[3], texW - right, part[1], right, part[2], tint);
         }
     }
 

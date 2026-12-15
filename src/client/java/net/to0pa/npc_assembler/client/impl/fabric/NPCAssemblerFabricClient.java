@@ -5,7 +5,6 @@ import dev.kikugie.fletching_table.fabric.Entrypoint;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.to0pa.npc_assembler.client.ClientHooks;
 import net.to0pa.npc_assembler.client.impl.editor.PositionPicker;
@@ -21,12 +20,6 @@ public final class NPCAssemblerFabricClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(ClientHooks::onClientTick);
         WorldRenderEvents.AFTER_ENTITIES.register(context ->
                 PositionPicker.renderOutline(context.matrixStack(), context.consumers(), context.camera().getPosition()));
-        //? if >=1.21 {
-        HudRenderCallback.EVENT.register((graphics, delta) ->
-                ClientHooks.onRenderHud(graphics, delta.getGameTimeDeltaPartialTick(true)));
-        //?} else {
-        /*HudRenderCallback.EVENT.register(ClientHooks::onRenderHud);
-         *///?}
     }
 }
 //?}

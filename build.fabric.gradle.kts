@@ -107,6 +107,8 @@ dependencies {
     modLocalRuntime("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
     compileOnly("org.jspecify:jspecify:1.0.0")
 
+    modApi("com.macuguita:mod_assembler-fabric:${sc.properties["deps.mod_assembler"]}")
+
     // pure Java bytecode VM & assembler, bundled in the jar
     implementation(project(":npcasm"))
     include(project(":npcasm"))

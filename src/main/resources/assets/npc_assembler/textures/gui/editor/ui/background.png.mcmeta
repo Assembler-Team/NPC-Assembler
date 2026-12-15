@@ -1,6 +1,9 @@
 {
-  "npc_assembler": {
-    "scaling": "tile",
-    "border": 0
+  "gui": {
+    "scaling": {
+      "type": "tile",
+      "width": 16,
+      "height": 16
+    }
   }
 }

@@ -1,13 +1,14 @@
 package net.to0pa.npc_assembler.client.impl;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.GuiGraphics;
+import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
+import imgui.ImDrawList;
+import imgui.ImGui;
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.NpcAssembler;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * Full screen textures, drawn like vanilla's screen effects (powder snow outline, carved pumpkin blur).
+ * Full screen textures drawn in ImGuiHudEvents.BACKGROUND behind dialogs and HUD elements.
  */
 @ApiStatus.Internal
 public final class ScreenOverlays {
@@ -18,17 +19,12 @@ public final class ScreenOverlays {
 
     private ScreenOverlays() {}
 
-    // Same as Gui.renderTextureOverlay: the whole texture stretched over the screen, behind the rest of the HUD.
-    public static void render(GuiGraphics graphics, ResourceLocation texture) {
-        int width = graphics.guiWidth();
-        int height = graphics.guiHeight();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        graphics.blit(texture, 0, 0, -90, 0.0F, 0.0F, width, height, width, height);
-        RenderSystem.disableBlend();
-        RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
+    public static void render(ImDrawList drawList, ResourceLocation texture) {
+        float width = ImGui.getIO().getDisplaySizeX();
+        float height = ImGui.getIO().getDisplaySizeY();
+        if (width <= 0.0F || height <= 0.0F) {
+            return;
+        }
+        ImGuiTextures.of(texture).draw(drawList, 0.0F, 0.0F, width, height);
     }
 }

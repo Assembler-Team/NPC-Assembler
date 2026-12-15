@@ -1,118 +1,113 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
+import com.macuguita.mod_assembler.client.api.ImGuiScaling;
+import com.macuguita.mod_assembler.client.api.ImGuiScreen;
+import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
+import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
+import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
+import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import imgui.ImDrawList;
+import imgui.ImGui;
+import imgui.ImGuiListClipper;
+import imgui.callback.ImListClipperCallback;
+import imgui.flag.ImGuiCol;
+import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiWindowFlags;
+import imgui.type.ImString;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.to0pa.npc_assembler.client.impl.GuiUtil;
+import net.minecraft.world.level.block.Block;
 import net.to0pa.npc_assembler.impl.block.ItemData;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
-import java.util.Map;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.level.block.Block;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
-// Picks an item like the creative inventory, plus a tab with the player's inventory.
+// Picks an item like the creative inventory, plus a tab with the player's inventory (or blocks-only mode).
 @ApiStatus.Internal
-public final class ItemPickerScreen extends PickerScreen<ItemStack> {
-    private static final int SLOT = 18;
+public final class ItemPickerScreen extends ImGuiScreen {
+    private static final float SLOT = 18.0F;
     private static final int COLS = 13;
-    private static final int PAD = 8;
-    private static final int TAB = 18;
-    private static final int TAB_GAP = 2;
-    private static final int SCROLL_W = 6;
+    private static final float TAB_GAP = 2.0F;
+    private static final float BUTTON_H = 18.0F;
 
     static boolean lastPickFromInventory;
+    static @Nullable Block lastPickedBlock;
     private static int lastTab;
 
-    private record Tab(Component name, ItemStack icon, Supplier<List<ItemStack>> items, boolean inventory) {
-    }
+    private record Tab(Component name, ItemStack icon, Supplier<List<ItemStack>> items, boolean inventory) {}
 
-    private final List<Tab> tabs = new ArrayList<>();
-    private int tab;
-    private List<ItemStack> shown = List.of();
-    private int scrollRow;
-    private int left;
-    private int top;
-    private int panelW;
-    private int panelH;
-    private int tabsY;
-    private int tabsPerRow;
-    private int gridX;
-    private int gridY;
-    private int rows;
-    private EditBox search;
-
-    // the block of the last pick in block mode (null when the pick was not a block)
-    static @Nullable Block lastPickedBlock;
-
-    // block mode (the Block value block): only blocks are listed, plus a tab of the blocks that have no item
+    private final EditorScreen parent;
+    private final Consumer<ItemStack> onPick;
     private final boolean blocks;
     private final Predicate<ItemStack> filter;
     private final Map<ItemStack, Block> itemless = new IdentityHashMap<>();
+    private final List<Tab> tabs = new ArrayList<>();
+    private final ImString search = new ImString(50);
+    private final SmoothScroll scroll = SmoothScroll.create();
+    private int tab;
+    private List<ItemStack> shown = List.of();
+    private @Nullable Runnable pendingClose;
 
     public ItemPickerScreen(EditorScreen parent, Consumer<ItemStack> onPick) {
         this(parent, false, onPick);
     }
 
     public ItemPickerScreen(EditorScreen parent, boolean blocks, Consumer<ItemStack> onPick) {
-        super(parent, onPick, Component.translatable(blocks ? "npc_assembler.picker.block_title" : "npc_assembler.picker.title"));
+        super(Component.translatable(blocks ? "npc_assembler.picker.block_title" : "npc_assembler.picker.title"));
+        this.parent = parent;
+        this.onPick = onPick;
         this.blocks = blocks;
         this.filter = blocks ? stack -> stack.getItem() instanceof BlockItem || itemless.containsKey(stack) : stack -> true;
     }
 
     @Override
     protected void init() {
-        // the editor stays drawn behind the picker
-        parent.init(minecraft, width, height);
         if (tabs.isEmpty()) {
             buildTabs();
-            tab = Mth.clamp(lastTab, 0, tabs.size() - 1);
+            tab = Mth.clamp(lastTab, 0, Math.max(0, tabs.size() - 1));
         }
-        panelW = PAD * 2 + COLS * SLOT + SCROLL_W;
-        tabsPerRow = (panelW - PAD * 2 + TAB_GAP) / (TAB + TAB_GAP);
-        int tabRows = (tabs.size() + tabsPerRow - 1) / tabsPerRow;
-        int fixed = PAD + 12 + tabRows * (TAB + TAB_GAP) + 2 + 16 + 6 + 6 + 18 + PAD;
-        rows = Mth.clamp((height - 20 - fixed) / SLOT, 3, 9);
-        panelH = fixed + rows * SLOT;
-        left = (width - panelW) / 2;
-        top = (height - panelH) / 2;
-        tabsY = top + PAD + 12;
-        int searchY = tabsY + tabRows * (TAB + TAB_GAP) + 2;
-        gridX = left + PAD;
-        gridY = searchY + 16 + 6;
-
-        String query = search == null ? "" : search.getValue();
-        search = new EditorSkin.Field(font, left + PAD, searchY, panelW - PAD * 2, 16,
-                Component.translatable("npc_assembler.picker.search"));
-        search.setMaxLength(50);
-        search.setValue(query);
-        search.setHint(Component.translatable("npc_assembler.picker.search").withStyle(ChatFormatting.GRAY));
-        search.setResponder(value -> refresh());
-        addRenderableWidget(search);
-        setInitialFocus(search);
-
-        int buttonY = gridY + rows * SLOT + 6;
-        addRenderableWidget(new EditorSkin.SkinnedButton("button", left + panelW - PAD - 56, buttonY, 56, 18, Component.translatable("gui.cancel"), value -> onClose()));
         refresh();
     }
 
+    @Override
+    public ImGuiTheme theme() {
+        return NpcImGui.THEME;
+    }
+
+    @Override
+    public boolean drawsBackground() {
+        return false;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private void buildTabs() {
+        if (minecraft == null || minecraft.level == null) {
+            return;
+        }
         var level = minecraft.level;
         CreativeModeTabs.tryRebuildTabContents(level.enabledFeatures(), true, level.registryAccess());
         CreativeModeTab all = CreativeModeTabs.searchTab();
@@ -127,23 +122,24 @@ public final class ItemPickerScreen extends PickerScreen<ItemStack> {
                 List<ItemStack> items = new ArrayList<>(creative.getDisplayItems());
                 items.removeIf(filter.negate());
                 if (items.isEmpty()) {
-                    continue; // nothing to pick there (filtered out)
+                    continue;
                 }
                 tabs.add(new Tab(creative.getDisplayName(), creative.getIconItem(), () -> items, false));
             }
         }
         if (blocks) {
-            // water, fire, portals...: blocks no item places
             tabs.add(new Tab(Component.translatable("npc_assembler.picker.other_blocks"), new ItemStack(Items.BARRIER),
                     () -> others, false));
         }
         tabs.add(new Tab(Component.translatable("npc_assembler.picker.inventory"), new ItemStack(Items.CHEST), () -> {
             List<ItemStack> items = new ArrayList<>();
-            Inventory inventory = minecraft.player.getInventory();
-            for (int i = 0; i < inventory.getContainerSize(); i++) {
-                ItemStack stack = inventory.getItem(i);
-                if (!stack.isEmpty()) {
-                    items.add(stack.copy());
+            if (minecraft.player != null) {
+                Inventory inventory = minecraft.player.getInventory();
+                for (int i = 0; i < inventory.getContainerSize(); i++) {
+                    ItemStack stack = inventory.getItem(i);
+                    if (!stack.isEmpty()) {
+                        items.add(stack.copy());
+                    }
                 }
             }
             return items;
@@ -151,9 +147,12 @@ public final class ItemPickerScreen extends PickerScreen<ItemStack> {
     }
 
     private void refresh() {
-        String query = search == null ? "" : search.getValue().trim().toLowerCase(Locale.ROOT);
+        if (tabs.isEmpty()) {
+            shown = List.of();
+            return;
+        }
+        String query = search.get().trim().toLowerCase(Locale.ROOT);
         Tab current = tabs.get(tab);
-        // searching looks through every item, except on the inventory tab
         List<ItemStack> source = query.isEmpty() || current.inventory ? current.items.get() : tabs.get(0).items.get();
         List<ItemStack> result = new ArrayList<>();
         for (ItemStack stack : source) {
@@ -166,171 +165,153 @@ public final class ItemPickerScreen extends PickerScreen<ItemStack> {
             }
         }
         shown = result;
-        scrollRow = Mth.clamp(scrollRow, 0, maxScroll());
     }
-
-    private int maxScroll() {
-        return Math.max(0, (shown.size() + COLS - 1) / COLS - rows);
-    }
-
-    private int tabX(int i) {
-        return left + PAD + (i % tabsPerRow) * (TAB + TAB_GAP);
-    }
-
-    private int tabY(int i) {
-        return tabsY + (i / tabsPerRow) * (TAB + TAB_GAP);
-    }
-
-    private int slotAt(double mx, double my) {
-        if (mx < gridX || mx >= gridX + COLS * SLOT || my < gridY || my >= gridY + rows * SLOT) {
-            return -1;
-        }
-        int index = ((int) (my - gridY) / SLOT + scrollRow) * COLS + (int) (mx - gridX) / SLOT;
-        return index < shown.size() ? index : -1;
-    }
-
-    private int tabAt(double mx, double my) {
-        for (int i = 0; i < tabs.size(); i++) {
-            if (mx >= tabX(i) && mx < tabX(i) + TAB && my >= tabY(i) && my < tabY(i) + TAB) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private void selectTab(int index) {
-        tab = Mth.clamp(index, 0, tabs.size() - 1);
-        lastTab = tab;
-        scrollRow = 0;
-        if (search != null) {
-            search.setValue(""); // calls refresh
-        }
-        refresh();
-    }
-
-    //? if >=1.20.2 {
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // the editor is drawn behind instead
-    }
-    //?}
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        parent.render(graphics, -1000, -1000, partialTick);
-        graphics.flush();
-        Theme theme = Theme.get();
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 300);
-        graphics.fill(0, 0, width, height, theme.popupShade);
-        graphics.flush();
-        GuiUtil.setShadowFloorHere(graphics, 0.5F); // shadows show on the dark layer only
-        graphics.pose().translate(0, 0, 1);
-        GuiUtil.slicedShadowed(graphics, EditorSkin.PANEL, left, top, panelW, panelH);
-        graphics.drawString(font, title.copy().withStyle(ChatFormatting.BOLD), left + PAD, top + PAD, theme.panelText, false);
-        Component tabName = tabs.get(tab).name;
-        graphics.drawString(font, tabName, left + panelW - PAD - font.width(tabName), top + PAD, theme.panelText, false);
-
-        for (int i = 0; i < tabs.size(); i++) {
-            int tx = tabX(i);
-            int ty = tabY(i);
-            EditorSkin.drawSlot(graphics, tx, ty);
-            graphics.renderItem(tabs.get(i).icon, tx + 1, ty + 1);
-            if (i == tab) {
-                frame(graphics, tx - 1, ty - 1, TAB + 2, TAB + 2, 0xFFFFFFFF);
-            }
+    public void renderImGui() {
+        NpcImGui.renderBackdrop(parent);
+        if (tabs.isEmpty()) {
+            return;
         }
 
-        int hovered = slotAt(mouseX, mouseY);
-        for (int row = 0; row < rows; row++) {
-            for (int col = 0; col < COLS; col++) {
-                int sx = gridX + col * SLOT;
-                int sy = gridY + row * SLOT;
-                EditorSkin.drawSlot(graphics, sx, sy);
-                int index = (row + scrollRow) * COLS + col;
-                if (index < shown.size()) {
-                    ItemStack stack = shown.get(index);
-                    graphics.renderItem(stack, sx + 1, sy + 1);
-                    graphics.renderItemDecorations(font, stack, sx + 1, sy + 1);
+        float unit = ImGuiScaling.guiPixel();
+        float displayW = ImGui.getIO().getDisplaySizeX();
+        float displayH = ImGui.getIO().getDisplaySizeY();
+        float slotPx = SLOT * unit;
+        float gridW = COLS * slotPx + 8.0F * unit;
+        int tabsPerRow = Math.max(1, (int) ((COLS * SLOT + TAB_GAP) / (SLOT + TAB_GAP)));
+        int tabRows = (tabs.size() + tabsPerRow - 1) / tabsPerRow;
+        int visibleRows = Mth.clamp((int) ((displayH / unit - 105.0F - tabRows * (SLOT + TAB_GAP)) / SLOT), 3, 9);
+        float gridH = visibleRows * slotPx;
+
+        ImGui.setNextWindowPos(displayW / 2.0F, displayH / 2.0F, ImGuiCond.Always, 0.5F, 0.5F);
+        if (ImGuiPanel.LIGHT.begin("##item_picker", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove)) {
+            int panelText = Theme.get().panelText & 0xFFFFFF;
+            ImGuiText.of(title.copy().withStyle(ChatFormatting.BOLD)).withColor(panelText).submit();
+            ImGuiText tabName = ImGuiText.of(tabs.get(tab).name()).withColor(panelText);
+            ImGui.sameLine(Math.max(0.0F, gridW - tabName.width()));
+            tabName.submit();
+
+            // Category tabs
+            ImDrawList drawList = ImGui.getWindowDrawList();
+            ImGuiSprite slotSprite = ImGuiSprite.ofTexture(NpcImGui.TEX_ITEM_SLOT);
+            for (int i = 0; i < tabs.size(); i++) {
+                if (i % tabsPerRow != 0) {
+                    ImGui.sameLine(0.0F, TAB_GAP * unit);
                 }
-                if (index == hovered) {
-                    graphics.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x80FFFFFF);
+                float tx = ImGui.getCursorScreenPosX();
+                float ty = ImGui.getCursorScreenPosY();
+                ImGui.pushID(i);
+                boolean clicked = ImGui.invisibleButton("##tab", slotPx, slotPx);
+                boolean hovered = ImGui.isItemHovered();
+                slotSprite.draw(drawList, tx, ty, slotPx, slotPx);
+                ImGuiItems.draw(drawList, tabs.get(i).icon(), tx + unit, ty + unit, 16.0F * unit);
+                if (i == tab) {
+                    drawList.addRect(tx - unit, ty - unit, tx + slotPx + unit, ty + slotPx + unit,
+                            NpcImGui.colorU32(0xFFFFFFFF), 0.0F, 0, unit);
+                }
+                if (hovered) {
+                    ImGuiWidgets.tooltip(tabs.get(i).name());
+                }
+                if (clicked) {
+                    tab = i;
+                    lastTab = i;
+                    search.set("");
+                    refresh();
+                    scroll.reset();
+                }
+                ImGui.popID();
+            }
+
+            ImGui.setNextItemWidth(gridW);
+            if (ImGuiWidgets.textField("item_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
+                refresh();
+                scroll.reset();
+            }
+
+            ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
+            if (ImGui.beginChild("##item_grid", gridW, gridH, false, ImGuiWindowFlags.NoScrollWithMouse)) {
+                scroll.apply();
+                if (shown.isEmpty()) {
+                    ImGuiText.of(Component.translatable("npc_assembler.picker.nothing")).withColor(panelText).submit();
+                } else {
+                    int totalRows = (shown.size() + COLS - 1) / COLS;
+                    ImDrawList gridDraw = ImGui.getWindowDrawList();
+                    ImGuiListClipper.forEach(totalRows, Math.round(slotPx), new ImListClipperCallback() {
+                        @Override
+                        public void accept(int row) {
+                            float rowY = ImGui.getCursorScreenPosY();
+                            float rowX = ImGui.getCursorScreenPosX();
+                            ImGui.dummy(COLS * slotPx, slotPx);
+                            for (int col = 0; col < COLS; col++) {
+                                int index = row * COLS + col;
+                                float sx = rowX + col * slotPx;
+                                float sy = rowY;
+                                if (index >= shown.size()) {
+                                    slotSprite.draw(gridDraw, sx, sy, slotPx, slotPx);
+                                    continue;
+                                }
+                                ItemStack stack = shown.get(index);
+                                ImGui.setCursorScreenPos(sx, sy);
+                                ImGui.pushID(index);
+                                boolean clicked = ImGui.invisibleButton("##item", slotPx, slotPx);
+                                boolean hovered = ImGui.isItemHovered();
+                                slotSprite.draw(gridDraw, sx, sy, slotPx, slotPx);
+                                ImGuiItems.draw(gridDraw, stack, sx + unit, sy + unit, 16.0F * unit);
+                                if (hovered) {
+                                    gridDraw.addRectFilled(sx + unit, sy + unit, sx + slotPx - unit, sy + slotPx - unit,
+                                            NpcImGui.colorU32(0x60FFFFFF));
+                                    ImGuiItems.tooltip(stack);
+                                }
+                                if (clicked) {
+                                    ItemStack picked = stack.copy();
+                                    boolean fromInv = tabs.get(tab).inventory();
+                                    Block pickedBlock = blocks ? resolveBlock(stack) : null;
+                                    pendingClose = () -> {
+                                        lastPickFromInventory = fromInv;
+                                        lastPickedBlock = pickedBlock;
+                                        onClose();
+                                        onPick.accept(picked);
+                                        parent.rebuildInspector();
+                                    };
+                                }
+                                ImGui.popID();
+                            }
+                            ImGui.setCursorScreenPos(rowX, rowY + slotPx);
+                        }
+                    });
                 }
             }
-        }
-        if (shown.isEmpty()) {
-            String key = tabs.get(tab).inventory ? "npc_assembler.picker.inventory_empty" : "npc_assembler.picker.nothing";
-            Component empty = Component.translatable(key);
-            graphics.drawString(font, empty, gridX + 4, gridY + 5, theme.panelText, false);
-        }
-        int max = maxScroll();
-        if (max > 0) {
-            int trackX = gridX + COLS * SLOT + 2;
-            int trackH = rows * SLOT;
-            graphics.fill(trackX, gridY, trackX + 4, gridY + trackH, 0x40000000);
-            int barH = Math.max(10, trackH * rows / (rows + max));
-            int barY = gridY + (trackH - barH) * scrollRow / max;
-            graphics.fill(trackX, barY, trackX + 4, barY + barH, (theme.panelText & 0xFFFFFF) | 0xE0000000);
-        }
-        super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.flush();
-        // still in front of the grid's items, which are drawn 150 further forward
-        if (hovered >= 0) {
-            graphics.renderTooltip(font, shown.get(hovered), mouseX, mouseY);
-        } else {
-            int hoveredTab = tabAt(mouseX, mouseY);
-            if (hoveredTab >= 0) {
-                graphics.renderTooltip(font, tabs.get(hoveredTab).name, mouseX, mouseY);
+            ImGui.endChild();
+            ImGui.popStyleColor();
+
+            float cancelW = 56.0F * unit;
+            ImGui.setCursorPosX(ImGui.getCursorPosX() + Math.max(0.0F, gridW - cancelW));
+            if (ImGuiButton.of(Component.translatable("gui.cancel")).withSize(cancelW, BUTTON_H * unit).submit()) {
+                pendingClose = this::onClose;
             }
         }
-        graphics.flush();
-        graphics.pose().popPose();
-    }
+        ImGuiPanel.LIGHT.end();
 
-    private static void frame(GuiGraphics graphics, int x, int y, int w, int h, int color) {
-        graphics.fill(x, y, x + w, y + 1, color);
-        graphics.fill(x, y + h - 1, x + w, y + h, color);
-        graphics.fill(x, y, x + 1, y + h, color);
-        graphics.fill(x + w - 1, y, x + w, y + h, color);
-    }
-
-    @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        int clickedTab = tabAt(mx, my);
-        if (clickedTab >= 0) {
-            selectTab(clickedTab);
-            return true;
+        if (pendingClose != null) {
+            Runnable action = pendingClose;
+            pendingClose = null;
+            action.run();
         }
-        int index = slotAt(mx, my);
-        if (index >= 0) {
-            pick(shown.get(index));
-            return true;
-        }
-        int trackX = gridX + COLS * SLOT + 2;
-        if (maxScroll() > 0 && mx >= trackX && mx < trackX + 4 && my >= gridY && my < gridY + rows * SLOT) {
-            scrollRow = (int) Math.round((my - gridY) / (rows * SLOT) * maxScroll());
-            return true;
-        }
-        return super.mouseClicked(mx, my, button);
     }
 
-    @Override
-    protected void pick(ItemStack stack) {
-        lastPickFromInventory = tabs.get(tab).inventory;
-        lastPickedBlock = itemless.containsKey(stack) ? itemless.get(stack) : BlockIcons.placedBy(stack);
-        lastTab = tab;
-        super.pick(stack.copy());
-    }
-
-    @Override
-    protected boolean scroll(double amount) {
-        scrollRow = Mth.clamp(scrollRow - (int) Math.signum(amount), 0, maxScroll());
-        return true;
+    private @Nullable Block resolveBlock(ItemStack stack) {
+        Block special = itemless.get(stack);
+        if (special != null) {
+            return special;
+        }
+        return stack.getItem() instanceof BlockItem blockItem ? blockItem.getBlock() : null;
     }
 
     @Override
     public void onClose() {
-        lastTab = tab;
-        super.onClose();
+        if (minecraft != null) {
+            minecraft.setScreen(parent);
+        }
     }
 }

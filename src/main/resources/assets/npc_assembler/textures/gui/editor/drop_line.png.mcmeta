@@ -1,17 +1,21 @@
 {
-  "npc_assembler": {
-    "scaling": "tile",
-    "_comment": "The line itself is the 3 rows between the paddings. The first 20 columns (the connector bump) are drawn once, the middle repeats.",
-    "border": {
-      "left": 20,
-      "top": 0,
-      "right": 2,
-      "bottom": 0
-    },
+  "gui": {
+    "scaling": {
+      "type": "nine_slice",
+      "width": 48,
+      "height": 10,
+      "border": {
+        "left": 20,
+        "top": 0,
+        "right": 2,
+        "bottom": 0
+      }
+    }
+  },
+  "mod_assembler": {
     "padding": {
       "top": 2,
       "bottom": 5
-    },
-    "fit": false
+    }
   }
 }

@@ -1,23 +1,42 @@
 package net.to0pa.npc_assembler.impl.util;
 
+import com.macuguita.mod_assembler.api.text.TextEffect;
+import com.macuguita.mod_assembler.api.text.TextEffectStyle;
+import com.macuguita.mod_assembler.api.text.TextEffects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Function;
 
 // The markup of NPC dialog text, a small markdown: *italic*, **bold**, __underline__, ~~strikethrough~~,
-// ||obfuscated||, [text](color) for colored text, ${name} for a server-filled variable and $<key> for a
-// client translation. A marker only counts with a partner and text on the right side. A backslash shows
-// the next special character as typed.
+// ||obfuscated||, [text](color_or_shader) for colored text and custom shader text effects (or comma-separated
+// combinations), ${name} for a server-filled variable and $<key> for a client translation. A marker only counts
+// with a partner and text on the right side. A backslash shows the next special character as typed.
 @ApiStatus.Internal
 public final class RichText {
     public static final String SPECIAL = "\\*_~|$[],>";
     private static final int MAX_DEPTH = 3;
+    private static final int MAX_EFFECTS = 8;
+
+    private static final Map<String, TextEffect> BUILTIN_EFFECTS = Map.of(
+            "shake", TextEffects.SHAKE,
+            "wave", TextEffects.WAVE,
+            "grow", TextEffects.GROW,
+            "rainbow", TextEffects.RAINBOW,
+            "gradient", TextEffects.GRADIENT,
+            "outline", TextEffects.OUTLINE,
+            "glow", TextEffects.GLOW,
+            "fade", TextEffects.FADE,
+            "blink", TextEffects.BLINK,
+            "vertical_shadow", TextEffects.VERTICAL_SHADOW
+    );
 
     public enum Kind {TEXT, MARKUP, VARIABLE, TRANSLATION}
 
@@ -33,9 +52,17 @@ public final class RichText {
         public static final Resolver NONE = new Resolver(RichText::unknown, RichText::unknown);
     }
 
-    private enum Lex {TEXT, ESCAPE, ITALIC, BOLD, UNDERLINE, STRIKETHROUGH, OBFUSCATED, COLOR_OPEN, COLOR_CLOSE, VARIABLE, TRANSLATION}
+    private enum Lex {TEXT, ESCAPE, ITALIC, BOLD, UNDERLINE, STRIKETHROUGH, OBFUSCATED, STYLE_OPEN, STYLE_CLOSE, VARIABLE, TRANSLATION}
 
-    private record Lexeme(Lex type, int start, int end, String content, int color) {
+    private record BracketStyle(@Nullable Integer color, List<TextEffect> effects) {
+        static final BracketStyle EMPTY = new BracketStyle(null, List.of());
+    }
+
+    private record Lexeme(Lex type, int start, int end, String content, BracketStyle bracket) {
+        Lexeme(Lex type, int start, int end, String content) {
+            this(type, start, end, content, BracketStyle.EMPTY);
+        }
+
         boolean isEmphasis() {
             return type == Lex.ITALIC || type == Lex.BOLD || type == Lex.UNDERLINE || type == Lex.STRIKETHROUGH
                     || type == Lex.OBFUSCATED;
@@ -52,16 +79,16 @@ public final class RichText {
     public static List<Token> tokens(String text) {
         List<Lexeme> lexemes = lex(text);
         boolean[] active = new boolean[lexemes.size()];
-        Map<Integer, Integer> colorPartners = new HashMap<>();
+        Map<Integer, Integer> stylePartners = new HashMap<>();
         pairEmphasis(text, lexemes, active);
-        pairColors(lexemes, active, colorPartners);
+        pairBrackets(lexemes, active, stylePartners);
 
         List<Token> tokens = new ArrayList<>();
         EnumMap<Lex, Boolean> flags = new EnumMap<>(Lex.class);
-        Deque<Integer> colors = new ArrayDeque<>();
+        Deque<BracketStyle> brackets = new ArrayDeque<>();
         for (int i = 0; i < lexemes.size(); i++) {
             Lexeme lexeme = lexemes.get(i);
-            Style style = style(flags, colors);
+            Style style = style(flags, brackets);
             switch (lexeme.type()) {
                 case TEXT, ESCAPE ->
                         tokens.add(new Token(lexeme.start(), lexeme.end(), Kind.TEXT, style, lexeme.content()));
@@ -79,10 +106,10 @@ public final class RichText {
                     tokens.add(new Token(lexeme.start(), lexeme.end(), Kind.MARKUP, style, ""));
                     if (lexeme.isEmphasis()) {
                         flags.put(lexeme.type(), !flags.getOrDefault(lexeme.type(), false));
-                    } else if (lexeme.type() == Lex.COLOR_OPEN) {
-                        colors.push(lexemes.get(colorPartners.get(i)).color());
+                    } else if (lexeme.type() == Lex.STYLE_OPEN) {
+                        brackets.push(lexemes.get(stylePartners.get(i)).bracket());
                     } else {
-                        colors.pop();
+                        brackets.pop();
                     }
                 }
             }
@@ -90,7 +117,7 @@ public final class RichText {
         return tokens;
     }
 
-    private static Style style(EnumMap<Lex, Boolean> flags, Deque<Integer> colors) {
+    private static Style style(EnumMap<Lex, Boolean> flags, Deque<BracketStyle> brackets) {
         Style style = Style.EMPTY;
         if (flags.getOrDefault(Lex.BOLD, false)) {
             style = style.withBold(true);
@@ -107,10 +134,64 @@ public final class RichText {
         if (flags.getOrDefault(Lex.OBFUSCATED, false)) {
             style = style.withObfuscated(true);
         }
-        if (!colors.isEmpty()) {
-            style = style.withColor(TextColor.fromRgb(colors.peek()));
+        if (!brackets.isEmpty()) {
+            for (BracketStyle bracket : brackets) {
+                if (bracket.color() != null) {
+                    style = style.withColor(TextColor.fromRgb(bracket.color()));
+                    break;
+                }
+            }
+            List<TextEffect> effects = null;
+            for (Iterator<BracketStyle> it = brackets.descendingIterator(); it.hasNext(); ) {
+                BracketStyle bracket = it.next();
+                for (TextEffect effect : bracket.effects()) {
+                    if (effects == null) {
+                        effects = new ArrayList<>();
+                    }
+                    if (!effects.contains(effect) && effects.size() < MAX_EFFECTS) {
+                        effects.add(effect);
+                    }
+                }
+            }
+            if (effects != null && !effects.isEmpty()) {
+                style = applyEffects(style, effects);
+            }
         }
         return style;
+    }
+
+    private static Style applyEffects(Style style, List<TextEffect> effects) {
+        if (effects.isEmpty() || !(style instanceof TextEffectStyle)) {
+            return style;
+        }
+        try {
+            return TextEffect.apply(style, effects.toArray(TextEffect[]::new));
+        } catch (ClassCastException | AbstractMethodError ignored) {
+            // Mixins are not applied in headless unit tests even when Fabric interface injection is present.
+            return style;
+        }
+    }
+
+    private static Style mergeStyles(Style inner, Style base) {
+        Style merged = inner.applyTo(base);
+        if (merged instanceof TextEffectStyle) {
+            try {
+                List<TextEffect> baseEffects = TextEffect.effectsOf(base);
+                List<TextEffect> innerEffects = TextEffect.effectsOf(inner);
+                if (!baseEffects.isEmpty() && !innerEffects.isEmpty()) {
+                    List<TextEffect> combined = new ArrayList<>(baseEffects);
+                    for (TextEffect effect : innerEffects) {
+                        if (!combined.contains(effect) && combined.size() < MAX_EFFECTS) {
+                            combined.add(effect);
+                        }
+                    }
+                    merged = applyEffects(merged, combined);
+                }
+            } catch (ClassCastException | AbstractMethodError ignored) {
+                // Mixins are not applied in headless unit tests.
+            }
+        }
+        return merged;
     }
 
     private static List<Lexeme> lex(String text) {
@@ -128,14 +209,14 @@ public final class RichText {
                 continue;
             }
             if (textStart >= 0) {
-                lexemes.add(new Lexeme(Lex.TEXT, textStart, i, text.substring(textStart, i), 0));
+                lexemes.add(new Lexeme(Lex.TEXT, textStart, i, text.substring(textStart, i)));
                 textStart = -1;
             }
             lexemes.add(special.get());
             i = special.get().end();
         }
         if (textStart >= 0) {
-            lexemes.add(new Lexeme(Lex.TEXT, textStart, length, text.substring(textStart), 0));
+            lexemes.add(new Lexeme(Lex.TEXT, textStart, length, text.substring(textStart)));
         }
         return lexemes;
     }
@@ -146,40 +227,40 @@ public final class RichText {
         switch (character) {
             case '\\' -> {
                 if (next != '\0' && SPECIAL.indexOf(next) >= 0) {
-                    return Optional.of(new Lexeme(Lex.ESCAPE, i, i + 2, Character.toString(next), 0));
+                    return Optional.of(new Lexeme(Lex.ESCAPE, i, i + 2, Character.toString(next)));
                 }
             }
             case '*' -> {
-                return Optional.of(next == '*' ? new Lexeme(Lex.BOLD, i, i + 2, "", 0) : new Lexeme(Lex.ITALIC, i, i + 1, "", 0));
+                return Optional.of(next == '*' ? new Lexeme(Lex.BOLD, i, i + 2, "") : new Lexeme(Lex.ITALIC, i, i + 1, ""));
             }
             case '_' -> {
                 if (next == '_') {
-                    return Optional.of(new Lexeme(Lex.UNDERLINE, i, i + 2, "", 0));
+                    return Optional.of(new Lexeme(Lex.UNDERLINE, i, i + 2, ""));
                 }
             }
             case '~' -> {
                 if (next == '~') {
-                    return Optional.of(new Lexeme(Lex.STRIKETHROUGH, i, i + 2, "", 0));
+                    return Optional.of(new Lexeme(Lex.STRIKETHROUGH, i, i + 2, ""));
                 }
             }
             case '|' -> {
                 if (next == '|') {
-                    return Optional.of(new Lexeme(Lex.OBFUSCATED, i, i + 2, "", 0));
+                    return Optional.of(new Lexeme(Lex.OBFUSCATED, i, i + 2, ""));
                 }
             }
             case '$' -> {
                 return replacement(text, i, next);
             }
             case '[' -> {
-                return Optional.of(new Lexeme(Lex.COLOR_OPEN, i, i + 1, "", 0));
+                return Optional.of(new Lexeme(Lex.STYLE_OPEN, i, i + 1, ""));
             }
             case ']' -> {
                 if (next == '(') {
                     int close = closing(text, i + 2, ')');
                     if (close > 0) {
-                        Optional<Integer> color = parseColor(text.substring(i + 2, close));
-                        if (color.isPresent()) {
-                            return Optional.of(new Lexeme(Lex.COLOR_CLOSE, i, close + 1, "", color.get()));
+                        Optional<BracketStyle> parsed = parseBracketStyle(text.substring(i + 2, close));
+                        if (parsed.isPresent()) {
+                            return Optional.of(new Lexeme(Lex.STYLE_CLOSE, i, close + 1, "", parsed.get()));
                         }
                     }
                 }
@@ -211,7 +292,7 @@ public final class RichText {
         if (close < 0) {
             return Optional.empty();
         }
-        return Optional.of(new Lexeme(type, i, close + 1, text.substring(i + 2, close), 0));
+        return Optional.of(new Lexeme(type, i, close + 1, text.substring(i + 2, close)));
     }
 
     // Whether the character at i is an escaped special character (both chars are skipped).
@@ -328,6 +409,57 @@ public final class RichText {
         return Optional.ofNullable(formatting.getColor());
     }
 
+    // Parses a shader text effect id (namespace:path) or a built-in Mod Assembler effect name (e.g. wave, rainbow).
+    public static Optional<TextEffect> parseEffect(String spec) {
+        String trimmed = spec.trim().toLowerCase(Locale.ROOT);
+        if (trimmed.isEmpty()) {
+            return Optional.empty();
+        }
+        TextEffect builtin = BUILTIN_EFFECTS.get(trimmed);
+        if (builtin != null) {
+            return Optional.of(builtin);
+        }
+        int colon = trimmed.indexOf(':');
+        if (colon <= 0 || colon >= trimmed.length() - 1) {
+            return Optional.empty();
+        }
+        ResourceLocation id = ResourceLocation.tryParse(trimmed);
+        return id != null ? Optional.of(TextEffect.of(id)) : Optional.empty();
+    }
+
+    // Parses the inside of [text](...) as a color, a shader text effect id, or a comma-separated combination of both.
+    private static Optional<BracketStyle> parseBracketStyle(String spec) {
+        if (spec.isBlank()) {
+            return Optional.empty();
+        }
+        String[] parts = spec.split(",", -1);
+        Integer color = null;
+        List<TextEffect> effects = null;
+        for (String raw : parts) {
+            String part = raw.trim();
+            if (part.isEmpty()) {
+                return Optional.empty();
+            }
+            Optional<Integer> parsedColor = parseColor(part);
+            if (parsedColor.isPresent()) {
+                color = parsedColor.get();
+                continue;
+            }
+            Optional<TextEffect> parsedEffect = parseEffect(part);
+            if (parsedEffect.isPresent()) {
+                if (effects == null) {
+                    effects = new ArrayList<>();
+                }
+                if (!effects.contains(parsedEffect.get()) && effects.size() < MAX_EFFECTS) {
+                    effects.add(parsedEffect.get());
+                }
+                continue;
+            }
+            return Optional.empty();
+        }
+        return Optional.of(new BracketStyle(color, effects == null ? List.of() : List.copyOf(effects)));
+    }
+
     // Pairs each kind's style markers, opener then closer. Unpaired markers stay as typed.
     private static void pairEmphasis(String text, List<Lexeme> lexemes, boolean[] active) {
         EnumMap<Lex, Integer> openAt = new EnumMap<>(Lex.class);
@@ -349,13 +481,13 @@ public final class RichText {
         }
     }
 
-    private static void pairColors(List<Lexeme> lexemes, boolean[] active, Map<Integer, Integer> partners) {
+    private static void pairBrackets(List<Lexeme> lexemes, boolean[] active, Map<Integer, Integer> partners) {
         Deque<Integer> open = new ArrayDeque<>();
         for (int i = 0; i < lexemes.size(); i++) {
             Lex type = lexemes.get(i).type();
-            if (type == Lex.COLOR_OPEN) {
+            if (type == Lex.STYLE_OPEN) {
                 open.push(i);
-            } else if (type == Lex.COLOR_CLOSE && !open.isEmpty()) {
+            } else if (type == Lex.STYLE_CLOSE && !open.isEmpty()) {
                 int opener = open.pop();
                 active[opener] = true;
                 active[i] = true;
@@ -377,7 +509,7 @@ public final class RichText {
         StringBuilder run = new StringBuilder();
         Style runStyle = base;
         for (Token token : tokens(text)) {
-            Style style = token.style().applyTo(base);
+            Style style = mergeStyles(token.style(), base);
             Optional<String> shown = switch (token.kind()) {
                 case TEXT -> Optional.of(token.content());
                 case MARKUP -> Optional.of("");

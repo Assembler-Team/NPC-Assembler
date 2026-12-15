@@ -1,17 +1,31 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
+import com.macuguita.mod_assembler.client.api.ImGuiScaling;
+import com.macuguita.mod_assembler.client.api.ImGuiScreen;
+import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
+import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import imgui.ImDrawList;
+import imgui.ImGui;
+import imgui.ImGuiListClipper;
+import imgui.callback.ImListClipperCallback;
+import imgui.flag.ImGuiCol;
+import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiWindowFlags;
+import imgui.type.ImString;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
-import net.to0pa.npc_assembler.client.impl.GuiUtil;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,27 +34,24 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 @ApiStatus.Internal
-public final class SoundPickerScreen extends PickerScreen<ResourceLocation> {
-    private static final int PAD = 8;
-    private static final int ROW = 14;
-    private static final int LIST_W = 260;
-    private static final int SCROLL_W = 6;
-    private static final int PLAY_W = 14;
+public final class SoundPickerScreen extends ImGuiScreen {
+    private static final float LIST_W = 266.0F;
+    private static final float ROW_H = 14.0F;
+    private static final float PLAY_W = 14.0F;
+    private static final float BUTTON_H = 18.0F;
 
+    private final EditorScreen parent;
+    private final Consumer<ResourceLocation> onPick;
     private final List<ResourceLocation> all = new ArrayList<>();
     private List<ResourceLocation> shown = List.of();
-    private int scroll;
-    private int left;
-    private int top;
-    private int panelW;
-    private int panelH;
-    private int listX;
-    private int listY;
-    private int rows;
-    private EditBox search;
+    private final ImString search = new ImString(80);
+    private final SmoothScroll scroll = SmoothScroll.create();
+    private @Nullable Runnable pendingClose;
 
     public SoundPickerScreen(EditorScreen parent, Consumer<ResourceLocation> onPick) {
-        super(parent, onPick, Component.translatable("npc_assembler.sound_picker.title"));
+        super(Component.translatable("npc_assembler.sound_picker.title"));
+        this.parent = parent;
+        this.onPick = onPick;
     }
 
     static void preview(String sound, float volume, float pitch) {
@@ -54,36 +65,30 @@ public final class SoundPickerScreen extends PickerScreen<ResourceLocation> {
 
     @Override
     protected void init() {
-        parent.init(minecraft, width, height); // the editor stays drawn behind the picker
-        if (all.isEmpty()) {
+        if (all.isEmpty() && minecraft != null) {
             all.addAll(minecraft.getSoundManager().getAvailableSounds());
             all.sort(Comparator.comparing(Object::toString));
         }
-        panelW = PAD * 2 + LIST_W + SCROLL_W;
-        int fixed = PAD + 12 + 16 + 6 + 6 + 18 + PAD;
-        rows = Mth.clamp((height - 20 - fixed) / ROW, 4, 16);
-        panelH = fixed + rows * ROW;
-        left = (width - panelW) / 2;
-        top = (height - panelH) / 2;
-        int searchY = top + PAD + 12;
-        listX = left + PAD;
-        listY = searchY + 16 + 6;
-
-        String query = search == null ? "" : search.getValue();
-        search = new EditorSkin.Field(font, left + PAD, searchY, panelW - PAD * 2, 16,
-                Component.translatable("npc_assembler.picker.search"));
-        search.setMaxLength(80);
-        search.setValue(query);
-        search.setHint(Component.translatable("npc_assembler.picker.search").withStyle(ChatFormatting.GRAY));
-        search.setResponder(value -> refresh());
-        addRenderableWidget(search);
-        setInitialFocus(search);
-        addRenderableWidget(new EditorSkin.SkinnedButton("button", left + panelW - PAD - 56, listY + rows * ROW + 6, 56, 18, Component.translatable("gui.cancel"), value -> onClose()));
         refresh();
     }
 
+    @Override
+    public ImGuiTheme theme() {
+        return NpcImGui.THEME;
+    }
+
+    @Override
+    public boolean drawsBackground() {
+        return false;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private void refresh() {
-        String[] words = search.getValue().toLowerCase(Locale.ROOT).trim().split("\\s+");
+        String[] words = search.get().toLowerCase(Locale.ROOT).trim().split("\\s+");
         List<ResourceLocation> result = new ArrayList<>();
         for (ResourceLocation id : all) {
             String text = id.toString();
@@ -99,107 +104,114 @@ public final class SoundPickerScreen extends PickerScreen<ResourceLocation> {
             }
         }
         shown = result;
-        scroll = Math.min(scroll, maxScroll());
-    }
-
-    private int maxScroll() {
-        return Math.max(0, shown.size() - rows);
-    }
-
-    private int rowAt(double mx, double my) {
-        if (mx < listX || mx >= listX + LIST_W || my < listY || my >= listY + rows * ROW) {
-            return -1;
-        }
-        int index = (int) ((my - listY) / ROW) + scroll;
-        return index < shown.size() ? index : -1;
     }
 
     private static String label(ResourceLocation id) {
         return id.getNamespace().equals("minecraft") ? id.getPath() : id.toString();
     }
 
-    //? if >=1.20.2 {
     @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // the editor is drawn behind instead
-    }
-    //?}
+    public void renderImGui() {
+        NpcImGui.renderBackdrop(parent);
 
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        parent.render(graphics, -1000, -1000, partialTick);
-        graphics.flush();
-        Theme theme = Theme.get();
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 300);
-        graphics.fill(0, 0, width, height, theme.popupShade);
-        graphics.flush();
-        GuiUtil.setShadowFloorHere(graphics, 0.5F); // shadows show on the dark layer only
-        graphics.pose().translate(0, 0, 1);
-        GuiUtil.slicedShadowed(graphics, EditorSkin.PANEL, left, top, panelW, panelH);
-        graphics.drawString(font, title.copy().withStyle(ChatFormatting.BOLD), left + PAD, top + PAD, theme.panelText, false);
-        Component count = Component.literal(Integer.toString(shown.size()));
-        graphics.drawString(font, count, left + panelW - PAD - font.width(count), top + PAD, theme.panelText, false);
+        float unit = ImGuiScaling.guiPixel();
+        float displayW = ImGui.getIO().getDisplaySizeX();
+        float displayH = ImGui.getIO().getDisplaySizeY();
+        float listW = LIST_W * unit;
+        float rowH = ROW_H * unit;
+        int visibleRows = Mth.clamp((int) ((displayH / unit - 90.0F) / ROW_H), 4, 16);
+        float listH = visibleRows * rowH;
 
-        graphics.fill(listX, listY, listX + LIST_W, listY + rows * ROW, 0x30000000);
-        int hovered = rowAt(mouseX, mouseY);
-        for (int row = 0; row < rows && row + scroll < shown.size(); row++) {
-            int index = row + scroll;
-            int ry = listY + row * ROW;
-            boolean onPlay = index == hovered && mouseX < listX + PLAY_W;
-            if (index == hovered) {
-                graphics.fill(onPlay ? listX : listX + PLAY_W, ry, onPlay ? listX + PLAY_W : listX + LIST_W, ry + ROW, 0x50FFFFFF);
+        ImGui.setNextWindowPos(displayW / 2.0F, displayH / 2.0F, ImGuiCond.Always, 0.5F, 0.5F);
+        if (ImGuiPanel.LIGHT.begin("##sound_picker", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove)) {
+            int panelText = Theme.get().panelText & 0xFFFFFF;
+            ImGuiText.of(title.copy().withStyle(ChatFormatting.BOLD)).withColor(panelText).submit();
+            ImGuiText count = ImGuiText.of(Component.literal(Integer.toString(shown.size()))).withColor(panelText);
+            ImGui.sameLine(Math.max(0.0F, listW - count.width()));
+            count.submit();
+
+            ImGui.setNextItemWidth(listW);
+            if (ImGuiWidgets.textField("sound_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
+                refresh();
+                scroll.reset();
             }
-            int px = listX + 4;
-            int py = ry + 3;
-            for (int i = 0; i < 4; i++) {
-                graphics.fill(px + i, py + i, px + i + 1, py + 8 - i, theme.panelText | 0xFF000000);
+
+            ImGui.pushStyleColor(ImGuiCol.ChildBg, NpcImGui.colorU32(0x30000000));
+            if (ImGui.beginChild("##sound_list", listW, listH, false, ImGuiWindowFlags.NoScrollWithMouse)) {
+                scroll.apply();
+                if (shown.isEmpty()) {
+                    ImGuiText.of(Component.translatable("npc_assembler.sound_picker.nothing"))
+                            .withColor(panelText)
+                            .submit();
+                } else {
+                    float availW = ImGui.getContentRegionAvailX();
+                    float playW = PLAY_W * unit;
+                    ImDrawList drawList = ImGui.getWindowDrawList();
+                    ImGuiListClipper.forEach(shown.size(), Math.round(rowH), new ImListClipperCallback() {
+                        @Override
+                        public void accept(int index) {
+                            ResourceLocation id = shown.get(index);
+                            float rx = ImGui.getCursorScreenPosX();
+                            float ry = ImGui.getCursorScreenPosY();
+                            ImGui.pushID(index);
+                            boolean clicked = ImGui.invisibleButton("##snd", availW, rowH);
+                            boolean hovered = ImGui.isItemHovered();
+                            boolean onPlay = hovered && ImGui.getMousePosX() < rx + playW;
+                            if (hovered) {
+                                float hx1 = onPlay ? rx : rx + playW;
+                                float hx2 = onPlay ? rx + playW : rx + availW;
+                                drawList.addRectFilled(hx1, ry, hx2, ry + rowH, NpcImGui.colorU32(0x50FFFFFF));
+                            }
+                            // Play triangle
+                            float px = rx + 4.0F * unit;
+                            float py = ry + 3.0F * unit;
+                            drawList.addTriangleFilled(px, py, px + 5.0F * unit, py + 4.0F * unit,
+                                    px, py + 8.0F * unit, NpcImGui.colorU32(0xFF000000 | panelText));
+                            ImGuiText.of(Component.literal(label(id)))
+                                    .withColor(panelText)
+                                    .scrolling(Math.max(10.0F * unit, availW - playW - 4.0F * unit))
+                                    .draw(drawList, rx + playW + 2.0F * unit, ry + 3.0F * unit);
+                            if (onPlay) {
+                                ImGuiWidgets.tooltip(Component.translatable("npc_assembler.sound_picker.play"));
+                            }
+                            if (clicked) {
+                                if (onPlay) {
+                                    preview(id.toString(), 1.0F, 1.0F);
+                                } else {
+                                    pendingClose = () -> {
+                                        onClose();
+                                        onPick.accept(id);
+                                        parent.rebuildInspector();
+                                    };
+                                }
+                            }
+                            ImGui.popID();
+                        }
+                    });
+                }
             }
-            graphics.drawString(font, font.plainSubstrByWidth(label(shown.get(index)), LIST_W - PLAY_W - 4),
-                    listX + PLAY_W + 2, ry + 3, theme.panelText, false);
+            ImGui.endChild();
+            ImGui.popStyleColor();
+
+            float cancelW = 56.0F * unit;
+            ImGui.setCursorPosX(ImGui.getCursorPosX() + Math.max(0.0F, listW - cancelW));
+            if (ImGuiButton.of(Component.translatable("gui.cancel")).withSize(cancelW, BUTTON_H * unit).submit()) {
+                pendingClose = this::onClose;
+            }
         }
-        if (shown.isEmpty()) {
-            graphics.drawString(font, Component.translatable("npc_assembler.sound_picker.nothing"), listX + 4, listY + 4, theme.panelText, false);
+        ImGuiPanel.LIGHT.end();
+
+        if (pendingClose != null) {
+            Runnable action = pendingClose;
+            pendingClose = null;
+            action.run();
         }
-        int max = maxScroll();
-        if (max > 0) {
-            int trackX = listX + LIST_W + 2;
-            int trackH = rows * ROW;
-            graphics.fill(trackX, listY, trackX + 4, listY + trackH, 0x40000000);
-            int barH = Math.max(10, trackH * rows / (rows + max));
-            int barY = listY + (trackH - barH) * scroll / max;
-            graphics.fill(trackX, barY, trackX + 4, barY + barH, (theme.panelText & 0xFFFFFF) | 0xE0000000);
-        }
-        super.render(graphics, mouseX, mouseY, partialTick);
-        if (hovered >= 0 && mouseX < listX + PLAY_W) {
-            graphics.renderTooltip(font, Component.translatable("npc_assembler.sound_picker.play"), mouseX, mouseY);
-        }
-        graphics.flush();
-        graphics.pose().popPose();
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        int index = rowAt(mx, my);
-        if (index >= 0) {
-            if (mx < listX + PLAY_W) {
-                preview(shown.get(index).toString(), 1.0F, 1.0F);
-            } else {
-                pick(shown.get(index));
-            }
-            return true;
+    public void onClose() {
+        if (minecraft != null) {
+            minecraft.setScreen(parent);
         }
-        int trackX = listX + LIST_W + 2;
-        if (maxScroll() > 0 && mx >= trackX && mx < trackX + 4 && my >= listY && my < listY + rows * ROW) {
-            scroll = (int) Math.round((my - listY) / (rows * ROW) * maxScroll());
-            return true;
-        }
-        return super.mouseClicked(mx, my, button);
-    }
-
-    @Override
-    protected boolean scroll(double amount) {
-        scroll = Mth.clamp(scroll - (int) Math.signum(amount) * 3, 0, maxScroll());
-        return true;
     }
 }

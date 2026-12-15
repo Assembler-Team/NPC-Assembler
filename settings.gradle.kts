@@ -55,7 +55,8 @@ gradle.lifecycle.beforeProject {
             filter { groups.forEach(::includeGroup) }
         }
         strictMaven("https://www.cursemaven.com", "CurseForge", "curse.maven")
-        strictMaven("https://maven.macuguita.com/releases", "Macuguita", "folk.sisby")
+        strictMaven("https://maven.macuguita.com/releases", "Macuguita",  "folk.sisby")
+        strictMaven("https://maven.macuguita.com/snapshots", "Macuguita", "com.macuguita")
         strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
         strictMaven("https://maven.kikugie.dev/snapshots", "KikuGie Snapshots", "dev.kikugie.fletching-table")
     }

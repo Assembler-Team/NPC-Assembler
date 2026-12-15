@@ -29,12 +29,7 @@ abstract class GameRendererMixin {
     @Expression("this.minecraft.gui.render(?, ?)")
     @WrapWithCondition(method = "render", at = @At("MIXINEXTRAS:EXPRESSION"))
     private boolean npc_assembler$positionPickerHud(Gui gui, GuiGraphics graphics, DeltaTracker deltaTracker) {
-        if (!PositionPicker.replacesHud()) {
-            return true;
-        }
-
-        PositionPicker.renderOverlay(graphics);
-        return false;
+        return !PositionPicker.replacesHud();
     }
     //?} else {
     /*@Definition(id = "minecraft", field = "Lnet/minecraft/client/renderer/GameRenderer;minecraft:Lnet/minecraft/client/Minecraft;")
@@ -43,12 +38,7 @@ abstract class GameRendererMixin {
     @Expression("this.minecraft.gui.render(?, ?)")
     @WrapWithCondition(method = "render", at = @At("MIXINEXTRAS:EXPRESSION"))
     private boolean npc_assembler$positionPickerHud(Gui gui, GuiGraphics graphics, float partialTick) {
-        if (!PositionPicker.replacesHud()) {
-            return true;
-        }
-
-        PositionPicker.renderOverlay(graphics);
-        return false;
+        return !PositionPicker.replacesHud();
     }
     *///?}
 }

@@ -107,7 +107,8 @@ public final class NpcBehavior {
     // The name above the entity is its vanilla custom name: hidden-but-set shows it on crosshair hover.
     private static void applyName(Entity entity, NpcInfo info) {
         if (info.nameDisplay == NameDisplay.NONE) {
-            if (entity.hasCustomName() && Objects.equals(entity.getCustomName().getString(), info.name)) {
+            Component customName = entity.getCustomName();
+            if (customName != null && Objects.equals(customName.getString(), info.name)) {
                 entity.setCustomName(null);
             }
             entity.setCustomNameVisible(false);
@@ -139,7 +140,8 @@ public final class NpcBehavior {
         if (entity instanceof ArmorStand stand) {
             stand.setHeadPose(new Rotations(0, 0, 0));
         }
-        if (entity.hasCustomName() && Objects.equals(entity.getCustomName().getString(), info.name)) {
+        Component customName = entity.getCustomName();
+        if (customName != null && Objects.equals(customName.getString(), info.name)) {
             entity.setCustomName(null);
         }
         entity.setCustomNameVisible(false);

@@ -1,6 +1,5 @@
 package net.to0pa.npc_assembler.impl.compiler;
 
-import com.mojang.serialization.Codec;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.NbtOps;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
@@ -59,7 +58,7 @@ final class ValueCompiler {
     }
 
     private static Expr value(ValueBlock<?> block, ExternalSetting<?> hole) {
-        @Nullable ExternalSetting<?> position = hole.axis() == null ? null : hole;
+        ExternalSetting<?> position = hole.axis() == null ? null : hole;
         if (block instanceof NumberValue number) {
             return Expr.number(number.number);
         }
@@ -91,8 +90,9 @@ final class ValueCompiler {
         }
         if (block instanceof NotValue not) {
             Expr operand = setting(not, NotValue.INPUT, position, Expr.constant(false));
-            Optional<Boolean> constant = Expr.staticBoolean(operand);
-            return constant.isPresent() ? Expr.constant(!constant.get()) : Expr.unary(Op.NOT, operand);
+            return Expr.staticBoolean(operand)
+                    .map(constant -> Expr.constant(!constant))
+                    .orElseGet(() -> Expr.unary(Op.NOT, operand));
         }
         if (block instanceof IsEmptyValue empty) {
             return isEmpty(empty, position);
@@ -338,8 +338,9 @@ final class ValueCompiler {
     }
 
     private static Expr plainText(Expr text) {
-        Optional<String> constant = Expr.staticString(text);
-        return constant.isPresent() ? Expr.constant(RichText.plain(constant.get())) : Expr.host("npc_assembler:text.plain", text);
+        return Expr.staticString(text)
+                .map(constant -> Expr.constant(RichText.plain(constant)))
+                .orElseGet(() -> Expr.host("npc_assembler:text.plain", text));
     }
 
     private static Expr compareTexts(CompareTextValue block, @Nullable ExternalSetting<?> position) {
@@ -426,11 +427,8 @@ final class ValueCompiler {
     }
 
     static Expr item(ItemSpec item) {
-        return Expr.constant(new HostConstant(ItemHandle.KIND, encode(ItemSpec.CODEC, item).toString()));
-    }
-
-    private static <T> Object encode(Codec<T> codec, T value) {
-        return codec.encodeStart(NbtOps.INSTANCE, value).result().orElseThrow(
+        Object encoded = ItemSpec.CODEC.encodeStart(NbtOps.INSTANCE, item).result().orElseThrow(
                 () -> new IllegalStateException("Cannot save host constant"));
+        return Expr.constant(new HostConstant(ItemHandle.KIND, encoded.toString()));
     }
 }

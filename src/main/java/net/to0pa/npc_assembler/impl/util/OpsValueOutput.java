@@ -75,9 +75,9 @@ public final class OpsValueOutput<T> implements ValueOutput {
     @SuppressWarnings("deprecation")
     public <V> void store(MapCodec<V> codec, V value) {
         // merge the encoded object's fields into this one
-        successOrPartial(codec.encoder().encodeStart(ops, value)).ifPresent(encoded ->
-                ops.getMap(encoded).result().ifPresent(map ->
-                        map.entries().forEach(pair -> entries.add(Pair.of(pair.getFirst(), () -> pair.getSecond())))));
+        successOrPartial(codec.encoder().encodeStart(ops, value))
+                .flatMap(encoded -> ops.getMap(encoded).result())
+                .ifPresent(map -> map.entries().forEach(pair -> entries.add(Pair.of(pair.getFirst(), pair::getSecond))));
     }
 
     @Override

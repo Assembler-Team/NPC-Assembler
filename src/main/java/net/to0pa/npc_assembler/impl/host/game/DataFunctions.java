@@ -11,6 +11,7 @@ import net.to0pa.npc_assembler.impl.block.Scoreboards;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.HostArgs;
 import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;
 import com.macuguita.npcasm.host.Type;
@@ -41,10 +42,10 @@ public final class DataFunctions {
                 .param("entity", ENTITY).param("path", Type.STR).param("check", Type.STR).param("value", Type.STR)
                 .returns(Type.BOOL)
                 .impl((context, args) -> {
-                    Optional<Entity> entity = Functions.entity(args[0]);
-                    DataCondition.Check check = named(DataCondition.Check.values(), (String) args[2]);
+                    Optional<Entity> entity = Functions.entity(args.raw(0));
+                    DataCondition.Check check = named(DataCondition.Check.values(), args.string(2));
                     return HostResult.value(entity.isPresent() && DataCondition.test(entity.get(), context.blockContext(),
-                            (String) args[1], check, (String) args[3]));
+                            args.string(1), check, args.string(3)));
                 }));
         registry.register(function("data.number", Effect.READ)
                 .description("The number in the entity's data at a path.")
@@ -70,8 +71,8 @@ public final class DataFunctions {
                 .description("Merges data into the entity's.")
                 .param("entity", ENTITY).param("data", Type.STR)
                 .impl((context, args) -> {
-                    Functions.entity(args[0]).ifPresent(entity ->
-                            EditData.merge(context.blockContext(), entity, (String) args[1]));
+                    Functions.entity(args.raw(0)).ifPresent(entity ->
+                            EditData.merge(context.blockContext(), entity, args.string(1)));
                     return HostResult.nil();
                 }));
         registry.register(function("data.modify", Effect.WRITE)
@@ -79,16 +80,16 @@ public final class DataFunctions {
                 .param("entity", ENTITY).param("path", Type.STR).param("operation", Type.STR)
                 .param("value", Type.STR).param("index", Type.INT)
                 .impl((context, args) -> {
-                    Functions.entity(args[0]).ifPresent(entity -> EditData.modify(context.blockContext(), entity,
-                            (String) args[1], named(EditData.Operation.values(), (String) args[2]), (String) args[3],
-                            (int) (long) (Long) args[4]));
+                    Functions.entity(args.raw(0)).ifPresent(entity -> EditData.modify(context.blockContext(), entity,
+                            args.string(1), named(EditData.Operation.values(), args.string(2)), args.string(3),
+                            (int) args.integer(4)));
                     return HostResult.nil();
                 }));
     }
 
-    private static Optional<Tag> first(BlockContext context, Object[] args) {
-        return Functions.entity(args[0])
-                .flatMap(entity -> DataCondition.find(entity, context, (String) args[1]))
+    private static Optional<Tag> first(BlockContext context, HostArgs args) {
+        return Functions.entity(args.raw(0))
+                .flatMap(entity -> DataCondition.find(entity, context, args.string(1)))
                 .map(found -> found.get(0));
     }
 
@@ -96,9 +97,9 @@ public final class DataFunctions {
         registry.register(function("score.get", Effect.READ)
                 .description("The entity's score, nil when it has none.")
                 .param("entity", ENTITY).param("objective", Type.STR).returns(Type.NUM.orNil())
-                .impl((context, args) -> Functions.entity(args[0])
+                .impl((context, args) -> Functions.entity(args.raw(0))
                         .map(entity -> Scoreboards.get(context.blockContext().server(), entity,
-                                ((String) args[1]).trim()))
+                                args.string(1).trim()))
                         .map(score -> HostResult.value(score.doubleValue()))
                         .orElseGet(HostResult::nil)));
         registry.register(function("score.change", Effect.WRITE)
@@ -106,9 +107,9 @@ public final class DataFunctions {
                 .param("entity", ENTITY).param("objective", Type.STR).param("operation", Type.STR)
                 .param("amount", Type.NUM)
                 .impl((context, args) -> {
-                    Functions.entity(args[0]).ifPresent(entity -> ScoreboardModify.change(
-                            context.blockContext().server(), entity, ((String) args[1]).trim(),
-                            named(ScoreboardModify.Operation.values(), (String) args[2]), (Double) args[3]));
+                    Functions.entity(args.raw(0)).ifPresent(entity -> ScoreboardModify.change(
+                            context.blockContext().server(), entity, args.string(1).trim(),
+                            named(ScoreboardModify.Operation.values(), args.string(2)), args.number(3)));
                     return HostResult.nil();
                 }));
     }

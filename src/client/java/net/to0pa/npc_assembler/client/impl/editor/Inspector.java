@@ -19,7 +19,6 @@ import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImBoolean;
-import imgui.type.ImInt;
 import imgui.type.ImString;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -229,10 +228,6 @@ public final class Inspector implements BlockPanel {
         motion = Motion.CLOSING;
     }
 
-    boolean moving() {
-        return motion != Motion.STILL;
-    }
-
     boolean closed() {
         return (motion == Motion.CLOSING && closeTween.isFinished())
                 || (motion == Motion.SHRINKING && openTween.isFinished());
@@ -310,8 +305,7 @@ public final class Inspector implements BlockPanel {
                 }
                 float measuredBodyGui = ImGui.getCursorPosY() / unit;
                 if (motion == Motion.STILL || !hasMeasured) {
-                    int nextHeight = Math.max(40, Math.round(headerEndY / unit + measuredBodyGui + PAD));
-                    height = nextHeight;
+                    height = Math.max(40, Math.round(headerEndY / unit + measuredBodyGui + PAD));
                     hasMeasured = true;
                 }
             }
@@ -747,7 +741,6 @@ public final class Inspector implements BlockPanel {
             int removeIndex = -1;
             for (int i = 0; i < dialog.answers.size(); i++) {
                 Dialog.Answer answer = dialog.answers.get(i);
-                int index = i;
                 ExternalSetting<?> setting = i < Dialog.MAX_ANSWERS ? Dialog.answerSetting(i) : null;
                 boolean locked = setting != null && filled(setting);
                 float coinRoom = setting != null ? COIN_SPACE * unit : 0.0F;
@@ -763,8 +756,7 @@ public final class Inspector implements BlockPanel {
                     boolean changed = ImGuiWidgets.textField("##" + fieldId, buf);
                     trackActive(fieldId);
                     if (changed) {
-                        String val = clampLength(buf, ANSWER_LENGTH);
-                        answer.text = val;
+                        answer.text = clampLength(buf, ANSWER_LENGTH);
                         screen.markEdited(fieldId);
                     }
                 }
@@ -780,7 +772,7 @@ public final class Inspector implements BlockPanel {
                 }
                 ImGui.sameLine(0.0F, 2.0F * unit);
                 if (ImGuiWidgets.iconButton(ImGuiIcon.CLOSE, Component.translatable("npc_assembler.editor.answer_remove"))) {
-                    removeIndex = index;
+                    removeIndex = i;
                 }
                 if (setting != null) {
                     ImGui.sameLine(0.0F, 4.0F * unit);
@@ -860,7 +852,6 @@ public final class Inspector implements BlockPanel {
         int removeIndex = -1;
         for (int i = 0; i < block.trades.size(); i++) {
             Trade.Offer trade = block.trades.get(i);
-            int index = i;
             ImGui.pushID(i);
             if (i > 0) {
                 ImGuiWidgets.separator();
@@ -872,7 +863,7 @@ public final class Inspector implements BlockPanel {
                     .withColor(theme.panelText).submit();
             ImGui.setCursorPos(ImGui.getCursorPosX() + avail - 16.0F * unit, rowTop);
             if (ImGuiWidgets.iconButton(ImGuiIcon.CLOSE, Component.translatable("npc_assembler.editor.trade_remove"))) {
-                removeIndex = index;
+                removeIndex = i;
             }
             ImGui.setCursorPosY(Math.max(ImGui.getCursorPosY(), rowTop + 18.0F * unit));
 
@@ -1246,7 +1237,9 @@ public final class Inspector implements BlockPanel {
         }
         if (!info.hasHome) {
             Entity entity = screen.npcEntity();
-            BlockPos pos = entity != null ? entity.blockPosition() : Minecraft.getInstance().player.blockPosition();
+            Entity fallback = Minecraft.getInstance().player;
+            BlockPos pos = entity != null ? entity.blockPosition()
+                    : fallback != null ? fallback.blockPosition() : BlockPos.ZERO;
             info.setHome(pos.getX(), pos.getY(), pos.getZ());
         }
         int sign = relative ? -1 : 1;

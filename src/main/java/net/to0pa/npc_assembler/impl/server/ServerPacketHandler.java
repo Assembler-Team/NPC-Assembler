@@ -26,6 +26,7 @@ import org.jetbrains.annotations.ApiStatus;
 import java.io.IOException;
 import java.util.Optional;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
+import org.jspecify.annotations.Nullable;
 
 // Handles packets sent by clients, on the server thread.
 @ApiStatus.Internal
@@ -83,7 +84,7 @@ public final class ServerPacketHandler {
     private static Optional<CompiledNpc> prepareNarrator(ServerPlayer player, CompoundTag tag) {
         return parse(tag, -1, player)
                 .filter(program -> checkNarratorCompatible(program, player))
-                .flatMap(program -> compile(program, Optional.empty(), -1, player))
+                .flatMap(program -> compile(program, null, -1, player))
                 .filter(compiled -> checkAuthoring(compiled, -1, player));
     }
 
@@ -171,7 +172,7 @@ public final class ServerPacketHandler {
     private static Optional<CompiledNpc> prepare(CompoundTag tag, Entity npc, ServerPlayer player) {
         int entityId = npc.getId();
         return parse(tag, entityId, player)
-                .flatMap(program -> compile(program, Optional.of(npc), entityId, player))
+                .flatMap(program -> compile(program, npc, entityId, player))
                 .filter(compiled -> checkAuthoring(compiled, entityId, player));
     }
 
@@ -232,10 +233,10 @@ public final class ServerPacketHandler {
     }
 
     // a program that cannot run is not saved, and its author is told why
-    private static Optional<CompiledNpc> compile(NpcProgram program, Optional<Entity> npc, int targetId, ServerPlayer player) {
+    private static Optional<CompiledNpc> compile(NpcProgram program, @Nullable Entity npc, int targetId, ServerPlayer player) {
         // code that was not written with blocks shows as an empty editor: saving its settings keeps the code
-        if (program.script.isEmpty() && program.loose.isEmpty() && npc.isPresent()) {
-            Optional<CompiledNpc> kept = NpcHolder.get(npc.get()).filter(current -> !current.hasBlocks());
+        if (program.script.isEmpty() && program.loose.isEmpty() && npc != null) {
+            Optional<CompiledNpc> kept = NpcHolder.get(npc).filter(current -> !current.hasBlocks());
             if (kept.isPresent()) {
                 return Optional.of(kept.get().withInfo(program.info));
             }

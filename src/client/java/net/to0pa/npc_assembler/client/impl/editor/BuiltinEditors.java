@@ -13,6 +13,7 @@ import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.api.BlockPanel;
 import net.to0pa.npc_assembler.impl.block.*;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -116,8 +117,8 @@ public final class BuiltinEditors {
         VariableEditors.register();
         BlockEditors.register(BlockKinds.WALK, new BlockEditor<Walk>() {
             @Override
-            public String summary(Walk walk, NpcProgram program) {
-                String prefix = program.info.relative ? "~" : "";
+            public String summary(Walk walk, @Nullable NpcProgram program) {
+                String prefix = program != null && program.info.relative ? "~" : "";
                 return prefix + walk.x + " " + prefix + walk.y + " " + prefix + walk.z;
             }
 
@@ -509,8 +510,8 @@ public final class BuiltinEditors {
         }
     }
 
-    private static String position(WorldBlock block, NpcProgram program) {
-        String prefix = program.info.relative ? "~" : "";
+    private static String position(WorldBlock block, @Nullable NpcProgram program) {
+        String prefix = program != null && program.info.relative ? "~" : "";
         return prefix + block.x + " " + prefix + block.y + " " + prefix + block.z;
     }
 
@@ -526,13 +527,6 @@ public final class BuiltinEditors {
         panel.intField("npc_assembler.editor.limit_max", limit.max, value -> limit.max = UseLimit.clamp(value));
         panel.choice("npc_assembler.editor.limit_scope", List.of(UseLimit.Scope.values()), limit.scope,
                 value -> Component.translatable(value.translationKey()), value -> limit.scope = value);
-    }
-
-    static void equipmentRows(BlockPanel panel, Equipment equipment) {
-        panel.label(Component.translatable("npc_assembler.editor.equipment_help"));
-        for (EquipmentSlot slot : Equipment.SLOTS) {
-            panel.itemField("npc_assembler.editor.equipment." + slot.getName(), equipment.get(slot));
-        }
     }
 
     private static String shortId(String id) {

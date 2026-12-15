@@ -3,7 +3,6 @@ package net.to0pa.npc_assembler.impl.backport.mannequin;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import com.mojang.serialization.Dynamic;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
@@ -17,7 +16,8 @@ import net.minecraft.nbt.Tag;
 import com.mojang.authlib.properties.PropertyMap;
 import net.minecraft.world.item.component.ResolvableProfile;
 //?} else {
-/*import com.mojang.authlib.GameProfile;
+/*import com.mojang.serialization.Dynamic;
+import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import net.minecraft.Util;
 import net.minecraft.nbt.NbtUtils;
@@ -158,13 +158,12 @@ public class Mannequin extends LivingEntity {
         this.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, ALL_LAYERS);
     }
 
-    @Nullable
     public static Mannequin create(EntityType<Mannequin> type, Level level) {
         return constructor.create(type, level);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return LivingEntity.createLivingAttributes();
+        return createLivingAttributes();
     }
 
     //? if >=1.21 {

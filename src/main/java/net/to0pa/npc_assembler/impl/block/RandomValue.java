@@ -68,7 +68,10 @@ public final class RandomValue extends InlineValue<Double> {
 
     @Override
     public @Nullable Object ownValue(ExternalSetting<?> setting) {
-        return setting == MIN ? (double) min : setting == MAX ? (double) max : null;
+        if (setting == MIN) {
+            return (double) min;
+        }
+        return setting == MAX ? (double) max : null;
     }
 
     @Override

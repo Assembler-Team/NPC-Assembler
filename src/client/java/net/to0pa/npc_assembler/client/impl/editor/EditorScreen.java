@@ -24,6 +24,7 @@ import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImString;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.HolderLookup;
@@ -383,7 +384,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     void openEquipmentEditor(Equipment equipment) {
-        defer(() -> minecraft.setScreen(new EquipmentScreen(this, equipment)));
+        defer(() -> Minecraft.getInstance().setScreen(new EquipmentScreen(this, equipment)));
     }
 
     HolderLookup.Provider registries() {
@@ -398,19 +399,19 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     void openParticlePicker(Consumer<ResourceLocation> onPick) {
-        defer(() -> minecraft.setScreen(new ParticlePickerScreen(this, onPick)));
+        defer(() -> Minecraft.getInstance().setScreen(new ParticlePickerScreen(this, onPick)));
     }
 
     void openSoundPicker(Consumer<ResourceLocation> onPick) {
-        defer(() -> minecraft.setScreen(new SoundPickerScreen(this, onPick)));
+        defer(() -> Minecraft.getInstance().setScreen(new SoundPickerScreen(this, onPick)));
     }
 
     void openItemPicker(Consumer<ItemStack> onPick) {
-        defer(() -> minecraft.setScreen(new ItemPickerScreen(this, onPick)));
+        defer(() -> Minecraft.getInstance().setScreen(new ItemPickerScreen(this, onPick)));
     }
 
     void openBlockPicker(Consumer<ItemStack> onPick) {
-        defer(() -> minecraft.setScreen(new ItemPickerScreen(this, true, onPick)));
+        defer(() -> Minecraft.getInstance().setScreen(new ItemPickerScreen(this, true, onPick)));
     }
 
     private void fixAutoCoordinates() {
@@ -613,7 +614,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
         EditorLayout.BlockNode selectedNode = null;
         Object selected = menuBlock != null ? menuBlock : inspector != null ? inspector.target : null;
-        List<EditorLayout.BlockNode> multiNodes = multi.isEmpty() ? List.of() : new ArrayList<>();
+        List<EditorLayout.BlockNode> multiNodes = multi.isEmpty() ? null : new ArrayList<>();
         for (EditorLayout.BlockNode node : view.blocks) {
             if (selected != null && selected == node.block()) {
                 selectedNode = node;
@@ -622,14 +623,16 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             if (node.hole() != null || !onScreen(node)) {
                 continue;
             }
-            if (!multi.isEmpty() && isMulti(node.block())) {
+            if (multiNodes != null && isMulti(node.block())) {
                 multiNodes.add(node);
                 continue;
             }
             BlockPainter.drawBlock(canvas, node.block(), node.x(), node.y(), program, BlockPainter.Selection.NONE);
         }
-        for (EditorLayout.BlockNode node : multiNodes) {
-            BlockPainter.drawBlock(canvas, node.block(), node.x(), node.y(), program, BlockPainter.Selection.MULTI);
+        if (multiNodes != null) {
+            for (EditorLayout.BlockNode node : multiNodes) {
+                BlockPainter.drawBlock(canvas, node.block(), node.x(), node.y(), program, BlockPainter.Selection.MULTI);
+            }
         }
         if (selectedNode != null) {
             BlockPainter.drawBlock(canvas, selectedNode.block(), selectedNode.x(), selectedNode.y(), program,
@@ -1204,7 +1207,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             ImGuiText.of(Component.translatable(kind.translationKey()))
                     .withColor(grayed ? dimRgb(theme.sidebarText) : theme.sidebarText)
                     .draw(dl, (left + PALETTE_MARGIN + EditorLayout.SLOT_VALUE_W + 4) * unit,
-                            (y + (EditorLayout.SLOT_VALUE_H - 8) / 2) * unit);
+                            (y + (EditorLayout.SLOT_VALUE_H - 8) / 2.0F) * unit);
             return;
         }
         if (isValueKind(kind)) {
@@ -1251,7 +1254,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             int textX = PALETTE_MARGIN + EditorLayout.SLOT_VALUE_W + 4;
             int textW = Math.max(8, pinX - textX - 3);
             drawPaletteName(dl, unit, theme, name, theme.sidebarText, left, y + (EditorLayout.SLOT_VALUE_H - 8) / 2, textX, textW, grayed);
-            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (EditorLayout.SLOT_VALUE_H - iconH) / 2) * unit,
+            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (EditorLayout.SLOT_VALUE_H - iconH) / 2.0F) * unit,
                     iconW * unit, iconH * unit, badgeTint);
             return;
         }
@@ -1262,7 +1265,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                     (left + PALETTE_MARGIN) * unit, y * unit, PALETTE_INNER_W * unit, entryH * unit);
             int textX = PALETTE_NAME_X + 2 + inset;
             drawPaletteName(dl, unit, theme, name, color, left, y + (entryH - 8) / 2, textX, Math.max(8, pinX - textX - 3), grayed);
-            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (entryH - iconH) / 2) * unit,
+            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (entryH - iconH) / 2.0F) * unit,
                     iconW * unit, iconH * unit, badgeTint);
             return;
         }
@@ -1275,7 +1278,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 (left + PALETTE_MARGIN) * unit, y * unit, PALETTE_INNER_W * unit, (PALETTE_ENTRY_H + EditorLayout.OVERLAP) * unit);
         drawPaletteName(dl, unit, theme, name, color, left, y + EditorLayout.TEXT_Y, PALETTE_NAME_X, pinX - PALETTE_NAME_X - 3, grayed);
         ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit,
-                (y + EditorLayout.TEXT_Y - 1 + (NpcImGui.PIN_H - iconH) / 2) * unit,
+                (y + EditorLayout.TEXT_Y - 1 + (NpcImGui.PIN_H - iconH) / 2.0F) * unit,
                 iconW * unit, iconH * unit, badgeTint);
     }
 
@@ -1330,12 +1333,12 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 Optional<ResourceLocation> icon = id == null ? Optional.empty() : NpcImGui.categoryIcon(id);
                 if (icon.isPresent()) {
                     int size = NpcImGui.CATEGORY_ICON_SIZE;
-                    ImGuiTextures.of(icon.get()).draw(dl, textX * unit, (y + (CATEGORY_ROW_H - size) / 2) * unit,
+                    ImGuiTextures.of(icon.get()).draw(dl, textX * unit, (y + (CATEGORY_ROW_H - size) / 2.0F) * unit,
                             size * unit, size * unit);
                 }
                 textX += NpcImGui.CATEGORY_ICON_SIZE + 4;
             }
-            ImGuiText.of(name).withColor(theme.sidebarText).draw(dl, textX * unit, (y + (CATEGORY_ROW_H - 8) / 2) * unit);
+            ImGuiText.of(name).withColor(theme.sidebarText).draw(dl, textX * unit, (y + (CATEGORY_ROW_H - 8) / 2.0F) * unit);
             y += CATEGORY_ROW_H;
         }
         int separatorY = y + BUNDLE_SEPARATOR_H / 2;
@@ -1349,15 +1352,15 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                     NpcImGui.colorU32(rowHighlight | (bundlePicked ? 0x30000000 : 0x18000000)));
         }
         ImGuiTextures.of(NpcImGui.TEX_BUNDLE).draw(dl,
-                (x + PALETTE_MARGIN + (NpcImGui.CATEGORY_ICON_SIZE - NpcImGui.BUNDLE_SIZE) / 2) * unit,
-                (y + (CATEGORY_ROW_H - NpcImGui.BUNDLE_SIZE) / 2) * unit,
+                (x + PALETTE_MARGIN + (NpcImGui.CATEGORY_ICON_SIZE - NpcImGui.BUNDLE_SIZE) / 2.0F) * unit,
+                (y + (CATEGORY_ROW_H - NpcImGui.BUNDLE_SIZE) / 2.0F) * unit,
                 NpcImGui.BUNDLE_SIZE * unit, NpcImGui.BUNDLE_SIZE * unit);
         Component bundleName = Component.translatable(BUNDLE_KEY);
         if (bundlePicked) {
             bundleName = bundleName.copy().withStyle(ChatFormatting.BOLD);
         }
         ImGuiText.of(bundleName).withColor(theme.sidebarText)
-                .draw(dl, (x + PALETTE_MARGIN + NpcImGui.CATEGORY_ICON_SIZE + 4) * unit, (y + (CATEGORY_ROW_H - 8) / 2) * unit);
+                .draw(dl, (x + PALETTE_MARGIN + NpcImGui.CATEGORY_ICON_SIZE + 4) * unit, (y + (CATEGORY_ROW_H - 8) / 2.0F) * unit);
         dl.popClipRect();
 
         dl.pushClipRect(Math.max(0, x) * unit, TOP_H * unit, (x + CATEGORY_PANEL_W) * unit, (height - STATUS_H) * unit, true);
@@ -1382,7 +1385,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         ImGuiTextures.of(NpcImGui.TEX_DISCORD).draw(dl, rowX * unit, logoY * unit,
                 NpcImGui.DISCORD_SIZE * unit, NpcImGui.DISCORD_SIZE * unit);
         ImGuiText.of(link).withColor(hovered ? CATEGORY_FOOTER_LINK_HOVER : CATEGORY_FOOTER_LINK)
-                .draw(dl, (rowX + NpcImGui.DISCORD_SIZE + 6) * unit, (logoY + (NpcImGui.DISCORD_SIZE - 8) / 2) * unit);
+                .draw(dl, (rowX + NpcImGui.DISCORD_SIZE + 6) * unit, (logoY + (NpcImGui.DISCORD_SIZE - 8) / 2.0F) * unit);
     }
 
     // ---- Trash & Cleaning Animations ----
@@ -1468,7 +1471,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         dl.popClipRect();
         if (!flying) {
             cleaning.clear();
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(NpcAssemblerContent.SOUND_SNAP.get(), 1.0F, 0.6F));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(NpcAssemblerContent.SOUND_SNAP.get(), 1.0F, 0.6F));
         }
     }
 
@@ -1705,7 +1708,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             program.baseX = baseStartX + (int) ((mouseX - pressX) / zoom);
             program.baseY = baseStartY + (int) ((mouseY - pressY) / zoom);
             markDirty();
-        } else if (panning) {
+        } else {
             panX = panStartX + (mouseX - pressX);
             panY = panStartY + (mouseY - pressY);
         }
@@ -2238,11 +2241,11 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private void openDiscord() {
-        defer(() -> minecraft.setScreen(new ConfirmLinkScreen(open -> {
+        defer(() -> Minecraft.getInstance().setScreen(new ConfirmLinkScreen(open -> {
             if (open) {
                 Util.getPlatform().openUri(DISCORD_URL);
             }
-            minecraft.setScreen(this);
+            Minecraft.getInstance().setScreen(this);
         }, DISCORD_URL, true)));
     }
 
@@ -2425,7 +2428,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                             new ArrayList<>(List.of(replaced))));
                 }
             }
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
                     NpcAssemblerContent.SOUND_SNAP.get(), 1.0F, 0.8F));
             fixAutoCoordinates();
             snappedIntoHole = true;
@@ -2435,7 +2438,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 target.get().above().x = target.get().x();
                 target.get().above().y -= EditorLayout.stackHeight(stack);
             }
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
                     NpcAssemblerContent.SOUND_SNAP.get(), 1.0F, 0.8F));
         } else {
             int x = (int) cx(mouseX - dragOffX);
@@ -3186,7 +3189,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private Path filesFolder() throws IOException {
-        Path dir = minecraft.gameDirectory.toPath().resolve("npc_assembler");
+        Path dir = Objects.requireNonNull(minecraft).gameDirectory.toPath().resolve("npc_assembler");
         Files.createDirectories(dir);
         return dir;
     }

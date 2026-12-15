@@ -13,7 +13,6 @@ import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;
 import com.macuguita.npcasm.host.Type;
 import org.jetbrains.annotations.ApiStatus;
-import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,8 +28,8 @@ public final class EffectFunctions {
     private EffectFunctions() {}
 
     // a block id that exists (air included)
-    private static Optional<ResourceLocation> blockId(@Nullable Object value) {
-        ResourceLocation id = value instanceof String text ? ResourceLocation.tryParse(text.trim()) : null;
+    private static Optional<ResourceLocation> blockId(String value) {
+        ResourceLocation id = ResourceLocation.tryParse(value.trim());
         return id != null && BuiltInRegistries.BLOCK.containsKey(id) ? Optional.of(id) : Optional.empty();
     }
 
@@ -39,13 +38,13 @@ public final class EffectFunctions {
         registry.register(function("text.plain", Effect.PURE)
                 .description("The text without its formatting.")
                 .param("text", Type.STR).returns(Type.STR)
-                .impl((context, args) -> HostResult.value(RichText.plain((String) args[0]))));
+                .impl((context, args) -> HostResult.value(RichText.plain(args.string(0)))));
         // "Get item name" / "Get block name": a $<translation key> of the dialog markup, so each player reads the name
         // in their own language
         registry.register(function("item.translated_name", Effect.READ)
                 .description("The name of an item as $<translation key> markup, translated where the text is shown.")
                 .param("item", Functions.ITEM.orNil()).returns(Type.STR.orNil())
-                .impl((context, args) -> Functions.item(args[0])
+                .impl((context, args) -> Functions.item(args.raw(0))
                         .map(item -> item.stack(context.blockContext().level().registryAccess()))
                         .filter(stack -> !stack.isEmpty())
                         .map(stack -> HostResult.value("$<" + stack.getDescriptionId() + ">"))
@@ -53,21 +52,25 @@ public final class EffectFunctions {
         registry.register(function("block.translated_name", Effect.PURE)
                 .description("The name of a block (by id) as $<translation key> markup, translated where the text is shown.")
                 .param("block", Type.STR.orNil()).returns(Type.STR.orNil())
-                .impl((context, args) -> blockId(args[0])
+                .impl((context, args) -> args.optionalString(0)
+                        .flatMap(EffectFunctions::blockId)
                         .map(id -> HostResult.value("$<" + BuiltInRegistries.BLOCK.get(id).getDescriptionId() + ">"))
                         .orElseGet(HostResult::nil)));
         // "ID to block" / "ID to item"
         registry.register(function("block.by_id", Effect.PURE)
                 .description("The block with this id (\"stone\" or \"minecraft:stone\"), nil when there is none.")
                 .param("id", Type.STR.orNil()).returns(Type.STR.orNil())
-                .impl((context, args) -> blockId(args[0])
+                .impl((context, args) -> args.optionalString(0)
+                        .flatMap(EffectFunctions::blockId)
                         .map(id -> HostResult.value(id.toString()))
                         .orElseGet(HostResult::nil)));
         registry.register(function("item.by_id", Effect.PURE)
                 .description("One of the item with this id (\"diamond\" or \"minecraft:diamond\"), nil when there is none.")
                 .param("id", Type.STR.orNil()).returns(Functions.ITEM.orNil())
                 .impl((context, args) -> {
-                    ResourceLocation id = args[0] instanceof String text ? ResourceLocation.tryParse(text.trim()) : null;
+                    ResourceLocation id = args.optionalString(0)
+                            .map(text -> ResourceLocation.tryParse(text.trim()))
+                            .orElse(null);
                     if (id == null || !BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.ITEM.get(id) == Items.AIR) {
                         return HostResult.nil();
                     }
@@ -82,20 +85,16 @@ public final class EffectFunctions {
                 .returns(Type.STR)
                 .impl((context, args) -> {
                     Map<String, String> variables = new HashMap<>();
-                    if (args[1] != null) {
-                        variables.put("amount", args[1].toString());
-                    }
-                    if (args[2] != null) {
-                        variables.put("item", (String) args[2]);
-                    }
-                    return HostResult.value(context.formatText((String) args[0], variables));
+                    args.optionalInteger(1).ifPresent(amount -> variables.put("amount", Long.toString(amount)));
+                    args.optionalString(2).ifPresent(item -> variables.put("item", item));
+                    return HostResult.value(context.formatText(args.string(0), variables));
                 }));
         registry.register(function("command.run", Effect.PRIVILEGED)
                 .description("Runs commands, one per line, as the server or as the player.")
                 .param("commands", Type.STR).param("as_player", Type.BOOL)
                 .impl((context, args) -> {
-                    Command.perform(context.blockContext(), (String) args[0],
-                            (Boolean) args[1] ? Command.RunAs.PLAYER : Command.RunAs.SERVER);
+                    Command.perform(context.blockContext(), args.string(0),
+                            args.bool(1) ? Command.RunAs.PLAYER : Command.RunAs.SERVER);
                     return HostResult.nil();
                 }));
         registry.register(function("sound.play", Effect.WRITE)
@@ -103,8 +102,8 @@ public final class EffectFunctions {
                 .param("sound", Type.STR).param("volume", Type.NUM).param("pitch", Type.NUM)
                 .param("everyone", Type.BOOL)
                 .impl((context, args) -> {
-                    Sound.play(context.blockContext(), (String) args[0], ((Double) args[1]).floatValue(),
-                            ((Double) args[2]).floatValue(), (Boolean) args[3] ? Sound.Target.EVERYONE : Sound.Target.PLAYER);
+                    Sound.play(context.blockContext(), args.string(0), (float) args.number(1),
+                            (float) args.number(2), args.bool(3) ? Sound.Target.EVERYONE : Sound.Target.PLAYER);
                     return HostResult.nil();
                 }));
         // x, y and z are relative to the NPC; no gravity leaves the particle's own
@@ -115,9 +114,9 @@ public final class EffectFunctions {
                 .param("amount", Type.NUM).param("radius", Type.NUM).param("speed", Type.NUM)
                 .optionalParam("gravity", Type.NUM.orNil(), null)
                 .impl((context, args) -> {
-                    Particle.spawn(context.blockContext(), (String) args[0], (Double) args[1], (Double) args[2],
-                            (Double) args[3], (Double) args[4], (Double) args[5], (Double) args[6],
-                            args[7] == null ? Double.NaN : (Double) args[7]);
+                    Particle.spawn(context.blockContext(), args.string(0), args.number(1), args.number(2),
+                            args.number(3), args.number(4), args.number(5), args.number(6),
+                            args.optionalNumber(7).orElse(Double.NaN));
                     return HostResult.nil();
                 }));
     }

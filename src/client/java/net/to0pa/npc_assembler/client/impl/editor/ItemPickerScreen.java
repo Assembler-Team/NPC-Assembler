@@ -133,7 +133,7 @@ public final class ItemPickerScreen extends ImGuiScreen {
         }
         tabs.add(new Tab(Component.translatable("npc_assembler.picker.inventory"), new ItemStack(Items.CHEST), () -> {
             List<ItemStack> items = new ArrayList<>();
-            if (minecraft.player != null) {
+            if (minecraft != null && minecraft.player != null) {
                 Inventory inventory = minecraft.player.getInventory();
                 for (int i = 0; i < inventory.getContainerSize(); i++) {
                     ItemStack stack = inventory.getItem(i);
@@ -246,7 +246,7 @@ public final class ItemPickerScreen extends ImGuiScreen {
                             for (int col = 0; col < COLS; col++) {
                                 int index = row * COLS + col;
                                 float sx = rowX + col * slotPx;
-                                float sy = rowY;
+                                float sy = rowY + 0;
                                 if (index >= shown.size()) {
                                     slotSprite.draw(gridDraw, sx, sy, slotPx, slotPx);
                                     continue;

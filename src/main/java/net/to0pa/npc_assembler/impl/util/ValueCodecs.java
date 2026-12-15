@@ -27,10 +27,7 @@ public final class ValueCodecs {
             @Override
             public <O> DataResult<Pair<T, O>> decode(DynamicOps<O> ops, O input) {
                 Optional<OpsValueInput<O>> view = OpsValueInput.create(ops, input);
-                if (view.isEmpty()) {
-                    return DataResult.error(() -> "Not a compound");
-                }
-                return DataResult.success(Pair.of(reader.apply(view.get()), input));
+                return view.map(oOpsValueInput -> DataResult.success(Pair.of(reader.apply(oOpsValueInput), input))).orElseGet(() -> DataResult.error(() -> "Not a compound"));
             }
         }, "ValueCodec");
     }

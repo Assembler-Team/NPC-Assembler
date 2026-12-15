@@ -7,6 +7,7 @@ import net.to0pa.npc_assembler.impl.host.EntityObject;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
 import net.to0pa.npc_assembler.impl.host.ItemObject;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
+import com.macuguita.npcasm.HostObject;
 import com.macuguita.npcasm.VmFault;
 import com.macuguita.npcasm.host.Effect;
 import com.macuguita.npcasm.host.HostFunction;
@@ -20,8 +21,8 @@ import java.util.Optional;
  */
 @ApiStatus.Internal
 final class Functions {
-    static final Type ENTITY = Type.obj(BuiltinHost.ENTITY).orNil();
-    static final Type ITEM = Type.obj(ItemHandle.KIND);
+    static final Type<@Nullable HostObject> ENTITY = Type.obj(BuiltinHost.ENTITY).orNil();
+    static final Type<HostObject> ITEM = Type.obj(ItemHandle.KIND);
 
     private Functions() {}
 

@@ -6,7 +6,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
-import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import org.junit.jupiter.api.Test;
 

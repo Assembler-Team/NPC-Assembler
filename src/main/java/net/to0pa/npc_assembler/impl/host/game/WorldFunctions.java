@@ -9,6 +9,7 @@ import net.to0pa.npc_assembler.impl.host.ItemObject;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.Suspension;
 import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.HostArgs;
 import com.macuguita.npcasm.host.HostFunction;
 import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;
@@ -35,20 +36,21 @@ public final class WorldFunctions {
                 .description("The NPC places a block: an item, or the id of a block.")
                 .param("what", Type.ANY).param("use_held_item", Type.BOOL).param("replace", Type.BOOL))
                 .impl((context, args) -> {
-                    ItemSpec what = args[3] instanceof ItemObject item ? item.spec(item.count())
-                            : PlaceBlock.named((String) Type.STR.coerce(args[3]));
+                    Object raw = args.raw(3);
+                    ItemSpec what = raw instanceof ItemObject item ? item.spec(item.count())
+                            : PlaceBlock.named(Type.STR.coerce(raw));
                     PlaceBlock.place(context.blockContext(), coordinates(args), options(args, 6),
-                            new PlaceBlock.Placement(what, (Boolean) args[4], (Boolean) args[5]));
+                            new PlaceBlock.Placement(what, args.bool(4), args.bool(5)));
                     return HostResult.nil();
                 }));
         registry.register(shared(position("block.destroy")
                 .description("The NPC breaks a block, at once or as a player would, and waits until it is broken.")
                 .param("instant", Type.BOOL).param("drops", Type.BOOL))
                 .impl((context, args) -> {
-                    DestroyBlock.Speed speed = (Boolean) args[3]
+                    DestroyBlock.Speed speed = args.bool(3)
                             ? DestroyBlock.Speed.INSTANT : DestroyBlock.Speed.SURVIVAL;
                     Optional<BooleanSupplier> broken = DestroyBlock.destroy(context.blockContext(), coordinates(args),
-                            options(args, 5), new DestroyBlock.Breaking(speed, (Boolean) args[4]));
+                            options(args, 5), new DestroyBlock.Breaking(speed, args.bool(4)));
                     if (broken.isEmpty()) {
                         return HostResult.nil();
                     }
@@ -59,7 +61,7 @@ public final class WorldFunctions {
                 .description("The NPC clicks a block.").param("left_click", Type.BOOL))
                 .impl((context, args) -> {
                     WorldInteraction.interact(context.blockContext(), coordinates(args), options(args, 4),
-                            (Boolean) args[3] ? WorldInteraction.Click.LEFT : WorldInteraction.Click.RIGHT);
+                            args.bool(3) ? WorldInteraction.Click.LEFT : WorldInteraction.Click.RIGHT);
                     return HostResult.nil();
                 }));
         registry.register(position("block.get", Effect.READ)
@@ -81,12 +83,12 @@ public final class WorldFunctions {
         return builder.param("look_and_swing", Type.BOOL).param("restore", Type.BOOL).param("restore_delay", Type.INT);
     }
 
-    private static WorldBlock.Position coordinates(Object[] args) {
-        return new WorldBlock.Position((Double) args[0], (Double) args[1], (Double) args[2]);
+    private static WorldBlock.Position coordinates(HostArgs args) {
+        return new WorldBlock.Position(args.number(0), args.number(1), args.number(2));
     }
 
-    private static WorldBlock.Options options(Object[] args, int first) {
-        int delay = (int) Math.max(0, Math.min((Long) args[first + 2], Integer.MAX_VALUE));
-        return new WorldBlock.Options((Boolean) args[first], (Boolean) args[first + 1], delay);
+    private static WorldBlock.Options options(HostArgs args, int first) {
+        int delay = (int) Math.max(0, Math.min(args.integer(first + 2), Integer.MAX_VALUE));
+        return new WorldBlock.Options(args.bool(first), args.bool(first + 1), delay);
     }
 }

@@ -5,6 +5,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Optional;
@@ -12,21 +13,21 @@ import java.util.Optional;
 // What the wand does, picked with the modes key + wheel. Each mode has its own item model (npc_wand.json overrides).
 @ApiStatus.Internal
 public enum WandMode implements StringRepresentable {
-    EDIT("edit", Optional.empty()),
-    SUMMON("summon", Optional.empty()),
-    MOVE("move", Optional.of(new MoveNpcTool())),
-    COPY("copy", Optional.of(new CopyNpcTool())),
-    COPY_PROGRAM("copy_program", Optional.empty()),
-    REMOVE("remove", Optional.empty()),
+    EDIT("edit", null),
+    SUMMON("summon", null),
+    MOVE("move", new MoveNpcTool()),
+    COPY("copy", new CopyNpcTool()),
+    COPY_PROGRAM("copy_program", null),
+    REMOVE("remove", null),
     // opens the Narrators screen wherever it is used
-    NARRATORS("narrators", Optional.empty());
+    NARRATORS("narrators", null);
 
     public static final StreamCodec<ByteBuf, WandMode> STREAM_CODEC = ByteBufCodecs.idMapper(WandMode::byIndex, WandMode::ordinal);
 
     private final String name;
-    private final Optional<NpcTool> tool;
+    private final @Nullable NpcTool tool;
 
-    WandMode(String name, Optional<NpcTool> tool) {
+    WandMode(String name, @Nullable NpcTool tool) {
         this.name = name;
         this.tool = tool;
     }
@@ -36,7 +37,7 @@ public enum WandMode implements StringRepresentable {
         return name;
     }
 
-    public Optional<NpcTool> tool() {
+    public @Nullable NpcTool tool() {
         return tool;
     }
 

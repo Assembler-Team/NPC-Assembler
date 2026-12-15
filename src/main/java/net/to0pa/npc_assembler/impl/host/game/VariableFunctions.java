@@ -1,6 +1,5 @@
 package net.to0pa.npc_assembler.impl.host.game;
 
-import com.mojang.serialization.Codec;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
@@ -40,26 +39,21 @@ public final class VariableFunctions {
         registry.register(Functions.function("global.get", Effect.READ)
                 .description("The value of a global variable (command storage npc_assembler:globals), by name; nil when not set.")
                 .param("name", Type.STR.orNil()).returns(Type.ANY)
-                .impl((context, args) -> {
-                    if (args[0] == null) {
-                        return HostResult.nil();
-                    }
-                    MinecraftServer server = context.blockContext().server();
-                    return GlobalVariables.get(server, (String) args[0])
-                            .flatMap(VariableFunctions::fromTag)
-                            .map(HostResult::value)
-                            .orElseGet(HostResult::nil);
-                }));
+                .impl((context, args) -> args.optionalString(0)
+                        .flatMap(name -> GlobalVariables.get(context.blockContext().server(), name))
+                        .flatMap(VariableFunctions::fromTag)
+                        .map(HostResult::value)
+                        .orElseGet(HostResult::nil)));
         registry.register(Functions.function("global.set", Effect.WRITE)
                 .description("Sets a global variable (command storage npc_assembler:globals), by name (nil empties it).")
                 .param("name", Type.STR.orNil()).param("value", Type.ANY)
                 .impl((context, args) -> {
-                    String name = (String) args[0];
-                    if (name == null || name.isEmpty() || name.length() > MAX_GLOBAL_NAME_LENGTH) {
+                    String name = args.optionalString(0).orElse("");
+                    if (name.isEmpty() || name.length() > MAX_GLOBAL_NAME_LENGTH) {
                         return HostResult.nil();
                     }
                     MinecraftServer server = context.blockContext().server();
-                    Optional<Tag> tag = toTag(args[1]);
+                    Optional<Tag> tag = toTag(args.raw(1));
                     if (tag.isPresent()) {
                         CompoundTag storage = server.getCommandStorage().get(GlobalVariables.STORAGE);
                         if (!storage.contains(name) && storage.size() >= MAX_GLOBALS) {
@@ -87,7 +81,7 @@ public final class VariableFunctions {
             return Optional.of(StringTag.valueOf(text));
         }
         if (value instanceof ItemHandle) {
-            return Functions.item(value).flatMap(item -> encode(ItemSpec.CODEC, item));
+            return Functions.item(value).flatMap(item -> ItemSpec.CODEC.encodeStart(NbtOps.INSTANCE, item).result());
         }
         return Optional.empty();
     }
@@ -110,9 +104,5 @@ public final class VariableFunctions {
             return ItemSpec.CODEC.parse(NbtOps.INSTANCE, tag).result().map(ItemObject::new);
         }
         return Optional.empty();
-    }
-
-    private static <T> Optional<Tag> encode(Codec<T> codec, T value) {
-        return codec.encodeStart(NbtOps.INSTANCE, value).result();
     }
 }

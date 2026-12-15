@@ -201,8 +201,8 @@ final class Code {
         return label;
     }
 
-    static boolean isBound(Label label) {
-        return label.position >= 0;
+    static boolean isUnbound(Label label) {
+        return label.position < 0;
     }
 
     void bind(Label label) {
@@ -288,9 +288,7 @@ final class Code {
                 if (label.position >= 0) {
                     label.position = newPos[label.position];
                 }
-                for (int i = 0; i < label.jumps.size(); i++) {
-                    label.jumps.set(i, newPos[label.jumps.get(i)]);
-                }
+                label.jumps.replaceAll(from -> newPos[from]);
                 List<CondJump> remaining = new ArrayList<>(label.condJumps.size());
                 for (CondJump jump : label.condJumps) {
                     if (expand[jump.from()]) {

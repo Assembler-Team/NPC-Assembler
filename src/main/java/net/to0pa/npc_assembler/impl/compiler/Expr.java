@@ -263,13 +263,11 @@ interface Expr {
                 code.abc(Op.EQ, check, kind, check);
                 code.jumpIf(check, ok);
                 code.load(check, "int");
-                code.abc(Op.EQ, check, kind, check);
-                code.jumpIf(check, ok);
             } else {
                 code.load(check, vmTypeName(expected));
-                code.abc(Op.EQ, check, kind, check);
-                code.jumpIf(check, ok);
             }
+            code.abc(Op.EQ, check, kind, check);
+            code.jumpIf(check, ok);
             code.load(register, null);
             code.bind(ok);
             code.release(kind);
@@ -341,11 +339,9 @@ interface Expr {
      * Rounds a finite bounded number half-up (matching {@link Math#round(double)}) via {@code floor(x + 0.5)}.
      */
     static Expr roundBounded(Expr value) {
-        Optional<Double> constant = staticNumber(value);
-        if (constant.isPresent()) {
-            return integer(Math.round(constant.get()));
-        }
-        return binary(Op.IDIV, binary(Op.ADD, value, number(0.5)), number(1.0));
+        return staticNumber(value)
+                .map(constant -> integer(Math.round(constant)))
+                .orElseGet(() -> binary(Op.IDIV, binary(Op.ADD, value, number(0.5)), number(1.0)));
     }
 
     /**

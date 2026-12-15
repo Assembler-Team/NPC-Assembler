@@ -86,10 +86,6 @@ public abstract class WorldBlock extends Program {
         this.z = z;
     }
 
-    public int restoreDelayTicks() {
-        return restoreDelay * restoreUnit.ticks;
-    }
-
     /**
      * A position as a program gives it: relative to the NPC's home when the program uses relative positions.
      */
@@ -376,7 +372,7 @@ public abstract class WorldBlock extends Program {
                 if (npc instanceof LivingEntity living) {
                     living.setYBodyRot(bodyRot);
                 }
-                if (npc instanceof ArmorStand stand && headPose != null) {
+                if (npc instanceof ArmorStand stand) {
                     stand.setHeadPose(headPose);
                 }
             });

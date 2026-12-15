@@ -61,7 +61,7 @@ final class VariableEditors {
         if (name.isEmpty()) {
             return "?";
         }
-        return name.length() > NAME_SHOWN ? name.substring(0, NAME_SHOWN - 1) + "\u2026" : name;
+        return name.length() > NAME_SHOWN ? name.substring(0, NAME_SHOWN - 1) + "…" : name;
     }
 
     private static Component typeName(ValueType<?> type) {

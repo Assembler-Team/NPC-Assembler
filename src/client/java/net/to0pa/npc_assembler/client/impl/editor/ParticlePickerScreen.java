@@ -158,7 +158,7 @@ public final class ParticlePickerScreen extends ImGuiScreen {
                                     break;
                                 }
                                 float cx = rowX + col * cellPx;
-                                float cy = rowY;
+                                float cy = rowY + 0;
                                 ImGui.setCursorScreenPos(cx, cy);
                                 ImGui.pushID(index);
                                 boolean clicked = ImGui.invisibleButton("##p", cellPx, cellPx);

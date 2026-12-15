@@ -13,10 +13,13 @@ public final class SoundPackAudio {
     private SoundPackAudio() {}
 
     public static void typed(SoundPacks.SoundPack pack, int before, int after) {
-        if (pack.sound().isPresent() && after / pack.every() != before / pack.every()) {
-            // pitch wobbles over 5 sounds, like a voice going up and down
-            float step = ((after / pack.every()) % 5) / 4.0F - 0.5F;
-            play(pack, pack.pitch() + step * pack.pitchRange());
+        if (pack.sound().isPresent()) {
+            int group = after / pack.every();
+            if (group != before / pack.every()) {
+                // pitch wobbles over 5 sounds, like a voice going up and down
+                float step = (group % 5) / 4.0F - 0.5F;
+                play(pack, pack.pitch() + step * pack.pitchRange());
+            }
         }
     }
 

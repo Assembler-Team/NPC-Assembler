@@ -8,6 +8,7 @@ import com.macuguita.npcasm.HostObject;
 import com.macuguita.npcasm.ValueList;
 import com.macuguita.npcasm.VmFault;
 import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.HostArgs;
 import com.macuguita.npcasm.host.HostFunction;
 import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;
@@ -18,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -31,8 +33,8 @@ public final class BuiltinHost {
     public static final String PLAYER = "npc:player";
     public static final String SELF = "npc:self";
 
-    private static final Type ITEM = Type.obj(ItemHandle.KIND);
-    private static final Type TEXTS = Type.listOf(Type.STR);
+    private static final Type<HostObject> ITEM = Type.obj(ItemHandle.KIND);
+    private static final Type<ValueList> TEXTS = Type.listOf(Type.STR);
     // longer than what the editor allows: filling in variables makes text grow
     private static final int MAX_SHOWN_LENGTH = 2048;
     private static final Set<String> SHORTCUT_KEYS = Set.of("none", "use", "jump", "sneak", "alt");
@@ -62,50 +64,50 @@ public final class BuiltinHost {
         registry.register(BuiltinHost.<C>function("std:fill", Effect.READ)
                 .description("The text with ${player}, ${self} and the other variables of commands filled in.")
                 .param("text", Type.STR).returns(Type.STR)
-                .impl((context, args) -> HostResult.value(context.fill((String) args[0]))));
+                .impl((context, args) -> HostResult.value(context.fill(args.string(0)))));
         registry.register(BuiltinHost.<C>function("std:replace", Effect.PURE)
                 .description("The text with every occurrence of one part replaced by another.")
                 .param("text", Type.STR).param("find", Type.STR).param("with", Type.STR).returns(Type.STR)
-                .impl((context, args) -> HostResult.value(replace((String) args[0], (String) args[1], (String) args[2]))));
+                .impl((context, args) -> HostResult.value(replace(args.string(0), args.string(1), args.string(2)))));
         registry.register(BuiltinHost.<C>function("std:contains", Effect.PURE)
                 .description("Whether the text has the part in it.")
                 .param("text", Type.STR).param("part", Type.STR).returns(Type.BOOL)
-                .impl((context, args) -> HostResult.value(((String) args[0]).contains((String) args[1]))));
+                .impl((context, args) -> HostResult.value(args.string(0).contains(args.string(1)))));
         registry.register(BuiltinHost.<C>function("std:starts_with", Effect.PURE)
                 .description("Whether the text begins with the other.")
                 .param("text", Type.STR).param("start", Type.STR).returns(Type.BOOL)
-                .impl((context, args) -> HostResult.value(((String) args[0]).startsWith((String) args[1]))));
+                .impl((context, args) -> HostResult.value(args.string(0).startsWith(args.string(1)))));
         registry.register(BuiltinHost.<C>function("std:ends_with", Effect.PURE)
                 .description("Whether the text ends with the other.")
                 .param("text", Type.STR).param("end", Type.STR).returns(Type.BOOL)
-                .impl((context, args) -> HostResult.value(((String) args[0]).endsWith((String) args[1]))));
+                .impl((context, args) -> HostResult.value(args.string(0).endsWith(args.string(1)))));
         registry.register(BuiltinHost.<C>function("std:truncate", Effect.PURE)
                 .description("The first characters of the text, at most as many as given.")
                 .param("text", Type.STR).param("length", Type.INT).returns(Type.STR)
                 .impl((context, args) -> {
-                    String text = (String) args[0];
-                    long length = Math.max(0, (Long) args[1]);
+                    String text = args.string(0);
+                    long length = Math.max(0, args.integer(1));
                     return HostResult.value(text.length() > length ? text.substring(0, (int) length) : text);
                 }));
         registry.register(BuiltinHost.<C>function("std:floor", Effect.PURE)
                 .description("The number rounded down.")
                 .param("value", Type.NUM).returns(Type.INT)
-                .impl((context, args) -> HostResult.value(whole(Math.floor((Double) args[0])))));
+                .impl((context, args) -> HostResult.value(whole(Math.floor(args.number(0))))));
         registry.register(BuiltinHost.<C>function("std:ceil", Effect.PURE)
                 .description("The number rounded up.")
                 .param("value", Type.NUM).returns(Type.INT)
-                .impl((context, args) -> HostResult.value(whole(Math.ceil((Double) args[0])))));
+                .impl((context, args) -> HostResult.value(whole(Math.ceil(args.number(0))))));
         registry.register(BuiltinHost.<C>function("std:round", Effect.PURE)
                 .description("The number rounded to the nearest whole one, halves up.")
                 .param("value", Type.NUM).returns(Type.INT)
-                .impl((context, args) -> HostResult.value(whole(Math.floor((Double) args[0] + 0.5)))));
+                .impl((context, args) -> HostResult.value(whole(Math.floor(args.number(0) + 0.5)))));
         // both ends are included
         registry.register(BuiltinHost.<C>function("std:random_int", Effect.READ)
                 .description("A random whole number between the two, both included.")
                 .param("low", Type.INT).param("high", Type.INT).returns(Type.INT)
                 .impl((context, args) -> {
-                    long low = Math.min((Long) args[0], (Long) args[1]);
-                    long high = Math.max((Long) args[0], (Long) args[1]);
+                    long low = Math.min(args.integer(0), args.integer(1));
+                    long high = Math.max(args.integer(0), args.integer(1));
                     if (high == Long.MAX_VALUE) {
                         throw new VmFault("std:random_int: the upper end is too big");
                     }
@@ -138,12 +140,13 @@ public final class BuiltinHost {
                 .optionalParam("more", Type.BOOL, false)
                 .returns(Type.INT.orNil())
                 .impl((context, args) -> {
-                    List<String> pages = strings((ValueList) args[0], Dialog.MAX_PAGES, MAX_SHOWN_LENGTH, "pages");
+                    List<String> pages = strings(args.list(0), Dialog.MAX_PAGES, "pages");
                     if (pages.isEmpty()) {
                         pages = List.of("");
                     }
-                    List<HostContext.Answer> answers = answers((ValueList) args[1], (ValueList) args[2]);
-                    context.showDialog(pages, answers, (Boolean) args[3]);
+                    List<HostContext.Answer> answers = answers(args.optionalList(1).orElse(null),
+                            args.optionalList(2).orElse(null));
+                    context.showDialog(pages, answers, args.bool(3));
                     return HostResult.suspend(new Suspension.Dialog(answers.size()));
                 }));
         registry.register(BuiltinHost.<C>function("npc_assembler:wait.ticks", Effect.WRITE)
@@ -151,23 +154,23 @@ public final class BuiltinHost {
                 .param("ticks", Type.INT)
                 .optionalParam("keep_focus", Type.BOOL, false)
                 .impl((context, args) -> {
-                    int ticks = (int) Math.min((Long) args[0], Wait.MAX_AMOUNT * 20L);
+                    int ticks = (int) Math.min(args.integer(0), Wait.MAX_AMOUNT * 20L);
                     if (ticks <= 0) {
                         return HostResult.nil();
                     }
-                    context.hideDialog((Boolean) args[1]);
+                    context.hideDialog(args.bool(1));
                     return HostResult.suspend(new Suspension.Delay(ticks));
                 }));
     }
 
-    private static List<String> strings(ValueList list, int maxSize, int maxLength, String name) {
+    private static List<String> strings(ValueList list, int maxSize, String name) {
         if (list.size() > maxSize) {
             throw new VmFault("at most " + maxSize + " " + name);
         }
         List<String> strings = new ArrayList<>(list.size());
         for (int i = 0; i < list.size(); i++) {
-            String text = (String) list.get(i);
-            strings.add(text.length() > maxLength ? text.substring(0, maxLength) : text);
+            String text = (String) Objects.requireNonNull(list.get(i));
+            strings.add(text.length() > MAX_SHOWN_LENGTH ? text.substring(0, MAX_SHOWN_LENGTH) : text);
         }
         return strings;
     }
@@ -177,9 +180,10 @@ public final class BuiltinHost {
         if (texts == null) {
             return answers;
         }
-        List<String> shown = strings(texts, Dialog.MAX_ANSWERS, MAX_SHOWN_LENGTH, "answers");
+        List<String> shown = strings(texts, Dialog.MAX_ANSWERS, "answers");
         for (int i = 0; i < shown.size(); i++) {
-            String key = keys != null && i < keys.size() ? ((String) keys.get(i)).toLowerCase(Locale.ROOT) : "none";
+            String key = keys != null && i < keys.size()
+                    ? ((String) Objects.requireNonNull(keys.get(i))).toLowerCase(Locale.ROOT) : "none";
             if (!SHORTCUT_KEYS.contains(key)) {
                 throw new VmFault("unknown shortcut key " + key);
             }
@@ -200,19 +204,19 @@ public final class BuiltinHost {
                 .description("What the NPC remembers at the key for " + whose + ": a number, text or true/false, "
                         + "or nil.")
                 .param("key", Type.STR).returns(Type.ANY)
-                .impl((context, args) -> HostResult.value(remembered(memory.apply(context), (String) args[0]))));
+                .impl((context, args) -> HostResult.value(remembered(memory.apply(context), args.string(0)))));
         registry.register(BuiltinHost.<C>function("npc_assembler:memory.set" + suffix, Effect.WRITE)
                 .description("Remembers a number, text or true/false at the key for " + whose + "; nil forgets it.")
                 .param("key", Type.STR).param("value", Type.ANY)
                 .impl((context, args) -> {
-                    remember(memory.apply(context), (String) args[0], args[1]);
+                    remember(memory.apply(context), args.string(0), args.raw(1));
                     return HostResult.nil();
                 }));
         registry.register(BuiltinHost.<C>function("npc_assembler:memory.add" + suffix, Effect.WRITE)
                 .description("Adds to the number at the key for " + whose + ", from 0, and gives the new number.")
                 .param("key", Type.STR).optionalParam("amount", Type.NUM, 1.0).returns(Type.NUM)
                 .impl((context, args) -> HostResult.value(
-                        memory.apply(context).add((String) args[0], (Double) args[1]))));
+                        memory.apply(context).add(args.string(0), args.number(1)))));
     }
 
     private static @Nullable Object remembered(NpcMemory memory, String key) {
@@ -239,8 +243,9 @@ public final class BuiltinHost {
     }
 
     // a count argument that is left out (or nil) means the item's own amount
-    private static int count(ItemHandle item, @Nullable Object count) {
-        return count == null ? item.count() : (int) Math.max(1, Math.min((Long) count, ItemSpec.MAX_COUNT));
+    private static int count(ItemHandle item, HostArgs args, int index) {
+        long requested = args.optionalInteger(index).orElse(item.count());
+        return (int) Math.max(1, Math.min(requested, ItemSpec.MAX_COUNT));
     }
 
     private static <C extends HostContext> void items(HostRegistry<C> registry) {
@@ -248,24 +253,24 @@ public final class BuiltinHost {
                 .description("An item by its id, with an amount.")
                 .param("id", Type.STR).optionalParam("count", Type.INT, 1L).returns(ITEM)
                 .impl((context, args) -> HostResult.value(
-                        context.item((String) args[0], (int) Math.max(1, Math.min((Long) args[1], ItemSpec.MAX_COUNT))))));
+                        context.item(args.string(0), (int) Math.max(1, Math.min(args.integer(1), ItemSpec.MAX_COUNT))))));
         registry.register(BuiltinHost.<C>function("npc_assembler:item.id", Effect.PURE)
                 .description("The registry id of the item.")
                 .param("item", ITEM).returns(Type.STR)
-                .impl((context, args) -> HostResult.value(((ItemHandle) args[0]).id())));
+                .impl((context, args) -> HostResult.value(((ItemHandle) args.hostObject(0)).id())));
         registry.register(BuiltinHost.<C>function("npc_assembler:item.name", Effect.READ)
                 .description("The name of the item.")
                 .param("item", ITEM).returns(Type.STR)
-                .impl((context, args) -> HostResult.value(context.itemName((ItemHandle) args[0]))));
+                .impl((context, args) -> HostResult.value(context.itemName((ItemHandle) args.hostObject(0)))));
         registry.register(BuiltinHost.<C>function("npc_assembler:item.count", Effect.PURE)
                 .description("The amount of the item.")
                 .param("item", ITEM).returns(Type.INT)
-                .impl((context, args) -> HostResult.value((long) ((ItemHandle) args[0]).count())));
+                .impl((context, args) -> HostResult.value((long) ((ItemHandle) args.hostObject(0)).count())));
         // how many of the item the player carries
         registry.register(BuiltinHost.<C>function("npc_assembler:inv.count", Effect.READ)
                 .description("How many of the item the player carries.")
                 .param("item", ITEM).returns(Type.INT)
-                .impl((context, args) -> HostResult.value((long) context.countItems((ItemHandle) args[0]))));
+                .impl((context, args) -> HostResult.value((long) context.countItems((ItemHandle) args.hostObject(0)))));
         registry.register(BuiltinHost.<C>function("npc_assembler:inv.give", Effect.WRITE)
                 .description("Gives the player the item, with the gift popup unless popup is false. False when it could not be given.")
                 .param("item", ITEM)
@@ -273,10 +278,10 @@ public final class BuiltinHost {
                 .optionalParam("popup", Type.BOOL, true)
                 .returns(Type.BOOL)
                 .impl((context, args) -> {
-                    ItemHandle item = (ItemHandle) args[0];
-                    int count = count(item, args[1]);
+                    ItemHandle item = (ItemHandle) args.hostObject(0);
+                    int count = count(item, args, 1);
                     boolean given = context.giveItems(item, count);
-                    if (given && (Boolean) args[2]) {
+                    if (given && args.bool(2)) {
                         context.showItemPopup(HostContext.PopupKind.GIFT, item, count);
                     }
                     return HostResult.value(given);
@@ -287,8 +292,8 @@ public final class BuiltinHost {
                 .optionalParam("count", Type.INT.orNil(), null)
                 .returns(Type.BOOL)
                 .impl((context, args) -> {
-                    ItemHandle item = (ItemHandle) args[0];
-                    return HostResult.value(context.takeItems(item, count(item, args[1])));
+                    ItemHandle item = (ItemHandle) args.hostObject(0);
+                    return HostResult.value(context.takeItems(item, count(item, args, 1)));
                 }));
         registry.register(BuiltinHost.<C>function("npc_assembler:inv.popup", Effect.WRITE)
                 .description("Shows an item popup: missing, has_items or gift.")
@@ -296,8 +301,8 @@ public final class BuiltinHost {
                 .param("kind", Type.STR)
                 .optionalParam("count", Type.INT.orNil(), null)
                 .impl((context, args) -> {
-                    ItemHandle item = (ItemHandle) args[0];
-                    context.showItemPopup(popupKind((String) args[1]), item, count(item, args[2]));
+                    ItemHandle item = (ItemHandle) args.hostObject(0);
+                    context.showItemPopup(popupKind(args.string(1)), item, count(item, args, 2));
                     return HostResult.nil();
                 }));
     }

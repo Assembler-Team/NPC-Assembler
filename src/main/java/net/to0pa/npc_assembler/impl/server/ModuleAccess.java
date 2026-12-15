@@ -4,13 +4,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
-import net.to0pa.npc_assembler.impl.host.HostApi;
 import net.to0pa.npc_assembler.impl.host.MinecraftHost;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.npc.NpcBehavior;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import com.macuguita.npcasm.BytecodeModule;
 import com.macuguita.npcasm.asm.Assembler;
+import com.macuguita.npcasm.host.HostDescription;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Optional;
@@ -39,8 +39,8 @@ public final class ModuleAccess {
         return NpcHolder.get(npc).map(CompiledNpc::module);
     }
 
-    public static String hostApi() {
-        return HostApi.json(MinecraftHost.registry());
+    public static HostDescription hostApi() {
+        return MinecraftHost.registry().describe();
     }
 
     public static BytecodeModule assemble(String text) {

@@ -65,7 +65,6 @@ final class EditorLayout {
     // their holes are taller by SLOT_EXTRA_H (the hole's straight parts above and below the notch stretched),
     // and so are the lines with such a hole
     static final int SLOT_EXTRA_H = SLOT_VALUE_H - VALUE_H;
-    static final int SLOT_LINE_H = LINE_H + SLOT_EXTRA_H;
     static final int VALUE_TEXT_X = 9;
     // Check entity data value: its text starts after the coloured strip on its left (and its rivets)
     static final int DATA_VALUE_TEXT_X = 14;

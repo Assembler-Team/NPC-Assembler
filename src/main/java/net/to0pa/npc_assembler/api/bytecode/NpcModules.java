@@ -5,6 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.to0pa.npc_assembler.impl.server.ModuleAccess;
 import com.macuguita.npcasm.BytecodeModule;
 import com.macuguita.npcasm.ModuleException;
+import com.macuguita.npcasm.host.HostDescription;
 
 import java.util.Optional;
 
@@ -58,10 +59,10 @@ public final class NpcModules {
     }
 
     /**
-     * Everything a module can use on this server, as JSON: the functions with their parameters, result types and
+     * Everything a module can use on this server: the functions with their parameters, result types and
      * effects, the globals and the host constant types. Ask once mods are loaded, so addon functions are in it.
      */
-    public static String hostApi() {
+    public static HostDescription hostApi() {
         return ModuleAccess.hostApi();
     }
 }

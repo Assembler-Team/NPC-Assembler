@@ -37,7 +37,7 @@ public class ClientMannequin extends Mannequin {
 
     // Called once from client init. Makes the entity factory build ClientMannequins on the client.
     public static void registerConstructorOverride() {
-        Mannequin.constructor = (type, level) -> level instanceof ClientLevel ? new ClientMannequin(type, level) : new Mannequin(type, level);
+        constructor = (type, level) -> level instanceof ClientLevel ? new ClientMannequin(type, level) : new Mannequin(type, level);
     }
 
     @Override

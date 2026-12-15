@@ -13,6 +13,10 @@ classes/
 
 .idea/*
 !.idea/icon.svg
+!.idea/codeStyles/
+!.idea/codeStyles/**
+!.idea/inspectionProfiles/
+!.idea/inspectionProfiles/**
 *.iml
 *.iws
 

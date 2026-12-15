@@ -79,10 +79,6 @@ public final class BlockPainter {
             return new Canvas(drawList, originX, originY, zoom);
         }
 
-        static Canvas unzoomed(ImDrawList drawList, float originX, float originY) {
-            return new Canvas(drawList, originX, originY, 1.0F);
-        }
-
         float pixel() {
             return zoom * ImGuiScaling.guiPixel();
         }
@@ -735,7 +731,10 @@ public final class BlockPainter {
                 ExternalSetting<?> setting = holes.get(i);
                 int holeX = x + EditorLayout.calcHoleX(calc, i);
                 if (EditorLayout.isTextSlot(calc, setting)) {
-                    canvas.text(calc.inlineText(setting), holeX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
+                    String inline = calc.inlineText(setting);
+                    if (inline != null) {
+                        canvas.text(inline, holeX, textY, editor.textColor(theme), theme.blockTextShadow != 0);
+                    }
                     continue;
                 }
                 drawFilledHole(canvas, calc, setting, holeX,

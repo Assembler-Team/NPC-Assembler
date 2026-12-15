@@ -42,10 +42,10 @@ public final class NpcFunctions {
                 .param("follow_player", Type.BOOL).param("speed", Type.NUM).param("teleport", Type.BOOL)
                 .param("wait", Type.BOOL).param("return_after", Type.BOOL)
                 .impl((context, args) -> {
-                    boolean follow = (Boolean) args[3];
+                    boolean follow = args.bool(3);
                     Optional<BooleanSupplier> arrived = Walk.walk(context.blockContext(), new Walk.Order(
-                            (Double) args[0], (Double) args[1], (Double) args[2], (Double) args[4], follow,
-                            (Boolean) args[5], (Boolean) args[6], (Boolean) args[7]));
+                            args.number(0), args.number(1), args.number(2), args.number(4), follow,
+                            args.bool(5), args.bool(6), args.bool(7)));
                     if (arrived.isEmpty()) {
                         return HostResult.nil();
                     }
@@ -59,15 +59,16 @@ public final class NpcFunctions {
                 .param("entity", ENTITY).param("axis", Type.STR).param("from_anchor", Type.BOOL)
                 .returns(Type.NUM.orNil())
                 .impl((context, args) -> {
-                    Optional<Entity> entity = Functions.entity(args[0]);
-                    Direction.Axis axis = Direction.Axis.byName((String) args[1]);
+                    Optional<Entity> entity = Functions.entity(args.raw(0));
+                    String axisName = args.string(1);
+                    Direction.Axis axis = Direction.Axis.byName(axisName);
                     if (axis == null) {
-                        throw new VmFault("unknown axis " + args[1]);
+                        throw new VmFault("unknown axis " + axisName);
                     }
                     if (entity.isEmpty()) {
                         return HostResult.nil();
                     }
-                    int coordinate = (Boolean) args[2]
+                    int coordinate = args.bool(2)
                             ? EntityPositionValue.offset(context.blockContext(), entity.get(), axis)
                             : EntityPositionValue.coordinate(entity.get(), axis);
                     return HostResult.value((double) coordinate);
@@ -77,7 +78,7 @@ public final class NpcFunctions {
                 .param("uuid", Type.STR.orNil())
                 .returns(ENTITY)
                 .impl((context, args) -> {
-                    Optional<Entity> found = byUuid(context.blockContext().server(), (String) args[0]);
+                    Optional<Entity> found = byUuid(context.blockContext().server(), args.optionalString(0).orElse(null));
                     return found.isEmpty() ? HostResult.nil() : HostResult.value(new EntityObject(found.get()));
                 }));
         registry.register(function("entity.uuid", Effect.READ)
@@ -85,7 +86,7 @@ public final class NpcFunctions {
                 .param("entity", ENTITY)
                 .returns(Type.STR.orNil())
                 .impl((context, args) -> {
-                    Optional<Entity> entity = Functions.entity(args[0]);
+                    Optional<Entity> entity = Functions.entity(args.raw(0));
                     return entity.isEmpty() ? HostResult.nil() : HostResult.value(entity.get().getStringUUID());
                 }));
         registry.register(equip());
@@ -124,9 +125,9 @@ public final class NpcFunctions {
                 Equipment worn = new Equipment();
                 for (int i = 0; i < Equipment.SLOTS.size(); i++) {
                     EquipmentSlot slot = Equipment.SLOTS.get(i);
-                    Functions.item(args[i]).ifPresent(item -> worn.set(slot, item));
+                    Functions.item(args.raw(i)).ifPresent(item -> worn.set(slot, item));
                 }
-                if ((Boolean) args[Equipment.SLOTS.size()]) {
+                if (args.bool(Equipment.SLOTS.size())) {
                     EditEquipment.equipUntilEnd(context.blockContext(), npc, worn);
                 } else {
                     EditEquipment.equip(context.blockContext(), npc, worn);

@@ -423,7 +423,9 @@ public final class NpcWalks {
                     break;
                 }
             }
-            player.connection.teleport(spot.x, spot.y, spot.z, player.getYRot(), player.getXRot());
+            if (spot != null) {
+                player.connection.teleport(spot.x, spot.y, spot.z, player.getYRot(), player.getXRot());
+            }
         } else if (distance > FOLLOW_PULL) {
             // aim a little ahead of the NPC, since the player's position reaches the server late
             Vec3 aim = npcPos.add(walk.velocity.scale(2));

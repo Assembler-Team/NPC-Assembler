@@ -114,7 +114,7 @@ public final class DataValue extends InlineValue<Object> implements TargetHolder
     }
 
     private static String truncate(String text) {
-        return text.length() > MAX_INLINE_LENGTH ? text.substring(0, MAX_INLINE_LENGTH - 1) + "\u2026" : text;
+        return text.length() > MAX_INLINE_LENGTH ? text.substring(0, MAX_INLINE_LENGTH - 1) + "…" : text;
     }
 
     @Override

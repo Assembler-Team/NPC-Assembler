@@ -67,7 +67,7 @@ public final class ProgramCompiler {
         code.bind(end);
         // a jump to a block that is not in the script ends the program
         for (Code.Label label : targets.values()) {
-            if (!Code.isBound(label)) {
+            if (Code.isUnbound(label)) {
                 code.bind(label);
             }
         }
@@ -86,7 +86,7 @@ public final class ProgramCompiler {
         for (int i = 0; i < blocks.size(); i++) {
             Program block = blocks.get(i);
             Code.Label here = target(block.id);
-            if (!Code.isBound(here)) {
+            if (Code.isUnbound(here)) {
                 code.bind(here);
             }
             int free = code.allocate();

@@ -179,12 +179,10 @@ public final class LargePayloads {
         action.accept(type, packet);
     }
 
-    @SuppressWarnings("unchecked")
     private static void encode(NpcPacket packet, RegistryFriendlyByteBuf buffer) {
         PacketRegistry.codecForType(packet.type()).encode(buffer, packet);
     }
 
-    @SuppressWarnings("unchecked")
     private static NpcPacket decode(CustomPacketPayload.Type<?> type, RegistryFriendlyByteBuf buffer) {
         return PacketRegistry.codecForType(type).decode(buffer);
     }

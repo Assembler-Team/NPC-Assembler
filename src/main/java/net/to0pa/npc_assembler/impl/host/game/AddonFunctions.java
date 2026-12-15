@@ -25,6 +25,7 @@ import net.to0pa.npc_assembler.impl.host.MinecraftHost;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
 import net.to0pa.npc_assembler.impl.host.Suspension;
 import com.macuguita.npcasm.host.Effect;
+import com.macuguita.npcasm.host.HostArgs;
 import com.macuguita.npcasm.host.HostFunction;
 import com.macuguita.npcasm.host.HostResult;
 import com.macuguita.npcasm.host.Type;
@@ -41,37 +42,37 @@ public final class AddonFunctions {
     // a saved value is written as SNBT, which wants a compound
     private static final String VALUE_KEY = "value";
 
-    private record Arguments(Object[] values, BlockContext context) implements ProgramArguments {
+    private record Arguments(HostArgs values, BlockContext context) implements ProgramArguments {
         @Override
         public double number(int index) {
-            return (Double) values[index];
+            return values.number(index);
         }
 
         @Override
         public String text(int index) {
-            return (String) values[index];
+            return values.string(index);
         }
 
         @Override
         public boolean flag(int index) {
-            return (Boolean) values[index];
+            return values.bool(index);
         }
 
         @Override
         public ItemStack item(int index) {
-            return values[index] instanceof ItemObject held
+            return values.raw(index) instanceof ItemObject held
                     ? held.spec(held.count()).stackWithCount(context.level().registryAccess()) : ItemStack.EMPTY;
         }
 
         @Override
         public @Nullable Entity entity(int index) {
-            return values[index] instanceof EntityObject held ? held.entity() : null;
+            return values.raw(index) instanceof EntityObject held ? held.entity() : null;
         }
 
         @Override
         @SuppressWarnings("unchecked") // the host checked that the kind is the parameter's type
         public <T> @Nullable T value(int index, ValueType<T> type) {
-            if (values[index] instanceof AddonObject held && held.kind().equals(type.name())) {
+            if (values.raw(index) instanceof AddonObject held && held.kind().equals(type.name())) {
                 return (T) held.value();
             }
             return null;
@@ -118,7 +119,7 @@ public final class AddonFunctions {
                         new Arguments(args, context.blockContext())))));
     }
 
-    private static Type type(ValueType<?> type) {
+    private static Type<?> type(ValueType<?> type) {
         if (type == ValueType.NUMBER) {
             return Type.NUM;
         }

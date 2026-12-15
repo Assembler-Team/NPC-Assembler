@@ -368,7 +368,7 @@ public class TagValueInput implements ValueInput {
         public Stream<ValueInput> stream() {
             return Streams.mapWithIndex(this.list.stream(), (value, index) -> {
                 if (value instanceof CompoundTag compoundTag) {
-                    return TagValueInput.wrapChild(this.reporterForChild((int) index), this.context, compoundTag);
+                    return wrapChild(this.reporterForChild((int) index), this.context, compoundTag);
                 }
                 this.reportIndexUnwrapProblem((int) index, value);
                 return null;
@@ -386,7 +386,7 @@ public class TagValueInput implements ValueInput {
                         Tag value = iterator.next();
                         int currentIndex = this.index++;
                         if (value instanceof CompoundTag compoundTag) {
-                            return TagValueInput.wrapChild(ListWrapper.this.reporterForChild(currentIndex), ListWrapper.this.context, compoundTag);
+                            return wrapChild(ListWrapper.this.reporterForChild(currentIndex), ListWrapper.this.context, compoundTag);
                         }
                         ListWrapper.this.reportIndexUnwrapProblem(currentIndex, value);
                     }

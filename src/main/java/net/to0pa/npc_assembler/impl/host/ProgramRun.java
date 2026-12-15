@@ -49,14 +49,14 @@ public final class ProgramRun<C extends HostContext> {
         }
         waiting = null;
         if (dialog.then() == null) {
-            resume(dialog.choices() > 0 ? (Object) (long) answer : null);
+            resume(dialog.choices() > 0 ? (long) answer : null);
             return true;
         }
         HostResult result = dialog.then().apply(answer);
-        if (result.suspends()) {
-            waitFor(result.token());
-        } else {
-            resume(result.value());
+        if (result instanceof HostResult.Suspend suspended) {
+            waitFor(suspended.token());
+        } else if (result instanceof HostResult.Value returned) {
+            resume(returned.value());
         }
         return true;
     }

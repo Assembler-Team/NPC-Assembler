@@ -23,6 +23,8 @@ import net.to0pa.npc_assembler.impl.server.DialogManager;
 import net.to0pa.npc_assembler.impl.util.KeyText;
 import org.jetbrains.annotations.ApiStatus;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -35,9 +37,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 //? if >=1.21 {
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomModelData;
-//?} else {
-/*import org.jspecify.annotations.Nullable;
-*///?}
+//?}
 
 // The mod's wand: the mode is changed with the modes key + wheel (see WandMode). Entity right-clicks route here from DialogManager.
 @ApiStatus.Internal
@@ -79,9 +79,13 @@ public class NpcWandItem extends Item {
         return data.contains(PICKED_KEY, Tag.TAG_COMPOUND) ? Optional.of(data.getCompound(PICKED_KEY)) : Optional.empty();
     }
 
-    private static void setPicked(ItemStack stack, Optional<CompoundTag> picked) {
+    private static void setPicked(ItemStack stack, @Nullable CompoundTag picked) {
         CompoundTag data = ItemCustomData.read(stack);
-        picked.ifPresentOrElse(tag -> data.put(PICKED_KEY, tag), () -> data.remove(PICKED_KEY));
+        if (picked != null) {
+            data.put(PICKED_KEY, picked);
+        } else {
+            data.remove(PICKED_KEY);
+        }
         ItemCustomData.write(stack, data);
     }
 
@@ -110,9 +114,10 @@ public class NpcWandItem extends Item {
             clear(player, stack);
             return;
         }
-        mode(stack).tool()
-                .flatMap(tool -> tool.pickNpc(player, target))
-                .ifPresent(data -> setPicked(stack, Optional.of(data)));
+        NpcTool tool = mode(stack).tool();
+        if (tool != null) {
+            tool.pickNpc(player, target).ifPresent(data -> setPicked(stack, data));
+        }
     }
 
     // Copy program mode: the first NPC right-clicked gives its program, every entity after that gets it pasted.
@@ -129,7 +134,7 @@ public class NpcWandItem extends Item {
         if (picked.isPresent()) {
             CopyProgramTool.paste(player, target, picked.get());
         } else {
-            CopyProgramTool.pick(player, target).ifPresent(data -> setPicked(stack, Optional.of(data)));
+            CopyProgramTool.pick(player, target).ifPresent(data -> setPicked(stack, data));
         }
     }
 
@@ -154,8 +159,8 @@ public class NpcWandItem extends Item {
             }
             return context.getLevel().isClientSide ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
-        Optional<NpcTool> tool = mode.tool();
-        if (tool.isEmpty() && mode != WandMode.SUMMON) {
+        NpcTool tool = mode.tool();
+        if (tool == null && mode != WandMode.SUMMON) {
             return InteractionResult.PASS;
         }
         Level level = context.getLevel();
@@ -172,7 +177,7 @@ public class NpcWandItem extends Item {
         // stand in the clicked block when it can be walked through (grass, snow...), else on the clicked face
         BlockPos clicked = context.getClickedPos();
         BlockPos pos = level.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(context.getClickedFace());
-        if (tool.isEmpty()) {
+        if (tool == null) {
             summonMannequin(player, serverLevel, pos);
             return InteractionResult.CONSUME;
         }
@@ -185,7 +190,7 @@ public class NpcWandItem extends Item {
             player.displayClientMessage(Component.translatable("npc_assembler.message.pick_npc_first", KeyText.icon("mouse_right")), true);
             return InteractionResult.CONSUME;
         }
-        tool.get().use(player, serverLevel, pos, picked.get());
+        tool.use(player, serverLevel, pos, picked.get());
         return InteractionResult.CONSUME;
     }
 
@@ -231,7 +236,7 @@ public class NpcWandItem extends Item {
         if (picked(stack).isEmpty()) {
             return;
         }
-        setPicked(stack, Optional.empty());
+        setPicked(stack, null);
         player.displayClientMessage(Component.translatable("npc_assembler.message.npc_tool_cleared"), true);
     }
 

@@ -48,7 +48,7 @@ public final class ValueType<T> {
     public static final ValueType<Object> ANY = new ValueType<>("any");
 
     private final String name;
-    private @Nullable Codec<T> codec;
+    private final @Nullable Codec<T> codec;
     private @Nullable Function<T, ? extends ValueBlock<T>> blockMaker;
     private @Nullable BlockKind blockKind;
 

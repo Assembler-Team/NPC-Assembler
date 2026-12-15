@@ -106,7 +106,7 @@ final class ValueEditors {
             @Override
             public String summary(TextValue block, NpcProgram program) {
                 String text = RichText.plain(block.text).replace('\n', ' ');
-                return text.length() > TEXT_SHOWN ? text.substring(0, TEXT_SHOWN - 1) + "\u2026" : text;
+                return text.length() > TEXT_SHOWN ? text.substring(0, TEXT_SHOWN - 1) + "…" : text;
             }
 
             @Override
@@ -322,7 +322,7 @@ final class ValueEditors {
                         text += " " + block.value;
                     }
                 }
-                return text.length() > TEXT_SHOWN ? text.substring(0, TEXT_SHOWN - 1) + "\u2026" : text;
+                return text.length() > TEXT_SHOWN ? text.substring(0, TEXT_SHOWN - 1) + "…" : text;
             }
 
             @Override
@@ -406,7 +406,7 @@ final class ValueEditors {
             public String summary(ScoreboardValue block, NpcProgram program) {
                 String text = Component.translatable("npc_assembler.editor.scoreboard_value_summary." + block.target.getSerializedName(),
                         block.objective).getString();
-                return text.length() > TEXT_SHOWN ? text.substring(0, TEXT_SHOWN - 1) + "\u2026" : text;
+                return text.length() > TEXT_SHOWN ? text.substring(0, TEXT_SHOWN - 1) + "…" : text;
             }
 
             @Override

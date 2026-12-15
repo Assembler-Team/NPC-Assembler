@@ -29,18 +29,16 @@ public interface TargetHolder {
     }
 
     // The choice the Entity hole's value block stands for when it is turned back: NPC UUID / Player UUID set the
-    // choice, a value known without running (a Text block) becomes the custom UUID. False when it tells nothing.
-    static boolean takeBack(TargetHolder holder, @Nullable ValueBlock<?> value) {
+    // choice, a value known without running (a Text block) becomes the custom UUID.
+    static void takeBack(TargetHolder holder, @Nullable ValueBlock<?> value) {
         if (value instanceof EntityUuidValue entity) {
             holder.setTarget(entity.player ? DataCondition.Target.PLAYER : DataCondition.Target.NPC);
-            return true;
+            return;
         }
         if (value != null && value.preview() instanceof String text) {
             holder.setTarget(DataCondition.Target.UUID);
             holder.setUuid(text);
-            return true;
         }
-        return false;
     }
 
     // ownValue / setOwnValue of the Entity setting: the custom UUID

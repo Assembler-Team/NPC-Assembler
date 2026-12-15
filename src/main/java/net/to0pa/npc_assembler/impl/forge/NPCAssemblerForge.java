@@ -17,7 +17,7 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.client.impl.forge.ForgeClient;
-import net.to0pa.npc_assembler.impl.server.DialogCommand;
+import net.to0pa.npc_assembler.impl.server.NpcAssemblerCommand;
 import net.to0pa.npc_assembler.impl.npc.NpcBehavior;
 import net.to0pa.npc_assembler.impl.server.DialogManager;
 import org.jetbrains.annotations.ApiStatus;
@@ -49,7 +49,7 @@ public final class NPCAssemblerForge {
             }
         });
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> DialogManager.clear());
-        MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> DialogCommand.register(event.getDispatcher()));
+        MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> NpcAssemblerCommand.register(event.getDispatcher()));
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ForgeClient.init(modBus);

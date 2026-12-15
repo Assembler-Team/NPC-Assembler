@@ -44,7 +44,7 @@ import net.to0pa.npc_assembler.Platform;
 import net.to0pa.npc_assembler.impl.attachment.Attachment;
 import net.to0pa.npc_assembler.impl.network.NpcPacket;
 import net.to0pa.npc_assembler.impl.network.PacketRegistry;
-import net.to0pa.npc_assembler.impl.server.DialogCommand;
+import net.to0pa.npc_assembler.impl.server.NpcAssemblerCommand;
 import net.to0pa.npc_assembler.impl.npc.NpcBehavior;
 import net.to0pa.npc_assembler.impl.server.DialogManager;
 
@@ -105,7 +105,7 @@ public class NeoForgePlatformImpl implements Platform {
             }
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> DialogManager.clear());
-        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> DialogCommand.register(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> NpcAssemblerCommand.register(event.getDispatcher()));
     }
 
     private static void onInteractAt(PlayerInteractEvent.EntityInteractSpecific event) {

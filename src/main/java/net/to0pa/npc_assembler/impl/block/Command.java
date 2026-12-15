@@ -117,7 +117,7 @@ public final class Command extends Program {
             }
             server.getCommands().performPrefixedCommand(source, context.fill(command));
             if (context.isFinished()) {
-                break; // a command ended the dialog (for example /dialog end)
+                break; // a command ended the dialog (for example /npc_assembler dialog end)
             }
         }
     }

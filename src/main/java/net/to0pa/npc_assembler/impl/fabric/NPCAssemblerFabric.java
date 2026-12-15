@@ -12,8 +12,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.world.InteractionResult;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.impl.npc.NpcBehavior;
-import net.to0pa.npc_assembler.impl.server.DialogCommand;
 import net.to0pa.npc_assembler.impl.server.DialogManager;
+import net.to0pa.npc_assembler.impl.server.NpcAssemblerCommand;
 import org.jetbrains.annotations.ApiStatus;
 
 @ApiStatus.Internal
@@ -29,7 +29,7 @@ public final class NPCAssemblerFabric implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DialogManager.onLogout(handler.player));
         EntityTrackingEvents.START_TRACKING.register(NpcBehavior::onStartTracking);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> DialogManager.clear());
-        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> DialogCommand.register(dispatcher));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> NpcAssemblerCommand.register(dispatcher));
     }
 }
 //?}

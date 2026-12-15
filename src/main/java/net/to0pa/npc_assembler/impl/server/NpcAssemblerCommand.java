@@ -26,32 +26,63 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-// /npc, for people who look into programs: what an NPC's module does, and what a program may call. Also starts
-// narrators (/npc narrator <id>).
+// /npc_assembler: single root command for dialogs, narrators, bytecode dumps, and host-api export.
 @ApiStatus.Internal
-public final class NpcCommand {
+public final class NpcAssemblerCommand {
     // longer listings are only written to the file
     private static final int MAX_CHAT_LINES = 40;
-    // /npc narrator <id>
+    public static final String ROOT_LITERAL = NpcAssembler.MOD_ID;
     public static final String NARRATOR_LITERAL = "narrator";
 
-    private NpcCommand() {}
+    private NpcAssemblerCommand() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("npc")
+        dispatcher.register(Commands.literal(ROOT_LITERAL)
                 .requires(source -> source.hasPermission(2))
-                .then(Commands.literal("dump")
-                        .then(Commands.argument("npc", EntityArgument.entity()).executes(NpcCommand::dump)))
-                .then(Commands.literal("host-api").executes(NpcCommand::hostApi))
+                .then(Commands.literal("dialog")
+                        .then(Commands.literal("start")
+                                .then(Commands.argument("npc", EntityArgument.entity())
+                                        .executes(ctx -> startDialog(ctx, List.of(ctx.getSource().getPlayerOrException())))
+                                        .then(Commands.argument("players", EntityArgument.players())
+                                                .executes(ctx -> startDialog(ctx, EntityArgument.getPlayers(ctx, "players"))))))
+                        .then(Commands.literal("end")
+                                .executes(ctx -> endDialog(List.of(ctx.getSource().getPlayerOrException())))
+                                .then(Commands.argument("players", EntityArgument.players())
+                                        .executes(ctx -> endDialog(EntityArgument.getPlayers(ctx, "players"))))))
                 .then(Commands.literal(NARRATOR_LITERAL)
                         .then(Commands.argument("id", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(Narrators.ids(ctx.getSource().getServer()), builder))
                                 .executes(ctx -> narrate(ctx, List.of(ctx.getSource().getPlayerOrException())))
                                 .then(Commands.argument("players", EntityArgument.players())
-                                        .executes(ctx -> narrate(ctx, EntityArgument.getPlayers(ctx, "players")))))));
+                                        .executes(ctx -> narrate(ctx, EntityArgument.getPlayers(ctx, "players"))))))
+                .then(Commands.literal("dump")
+                        .then(Commands.argument("npc", EntityArgument.entity()).executes(NpcAssemblerCommand::dump)))
+                .then(Commands.literal("host-api").executes(NpcAssemblerCommand::hostApi)));
     }
 
-    // /npc narrator <id> [players]: starts a narrator's dialog for the players (the one running it by default)
+    private static int startDialog(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> players)
+            throws CommandSyntaxException {
+        Entity npc = EntityArgument.getEntity(ctx, "npc");
+        int started = 0;
+        for (ServerPlayer player : players) {
+            if (DialogManager.startWith(player, npc)) {
+                started++;
+            }
+        }
+        if (started == 0) {
+            ctx.getSource().sendFailure(Component.translatable("npc_assembler.command.not_npc"));
+        }
+        return started;
+    }
+
+    private static int endDialog(Collection<ServerPlayer> players) {
+        for (ServerPlayer player : players) {
+            DialogManager.end(player);
+        }
+        return players.size();
+    }
+
+    // /npc_assembler narrator <id> [players]: starts a narrator's dialog for the players (the one running it by default)
     private static int narrate(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> players) {
         String id = StringArgumentType.getString(ctx, "id");
         Optional<CompiledNpc> narrator = Narrators.get(ctx.getSource().getServer(), id);

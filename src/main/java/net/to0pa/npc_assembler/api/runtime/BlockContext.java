@@ -52,7 +52,7 @@ public interface BlockContext {
     boolean isTest();
 
     /**
-     * True once the dialog has ended (for example a command ran /dialog end).
+     * True once the dialog has ended (for example a command ran /npc_assembler dialog end).
      */
     boolean isFinished();
 

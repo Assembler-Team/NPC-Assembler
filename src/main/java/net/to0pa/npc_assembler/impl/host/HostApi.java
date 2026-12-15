@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Serializes a {@link HostDescription} to JSON for {@code /npc host-api} (external / non-Java tooling).
+ * Serializes a {@link HostDescription} to JSON for {@code /npc_assembler host-api} (external / non-Java tooling).
  * Java callers should inspect {@link HostDescription} directly via {@code NpcModules.hostApi()}.
  */
 @ApiStatus.Internal

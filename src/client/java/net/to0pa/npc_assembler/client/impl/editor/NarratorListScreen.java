@@ -23,7 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.to0pa.npc_assembler.client.impl.ClientPacketDistributor;
 import net.to0pa.npc_assembler.impl.network.serverbound.ServerboundNarrator;
 import net.to0pa.npc_assembler.impl.server.Narrators;
-import net.to0pa.npc_assembler.impl.server.NpcCommand;
+import net.to0pa.npc_assembler.impl.server.NpcAssemblerCommand;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
@@ -95,7 +95,8 @@ public final class NarratorListScreen extends ImGuiScreen {
         if (ImGuiPanel.LIGHT.begin("##narrators", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove)) {
             ImGuiWidgets.title(title);
 
-            Component command = Component.literal("/npc " + NpcCommand.NARRATOR_LITERAL + " <id>").withStyle(ChatFormatting.BLUE);
+            Component command = Component.literal("/" + NpcAssemblerCommand.ROOT_LITERAL + " "
+                    + NpcAssemblerCommand.NARRATOR_LITERAL + " <id>").withStyle(ChatFormatting.BLUE);
             ImGuiText.of(Component.translatable("npc_assembler.narrators.subtitle", command))
                     .withColor(Theme.get().panelText & 0xFFFFFF)
                     .wrapped(contentW)

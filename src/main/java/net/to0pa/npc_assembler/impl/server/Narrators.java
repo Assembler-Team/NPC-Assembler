@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Narrators: dialogs that belong to no entity, started with {@code /npc narrator <id>}. They are saved with the world in
+ * Narrators: dialogs that belong to no entity, started with {@code /npc_assembler narrator <id>}. They are saved with the world in
  * vanilla command storage ({@code npc_assembler:narrators}), one compound per narrator under its id, holding its program
  * ({@code npc}) and what it remembers ({@code memory}).
  */

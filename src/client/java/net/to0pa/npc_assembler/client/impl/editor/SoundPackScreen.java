@@ -8,6 +8,8 @@ import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
 import com.macuguita.mod_assembler.client.api.render.ImGuiText;
 import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiButtonStyle;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiIcon;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
@@ -132,8 +134,9 @@ public final class SoundPackScreen extends ImGuiScreen {
                 ImGuiSprite normal = ImGuiSprite.ofTexture(NpcImGui.TEX_PANEL_BLUE);
                 ImGuiSprite hover = ImGuiSprite.ofTexture(NpcImGui.TEX_PANEL_HOVER);
                 ImGuiSprite selectedSprite = ImGuiSprite.ofTexture(NpcImGui.TEX_PANEL_SELECTED);
-                ImGuiSprite playSprite = ImGuiSprite.ofTexture(NpcImGui.TEX_ICON_PLAY);
-                ImGuiSprite playHoverSprite = ImGuiSprite.ofTexture(NpcImGui.TEX_ICON_PLAY_HOVER);
+                ImGuiSprite playBg = ImGuiSprite.of(ImGuiButtonStyle.ICON.normalSprite());
+                ImGuiSprite playBgHover = ImGuiSprite.of(ImGuiButtonStyle.ICON.highlightedSprite());
+                ImGuiSprite playGlyph = ImGuiSprite.of(ImGuiIcon.RIGHT.sprite());
                 float cw = CARD_W * unit;
                 float ch = CARD_H * unit;
                 float gapPx = GAP * unit;
@@ -167,7 +170,8 @@ public final class SoundPackScreen extends ImGuiScreen {
                         ImGuiItems.draw(drawList, pack.icon(), ax + (artPx - itemSize) / 2.0F,
                                 ay + (artPx - itemSize) / 2.0F, itemSize);
                         boolean playing = previewing == pack;
-                        NpcImGui.drawShadowed(drawList, onPlay || playing ? playHoverSprite : playSprite, px, py, playPx, playPx);
+                        NpcImGui.drawShadowed(drawList, onPlay || playing ? playBgHover : playBg, px, py, playPx, playPx);
+                        playGlyph.draw(drawList, px, py, playPx, playPx);
                         ImGuiText name = ImGuiText.of(pack.name())
                                 .withShadow()
                                 .wrapped(cw - 4.0F * unit)

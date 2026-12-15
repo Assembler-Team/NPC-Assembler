@@ -194,7 +194,7 @@ public final class ItemPickerScreen extends ImGuiScreen {
 
             // Category tabs
             ImDrawList drawList = ImGui.getWindowDrawList();
-            ImGuiSprite slotSprite = ImGuiSprite.ofTexture(NpcImGui.TEX_ITEM_SLOT);
+            ImGuiSprite slotSprite = ImGuiSprite.of(NpcImGui.SPRITE_ITEM_SLOT);
             for (int i = 0; i < tabs.size(); i++) {
                 if (i % tabsPerRow != 0) {
                     ImGui.sameLine(0.0F, TAB_GAP * unit);

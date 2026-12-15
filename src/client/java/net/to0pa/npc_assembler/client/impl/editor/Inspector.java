@@ -1033,7 +1033,7 @@ public final class Inspector implements BlockPanel {
         ImGui.dummy(iconSize, iconSize);
         if (ImGui.isItemVisible()) {
             ImDrawList dl = ImGui.getWindowDrawList();
-            ImGuiSprite.ofTexture(NpcImGui.TEX_ITEM_SLOT).draw(dl, ix, iy, iconSize, iconSize);
+            ImGuiSprite.of(NpcImGui.SPRITE_ITEM_SLOT).draw(dl, ix, iy, iconSize, iconSize);
             ParticlePickerScreen.drawParticle(dl, block.particle, ix + unit, iy + unit, 16.0F * unit);
         }
 
@@ -2051,7 +2051,7 @@ public final class Inspector implements BlockPanel {
         ImGui.invisibleButton("##locked_" + id, widthPx, h);
         if (ImGui.isItemVisible()) {
             ImDrawList dl = ImGui.getWindowDrawList();
-            ImGuiSprite.ofTexture(NpcImGui.TEX_TEXT_FIELD).withAlpha(0.55F).draw(dl, x0, y0, widthPx, h);
+            ImGuiSprite.of(NpcImGui.SPRITE_TEXT_FIELD).withAlpha(0.55F).draw(dl, x0, y0, widthPx, h);
             if (!value.isEmpty()) {
                 dl.pushClipRect(x0 + 3.0F * unit, y0, x0 + widthPx - 3.0F * unit, y0 + h, true);
                 ImGuiText.of(Component.literal(value))
@@ -2076,12 +2076,10 @@ public final class Inspector implements BlockPanel {
             ImDrawList dl = ImGui.getWindowDrawList();
             ImGuiText.of(label).withColor(Theme.get().panelText).withAlpha(0.55F)
                     .draw(dl, x0, y0 + (h - 9.0F * unit) * 0.5F);
-            ResourceLocation tex = value
-                    ? NpcAssembler.id("textures/gui/editor/ui/toggle_on.png")
-                    : NpcAssembler.id("textures/gui/editor/ui/toggle_off.png");
+            ResourceLocation sprite = value ? NpcImGui.SPRITE_TOGGLE_ON : NpcImGui.SPRITE_TOGGLE_OFF;
             float tw = 22.0F * unit;
             float th = 12.0F * unit;
-            ImGuiSprite.ofTexture(tex).withAlpha(0.55F).draw(dl, x0 + widthPx - tw, y0 + (h - th) * 0.5F, tw, th);
+            ImGuiSprite.of(sprite).withAlpha(0.55F).draw(dl, x0 + widthPx - tw, y0 + (h - th) * 0.5F, tw, th);
         }
         if (ImGui.isItemHovered()) {
             ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
@@ -2096,7 +2094,7 @@ public final class Inspector implements BlockPanel {
         ImGui.invisibleButton("##locked_slot_" + id, size, size);
         if (ImGui.isItemVisible()) {
             ImDrawList dl = ImGui.getWindowDrawList();
-            ImGuiSprite.ofTexture(NpcImGui.TEX_ITEM_SLOT).withAlpha(0.55F).draw(dl, x0, y0, size, size);
+            ImGuiSprite.of(NpcImGui.SPRITE_ITEM_SLOT).withAlpha(0.55F).draw(dl, x0, y0, size, size);
             if (!stack.isEmpty()) {
                 ImGuiItems.draw(dl, stack, x0 + unit, y0 + unit, 16.0F * unit);
             }

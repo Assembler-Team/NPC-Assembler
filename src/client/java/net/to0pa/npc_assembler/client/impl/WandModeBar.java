@@ -120,7 +120,7 @@ public final class WandModeBar {
         float left = (screenW - width) / 2.0F;
         float top = hotbarTop - HOTBAR_GAP - height + (1.0F - alpha) * 6.0F;
 
-        ImGuiSprite.ofTexture(NpcImGui.TEX_PANEL)
+        ImGuiSprite.of(NpcImGui.SPRITE_PANEL)
                 .withAlpha(alpha)
                 .draw(drawList, left * unit, top * unit, width * unit, height * unit);
 

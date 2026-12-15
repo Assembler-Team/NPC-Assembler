@@ -359,7 +359,7 @@ public final class RichTextInput {
         ImDrawList outerDrawList = ImGui.getWindowDrawList();
 
         boolean focused = !readOnly && isFocused();
-        ImGuiSprite.ofTexture(focused ? NpcImGui.TEX_TEXT_FIELD_FOCUSED : NpcImGui.TEX_TEXT_FIELD)
+        ImGuiSprite.of(focused ? NpcImGui.SPRITE_TEXT_FIELD_FOCUSED : NpcImGui.SPRITE_TEXT_FIELD)
                 .draw(outerDrawList, x, y, width, height);
 
         float pad = INSET * unit;

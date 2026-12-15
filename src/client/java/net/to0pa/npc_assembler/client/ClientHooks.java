@@ -16,6 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.impl.ClientPacketHandler;
+import net.to0pa.npc_assembler.client.impl.KeyIcons;
 import net.to0pa.npc_assembler.client.impl.ScreenOverlays;
 import net.to0pa.npc_assembler.client.impl.SelectedTextures;
 import net.to0pa.npc_assembler.client.impl.WandModeBar;
@@ -26,6 +27,7 @@ import net.to0pa.npc_assembler.client.impl.editor.BlockPainter;
 import net.to0pa.npc_assembler.client.impl.editor.NpcImGui;
 import net.to0pa.npc_assembler.client.impl.editor.PositionPicker;
 import net.to0pa.npc_assembler.impl.network.PacketRegistry;
+import net.to0pa.npc_assembler.impl.util.KeyText;
 import org.jetbrains.annotations.ApiStatus;
 import org.lwjgl.glfw.GLFW;
 
@@ -71,6 +73,7 @@ public final class ClientHooks {
         PlatformClient.INSTANCE.registerClientResourceReloadListener(SelectedTextures.class, SelectedTextures::reload);
         PlatformClient.INSTANCE.registerClientResourceReloadListener(BlockEditors.class, manager -> BlockEditors.clearShapeCache());
         PlatformClient.INSTANCE.registerClientResourceReloadListener(NpcImGui.class, manager -> NpcImGui.clearCategoryIcons());
+        KeyText.setClientIconResolver(KeyIcons::icon);
         // client-side packet buffers (sendToServer size checks, split-packet reassembly). Needs Minecraft, so it lives here
         PacketRegistry.setClientBufferFactory(() -> {
             ClientLevel level = Minecraft.getInstance().level;

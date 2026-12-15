@@ -4,6 +4,7 @@ import com.macuguita.mod_assembler.client.api.ImGuiScaling;
 import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
 import com.macuguita.mod_assembler.client.api.theme.ImGuiFont;
 import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
@@ -18,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -31,16 +33,9 @@ public final class NpcImGui {
     public static final ResourceLocation TEX_TOP_BAR = tex("top_bar");
     public static final ResourceLocation TEX_SIDE_BAR = tex("side_bar");
     public static final ResourceLocation TEX_BOTTOM_BAR = tex("bottom_bar");
-    public static final ResourceLocation TEX_PANEL = tex("panel");
     public static final ResourceLocation TEX_PANEL_BLUE = tex("panel_blue");
     public static final ResourceLocation TEX_PANEL_HOVER = tex("panel_hover");
     public static final ResourceLocation TEX_PANEL_SELECTED = tex("panel_selected");
-    public static final ResourceLocation TEX_ICON_PLAY = tex("icon_right");
-    public static final ResourceLocation TEX_ICON_PLAY_HOVER = tex("icon_right_hover");
-    public static final ResourceLocation TEX_MENU = tex("menu");
-    public static final ResourceLocation TEX_TEXT_FIELD = tex("text_field");
-    public static final ResourceLocation TEX_TEXT_FIELD_FOCUSED = tex("text_field_focused");
-    public static final ResourceLocation TEX_ITEM_SLOT = tex("item_slot");
     public static final ResourceLocation TEX_LOGO = tex("logo");
     public static final ResourceLocation TEX_TRASH = tex("trash");
     public static final ResourceLocation TEX_PIN = tex("pin");
@@ -53,7 +48,14 @@ public final class NpcImGui {
     public static final ResourceLocation TEX_MENU_ENTITY = tex("menu_entity");
     public static final ResourceLocation TEX_FOLD_COLLAPSED = tex("category_collapsed");
     public static final ResourceLocation TEX_FOLD_EXPANDED = tex("category_expanded");
-    public static final ResourceLocation TITLE_FONT = NpcAssembler.id("title");
+
+    public static final ResourceLocation SPRITE_PANEL = ImGuiPanel.LIGHT.sprite();
+    public static final ResourceLocation SPRITE_TEXT_FIELD = modAssembler("text_field");
+    public static final ResourceLocation SPRITE_TEXT_FIELD_FOCUSED = modAssembler("text_field_focused");
+    public static final ResourceLocation SPRITE_ITEM_SLOT = modAssembler("item_slot");
+    public static final ResourceLocation SPRITE_TOGGLE_ON = modAssembler("toggle_on");
+    public static final ResourceLocation SPRITE_TOGGLE_OFF = modAssembler("toggle_off");
+    public static final ResourceLocation TITLE_FONT = modAssembler("title");
 
     public static final int PIN_W = 5;
     public static final int PIN_H = 9;
@@ -88,6 +90,10 @@ public final class NpcImGui {
 
     private static ResourceLocation tex(String name) {
         return NpcAssembler.id("textures/gui/editor/ui/" + name + ".png");
+    }
+
+    private static ResourceLocation modAssembler(String name) {
+        return Objects.requireNonNull(ResourceLocation.tryParse("mod_assembler:" + name), name);
     }
 
     /**

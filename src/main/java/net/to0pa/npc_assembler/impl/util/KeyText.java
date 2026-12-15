@@ -5,40 +5,62 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
-import net.to0pa.npc_assembler.NpcAssembler;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// Key pictures for [key] tokens in the npc_assembler:keys font. Build texts with #translate.
+// Key pictures for [key] tokens in Mod Assembler's mod_assembler:keys font. Build texts with #translate.
 @ApiStatus.Internal
 public final class KeyText {
-    public static final ResourceLocation FONT = NpcAssembler.id("keys");
-    // Glyph code points in plane 15 (U+FAA00+), away from other packs' icon ranges. Keep in sync with font/keys.json.
-    private static final Map<String, Integer> GLYPHS = Map.ofEntries(
-            Map.entry("alt", 0xFAA00), Map.entry("shift", 0xFAA01), Map.entry("ctrl", 0xFAA02),
-            Map.entry("z", 0xFAA03), Map.entry("y", 0xFAA04), Map.entry("s", 0xFAA05),
-            Map.entry("mouse_right", 0xFAA06), Map.entry("mouse_left", 0xFAA07), Map.entry("mouse_middle", 0xFAA08),
-            Map.entry("t", 0xFAA09), Map.entry("esc", 0xFAA0A), Map.entry("mouse_drag", 0xFAA0B),
-            Map.entry("b", 0xFAA0C), Map.entry("i", 0xFAA0D), Map.entry("u", 0xFAA0E),
-            Map.entry("scroll", 0xFAA0F), Map.entry("cmd", 0xFAA10), Map.entry("opt", 0xFAA11));
+    public static final ResourceLocation FONT = Objects.requireNonNull(ResourceLocation.tryParse("mod_assembler:keys"));
+    private static final Style STYLE = Style.EMPTY.withFont(FONT)
+            .withColor(0xFFFFFF)
+            .withBold(false)
+            .withItalic(false)
+            .withUnderlined(false)
+            .withStrikethrough(false)
+            .withObfuscated(false);
+    // Static glyphs in mod_assembler:keys that need no client font measurement, so they work on dedicated servers too.
+    private static final Map<String, Integer> STATIC_GLYPHS = Map.of(
+            "cmd", 0xE010,
+            "opt", 0xE011,
+            "mouse_left", 0xE012,
+            "mouse_right", 0xE013,
+            "mouse_middle", 0xE014,
+            "mouse_drag", 0xE015,
+            "scroll", 0xE016);
     private static final Pattern TOKEN = Pattern.compile("\\[([a-z_]+)]");
     // On macOS the Command and Option keys take the roles of Control and Alt.
     private static final Map<String, String> MAC_KEYS = Map.of("ctrl", "cmd", "alt", "opt");
     private static final boolean MAC = Util.getPlatform() == Util.OS.OSX;
 
+    private static volatile @Nullable Function<String, MutableComponent> clientIconResolver;
+
     private KeyText() {}
+
+    public static void setClientIconResolver(Function<String, MutableComponent> resolver) {
+        clientIconResolver = Objects.requireNonNull(resolver, "resolver");
+    }
 
     private static String resolve(String key) {
         return MAC ? MAC_KEYS.getOrDefault(key, key) : key;
     }
 
     public static MutableComponent icon(String key) {
-        Optional<Integer> codePoint = Optional.ofNullable(GLYPHS.get(resolve(key)));
-        return codePoint.map(integer -> Component.literal(Character.toString(integer)).withStyle(Style.EMPTY.withFont(FONT).withColor(0xFFFFFF))).orElseGet(() -> Component.literal(key));
+        Integer codePoint = STATIC_GLYPHS.get(resolve(key));
+        if (codePoint != null) {
+            return Component.empty().append(Component.literal(Character.toString(codePoint)).withStyle(STYLE));
+        }
+        Function<String, MutableComponent> resolver = clientIconResolver;
+        if (resolver != null) {
+            return resolver.apply(key);
+        }
+        return Component.literal(key);
     }
 
     // Translates with [key] tokens as key pictures. Client only: a dedicated server has no mod lang files.
@@ -51,11 +73,12 @@ public final class KeyText {
         Matcher matcher = TOKEN.matcher(text);
         int last = 0;
         while (matcher.find()) {
-            if (!GLYPHS.containsKey(resolve(matcher.group(1)))) {
+            String key = matcher.group(1);
+            if (!STATIC_GLYPHS.containsKey(resolve(key)) && clientIconResolver == null) {
                 continue;
             }
             result.append(text.substring(last, matcher.start()));
-            result.append(icon(matcher.group(1)));
+            result.append(icon(key));
             last = matcher.end();
         }
         result.append(text.substring(last));

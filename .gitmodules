@@ -1,0 +1,3 @@
+[submodule "npcasm"]
+	path = npcasm
+	url = git@github.com:Assembler-Team/npcasm.git

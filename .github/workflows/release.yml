@@ -25,6 +25,8 @@ jobs:
       MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       # Without this a missing token only turns publishing into a dry run, and the job still passes.
       - name: Check the tag and secrets

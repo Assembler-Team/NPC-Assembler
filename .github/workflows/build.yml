@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       # Stonecutter 0.10 needs a Java 25+ runtime to run Gradle itself.
       - uses: actions/setup-java@v4

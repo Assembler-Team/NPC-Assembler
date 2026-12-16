@@ -28,8 +28,7 @@ dependencies {
     compileOnly("org.jspecify:jspecify:1.0.0")
 
     // pure Java bytecode VM & assembler, bundled in the jar
-    implementation(project(":npcasm"))
-    jarJar(project(":npcasm"))
+    jarJar(implementation("com.macuguita:npcasm")!!)
 
     // the config library, bundled in the jar
     jarJar(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
@@ -101,7 +100,7 @@ dependencies {
     compileOnly("io.github.spair:imgui-java-binding:1.90.0") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-core:1.0.0") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-event:1.0.0") { isTransitive = false }
-    "additionalRuntimeClasspath"(project(":npcasm"))
+    "additionalRuntimeClasspath"("com.macuguita:npcasm")
     "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
 }
 

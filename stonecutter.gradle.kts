@@ -108,7 +108,7 @@ if (project == rootProject) {
     tasks.register("buildAll") {
         group = "npc assembler"
         description = "Builds the mod for every Minecraft version and loader."
-        dependsOn(":npcasm:test")
-        subprojects.filter { it.name != "npcasm" }.forEach { dependsOn("${it.path}:buildAndCollect") }
+        dependsOn(gradle.includedBuild("npcasm").task(":test"))
+        subprojects.forEach { dependsOn("${it.path}:buildAndCollect") }
     }
 }

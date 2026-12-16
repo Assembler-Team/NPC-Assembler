@@ -29,8 +29,7 @@ dependencies {
     api("com.macuguita:mod_assembler-neoforge:${sc.properties["deps.mod_assembler"]}")
 
     // pure Java bytecode VM & assembler, bundled in the jar
-    implementation(project(":npcasm"))
-    jarJar(project(":npcasm"))
+    jarJar(implementation("com.macuguita:npcasm")!!)
 
     // the config library, bundled in the jar
     jarJar(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
@@ -94,7 +93,7 @@ fletchingTable {
 
 // the configuration only exists once neoForge is enabled above
 dependencies {
-    "additionalRuntimeClasspath"(project(":npcasm"))
+    "additionalRuntimeClasspath"("com.macuguita:npcasm")
     "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
 }
 

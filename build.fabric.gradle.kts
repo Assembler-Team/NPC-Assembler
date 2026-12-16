@@ -110,8 +110,7 @@ dependencies {
     modApi("com.macuguita:mod_assembler-fabric:${sc.properties["deps.mod_assembler"]}")
 
     // pure Java bytecode VM & assembler, bundled in the jar
-    implementation(project(":npcasm"))
-    include(project(":npcasm"))
+    include(implementation("com.macuguita:npcasm")!!)
 
     // the config library, bundled in the jar
     include(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)

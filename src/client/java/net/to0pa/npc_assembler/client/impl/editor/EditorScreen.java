@@ -19,6 +19,7 @@ import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
+import imgui.flag.ImGuiHoveredFlags;
 import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImString;
@@ -857,10 +858,13 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (ImGui.begin("##editor_topbar", flags)) {
             ImDrawList dl = ImGui.getWindowDrawList();
             float barY = slideY * unit;
+            // the window clips to its own rectangle, which would cut off the shadow falling below the bar
+            dl.pushClipRectFullScreen();
             NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(NpcImGui.TEX_TOP_BAR), 0.0F, barY, width * unit, TOP_H * unit);
+            dl.popClipRect();
 
             int logoSize = TOP_H - 8;
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(NpcImGui.TEX_LOGO),
+            ImGuiSprite.ofTexture(NpcImGui.TEX_LOGO).draw(dl,
                     4.0F * unit, barY + 4.0F * unit, logoSize * unit, logoSize * unit);
 
             Component title = Component.translatable("npc_assembler.editor.title").append(dirty ? " *" : "");
@@ -888,8 +892,15 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 Component tip = KeyIcons.translate("npc_assembler.editor.key_" + key);
                 if (isIcon(key)) {
                     ImGuiIcon icon = key.equals("undo") ? ImGuiIcon.UNDO : ImGuiIcon.REDO;
-                    if (ImGuiWidgets.iconButton(icon, tip)) {
+                    // nothing to undo or redo: the disabled button background
+                    boolean usable = key.equals("undo") ? !undo.isEmpty() : !redo.isEmpty();
+                    ImGui.beginDisabled(!usable);
+                    if (ImGuiWidgets.iconButton(icon, tip) && usable) {
                         actions[i].run();
+                    }
+                    ImGui.endDisabled();
+                    if (!usable && ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                        ImGuiWidgets.tooltip(tip);
                     }
                     bx += bh + 3;
                 } else {
@@ -1237,7 +1248,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (preview.isPresent()) {
             Program sample = preview.get();
             float scale = previewScale(sample);
-            BlockPainter.Canvas previewCanvas = BlockPainter.Canvas.atZoom(dl, (left + PALETTE_MARGIN) * unit, y * unit, scale);
+            // no shadow in the side bar: only blocks on the canvas cast one
+            BlockPainter.Canvas previewCanvas = BlockPainter.Canvas.atZoom(dl, (left + PALETTE_MARGIN) * unit, y * unit, scale)
+                    .withPass(BlockPainter.Pass.BODY);
             BlockPainter.drawPreview(previewCanvas, sample, PALETTE_INNER_W);
             if (grayed) {
                 dl.addRectFilled((left + PALETTE_MARGIN) * unit, y * unit,
@@ -1280,7 +1293,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     private static void drawPaletteSkin(ImDrawList dl, float unit, ResourceLocation skin, int tint,
                                         int x, int y, int w, int h) {
         BlockPainter.drawSprite(BlockPainter.Canvas.atZoom(dl, 0.0F, 0.0F, 1.0F), skin, BlockPainter.Selection.NONE,
-                x, y, w, h, true, tint);
+                x, y, w, h, false, tint);
     }
 
     private enum PinBadge { PIN, BUNDLE }
@@ -1310,7 +1323,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             int textX = PALETTE_MARGIN + EditorLayout.SLOT_VALUE_W + 4;
             int textW = Math.max(8, pinX - textX - 3);
             drawPaletteName(dl, unit, theme, name, theme.sidebarText, left, y + (EditorLayout.SLOT_VALUE_H - 8) / 2, textX, textW, grayed);
-            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (EditorLayout.SLOT_VALUE_H - iconH) / 2.0F) * unit,
+            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (EditorLayout.SLOT_VALUE_H - iconH) / 2) * unit,
                     iconW * unit, iconH * unit, badgeTint);
             return;
         }
@@ -1322,7 +1335,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                     PALETTE_INNER_W, entryH);
             int textX = PALETTE_NAME_X + 2 + inset;
             drawPaletteName(dl, unit, theme, name, color, left, y + (entryH - 8) / 2, textX, Math.max(8, pinX - textX - 3), grayed);
-            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (entryH - iconH) / 2.0F) * unit,
+            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (entryH - iconH) / 2) * unit,
                     iconW * unit, iconH * unit, badgeTint);
             return;
         }
@@ -1336,7 +1349,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                     PALETTE_INNER_W, (PALETTE_ENTRY_H + EditorLayout.OVERLAP));
         drawPaletteName(dl, unit, theme, name, color, left, y + EditorLayout.TEXT_Y, PALETTE_NAME_X, pinX - PALETTE_NAME_X - 3, grayed);
         ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit,
-                (y + EditorLayout.TEXT_Y - 1 + (NpcImGui.PIN_H - iconH) / 2.0F) * unit,
+                (y + EditorLayout.TEXT_Y - 1 + (NpcImGui.PIN_H - iconH) / 2) * unit,
                 iconW * unit, iconH * unit, badgeTint);
     }
 
@@ -1353,7 +1366,8 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private void drawCategoryPanel(ImDrawList dl, float unit, Theme theme, int x, double mouseX, double mouseY) {
-        NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(NpcImGui.TEX_SIDE_BAR),
+        // no drop shadow: it fell on the side bar strip and flickered there while the panel slid shut
+        ImGuiSprite.ofTexture(NpcImGui.TEX_SIDE_BAR).draw(dl,
                 x * unit, TOP_H * unit, CATEGORY_PANEL_W * unit, (height - STATUS_H - TOP_H) * unit);
         Component panelTitle = Component.translatable("npc_assembler.editor.palette.categories")
                 .withStyle(s -> s.withFont(NpcImGui.TITLE_FONT));
@@ -1391,7 +1405,8 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 Optional<ResourceLocation> icon = id == null ? Optional.empty() : NpcImGui.categoryIcon(id);
                 if (icon.isPresent()) {
                     int size = NpcImGui.CATEGORY_ICON_SIZE;
-                    ImGuiTextures.of(icon.get()).draw(dl, textX * unit, (y + (CATEGORY_ROW_H - size) / 2.0F) * unit,
+                    // on a whole pixel: half a pixel off, the icon's top row shows again under it (a line under Basic's bubble)
+                    ImGuiTextures.of(icon.get()).draw(dl, textX * unit, (y + (CATEGORY_ROW_H - size) / 2) * unit,
                             size * unit, size * unit);
                 }
                 textX += NpcImGui.CATEGORY_ICON_SIZE + 4;
@@ -1410,8 +1425,8 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                     NpcImGui.colorU32(rowHighlight | (bundlePicked ? 0x30000000 : 0x18000000)));
         }
         ImGuiTextures.of(NpcImGui.TEX_BUNDLE).draw(dl,
-                (x + PALETTE_MARGIN + (NpcImGui.CATEGORY_ICON_SIZE - NpcImGui.BUNDLE_SIZE) / 2.0F) * unit,
-                (y + (CATEGORY_ROW_H - NpcImGui.BUNDLE_SIZE) / 2.0F) * unit,
+                (x + PALETTE_MARGIN + (NpcImGui.CATEGORY_ICON_SIZE - NpcImGui.BUNDLE_SIZE) / 2) * unit,
+                (y + (CATEGORY_ROW_H - NpcImGui.BUNDLE_SIZE) / 2) * unit,
                 NpcImGui.BUNDLE_SIZE * unit, NpcImGui.BUNDLE_SIZE * unit);
         Component bundleName = Component.translatable(BUNDLE_KEY);
         if (bundlePicked) {
@@ -2983,7 +2998,16 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private static float previewScale(Program preview) {
-        return preview instanceof ValueBlock<?> value ? Math.min(1.0F, PALETTE_INNER_W / (float) EditorLayout.valueWidth(value)) : 1.0F;
+        if (!(preview instanceof ValueBlock<?> value)) {
+            return 1.0F;
+        }
+        float fit = Math.min(1.0F, PALETTE_INNER_W / (float) EditorLayout.valueWidth(value));
+        if (fit >= 1.0F) {
+            return 1.0F;
+        }
+        // a texture pixel must cover a whole number of screen pixels, or the pixels come out of uneven sizes
+        double screenPixels = Minecraft.getInstance().getWindow().getGuiScale();
+        return (float) (Math.max(1, Math.floor(fit * screenPixels)) / screenPixels);
     }
 
     private static int previewEntryH(Program preview) {

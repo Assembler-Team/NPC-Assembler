@@ -70,6 +70,8 @@ public final class RichTextInput {
     private int characterLimit = Integer.MAX_VALUE;
     private Component placeholder = Component.empty();
     private boolean readOnly;
+    // drawn without its text field frame, on a background of its own (the Text editor window)
+    private boolean frameless;
     private boolean dragging;
     private boolean focusRequested;
     private boolean cursorPlaced;
@@ -104,6 +106,10 @@ public final class RichTextInput {
 
     public void setPlaceholder(Component placeholder) {
         this.placeholder = Objects.requireNonNull(placeholder, "placeholder");
+    }
+
+    public void setFrameless(boolean frameless) {
+        this.frameless = frameless;
     }
 
     public void setReadOnly(boolean readOnly) {
@@ -358,8 +364,10 @@ public final class RichTextInput {
         ImDrawList outerDrawList = ImGui.getWindowDrawList();
 
         boolean focused = !readOnly && isFocused();
-        ImGuiSprite.of(focused ? NpcImGui.SPRITE_TEXT_FIELD_FOCUSED : NpcImGui.SPRITE_TEXT_FIELD)
-                .draw(outerDrawList, x, y, width, height);
+        if (!frameless) {
+            ImGuiSprite.of(focused ? NpcImGui.SPRITE_TEXT_FIELD_FOCUSED : NpcImGui.SPRITE_TEXT_FIELD)
+                    .draw(outerDrawList, x, y, width, height);
+        }
 
         float pad = INSET * unit;
         float innerW = Math.max(20.0F, (width - pad * 2.0F) / unit);

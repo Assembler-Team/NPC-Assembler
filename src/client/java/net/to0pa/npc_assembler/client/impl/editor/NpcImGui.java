@@ -8,6 +8,7 @@ import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
+import imgui.flag.ImGuiStyleVar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -126,6 +127,24 @@ public final class NpcImGui {
     /**
      * Draws a sprite with the theme's drop shadow offset underneath it.
      */
+    /**
+     * Margins of the picker windows (sound, item, block, particle), as before the ImGui rewrite: 8 pixels around
+     * the content and 4 between rows. Pop with {@link #popPickerStyle()} after the panel's end.
+     */
+    public static void pushPickerStyle(float unit) {
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 8.0F * unit, 8.0F * unit);
+        ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, 4.0F * unit, 4.0F * unit);
+    }
+
+    public static void popPickerStyle() {
+        ImGui.popStyleVar(2);
+    }
+
+    /** Vertical gap of {@code pixels} GUI pixels on top of the item spacing. */
+    public static void gap(float unit, float pixels) {
+        ImGui.setCursorPosY(ImGui.getCursorPosY() + pixels * unit);
+    }
+
     public static void drawShadowed(ImDrawList drawList, ImGuiSprite sprite, float x, float y, float width, float height) {
         Theme theme = Theme.get();
         int offset = theme.uiShadowOffset;

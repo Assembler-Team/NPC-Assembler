@@ -14,6 +14,7 @@ import imgui.ImGuiListClipper;
 import imgui.callback.ImListClipperCallback;
 import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImString;
 import net.minecraft.ChatFormatting;
@@ -122,6 +123,7 @@ public final class SoundPickerScreen extends ImGuiScreen {
         int visibleRows = Mth.clamp((int) ((displayH / unit - 90.0F) / ROW_H), 4, 16);
         float listH = visibleRows * rowH;
 
+        NpcImGui.pushPickerStyle(unit);
         ImGui.setNextWindowPos(displayW / 2.0F, displayH / 2.0F, ImGuiCond.Always, 0.5F, 0.5F);
         if (ImGuiPanel.LIGHT.begin("##sound_picker", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove)) {
             int panelText = Theme.get().panelText & 0xFFFFFF;
@@ -136,9 +138,13 @@ public final class SoundPickerScreen extends ImGuiScreen {
                 scroll.reset();
             }
 
+            NpcImGui.gap(unit, 2.0F);
+
             ImGui.pushStyleColor(ImGuiCol.ChildBg, NpcImGui.colorU32(0x30000000));
             if (ImGui.beginChild("##sound_list", listW, listH, false, ImGuiWindowFlags.NoScrollWithMouse)) {
                 scroll.apply();
+                // rows touch each other, like the old list (and the clipper's row height stays true)
+                ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, 0.0F, 0.0F);
                 if (shown.isEmpty()) {
                     ImGuiText.of(Component.translatable("npc_assembler.sound_picker.nothing"))
                             .withColor(panelText)
@@ -162,11 +168,14 @@ public final class SoundPickerScreen extends ImGuiScreen {
                                 float hx2 = onPlay ? rx + playW : rx + availW;
                                 drawList.addRectFilled(hx1, ry, hx2, ry + rowH, NpcImGui.colorU32(0x50FFFFFF));
                             }
-                            // Play triangle
+                            // Play icon, in whole pixels like before: four columns, 8, 6, 4 and 2 pixels tall
                             float px = rx + 4.0F * unit;
                             float py = ry + 3.0F * unit;
-                            drawList.addTriangleFilled(px, py, px + 5.0F * unit, py + 4.0F * unit,
-                                    px, py + 8.0F * unit, NpcImGui.colorU32(0xFF000000 | panelText));
+                            int playColor = NpcImGui.colorU32(0xFF000000 | panelText);
+                            for (int i = 0; i < 4; i++) {
+                                drawList.addRectFilled(px + i * unit, py + i * unit, px + (i + 1) * unit,
+                                        py + (8 - i) * unit, playColor);
+                            }
                             ImGuiText.of(Component.literal(label(id)))
                                     .withColor(panelText)
                                     .scrolling(Math.max(10.0F * unit, availW - playW - 4.0F * unit))
@@ -189,10 +198,12 @@ public final class SoundPickerScreen extends ImGuiScreen {
                         }
                     });
                 }
+                ImGui.popStyleVar();
             }
             ImGui.endChild();
             ImGui.popStyleColor();
 
+            NpcImGui.gap(unit, 2.0F);
             float cancelW = 56.0F * unit;
             ImGui.setCursorPosX(ImGui.getCursorPosX() + Math.max(0.0F, listW - cancelW));
             if (ImGuiButton.of(Component.translatable("gui.cancel")).withSize(cancelW, BUTTON_H * unit).submit()) {
@@ -200,6 +211,7 @@ public final class SoundPickerScreen extends ImGuiScreen {
             }
         }
         ImGuiPanel.LIGHT.end();
+        NpcImGui.popPickerStyle();
 
         if (pendingClose != null) {
             Runnable action = pendingClose;

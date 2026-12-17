@@ -16,9 +16,9 @@ import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
+import imgui.flag.ImGuiHoveredFlags;
 import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
-import imgui.type.ImBoolean;
 import imgui.type.ImString;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -1115,7 +1115,7 @@ public final class Inspector implements BlockPanel {
         }
         if (idLocked) {
             ImGui.endDisabled();
-            if (ImGui.isItemHovered()) {
+            if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
                 ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
             }
         }
@@ -1267,7 +1267,7 @@ public final class Inspector implements BlockPanel {
         }
         if (idLocked) {
             ImGui.endDisabled();
-            if (ImGui.isItemHovered()) {
+            if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
                 ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
             }
         }
@@ -1549,8 +1549,7 @@ public final class Inspector implements BlockPanel {
             ImGui.dummy(0.0F, 4.0F * ImGuiScaling.guiPixel());
         }
         hadCategory = true;
-        ImBoolean open = new ImBoolean(!COLLAPSED.contains(key));
-        boolean expanded = ImGuiWidgets.section(Component.translatable(key), open);
+        boolean expanded = foldTitle(key, !COLLAPSED.contains(key));
         if (expanded) {
             COLLAPSED.remove(key);
         } else {
@@ -1558,6 +1557,37 @@ public final class Inspector implements BlockPanel {
         }
         folded = !expanded;
         return expanded;
+    }
+
+    // A category title as before the ImGui rewrite: the textured fold arrow, the bold name and a line to the right
+    // edge. The whole row folds and unfolds the category. Returns whether it is open.
+    private boolean foldTitle(String key, boolean open) {
+        float unit = ImGuiScaling.guiPixel();
+        Theme theme = Theme.get();
+        Component text = Component.translatable(key).withStyle(ChatFormatting.BOLD);
+        ImGuiText title = ImGuiText.of(text).withColor(theme.panelText & 0xFFFFFF);
+        float x = ImGui.getCursorScreenPosX();
+        float y = ImGui.getCursorScreenPosY();
+        float rowH = 9.0F * unit;
+        float width = Math.max(1.0F, ImGui.getContentRegionAvailX());
+        if (ImGui.invisibleButton("##fold_" + key, width, rowH)) {
+            open = !open;
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        }
+        if (ImGui.isItemVisible()) {
+            ImDrawList dl = ImGui.getWindowDrawList();
+            float arrow = NpcImGui.FOLD_ARROW_SIZE * unit;
+            ImGuiTextures.of(open ? NpcImGui.TEX_FOLD_EXPANDED : NpcImGui.TEX_FOLD_COLLAPSED)
+                    .draw(dl, x, y, arrow, arrow);
+            float textX = x + (NpcImGui.FOLD_ARROW_SIZE + 3) * unit;
+            title.draw(dl, textX, y);
+            float lineX = textX + title.width() + 4.0F * unit;
+            if (lineX < x + width) {
+                dl.addRectFilled(lineX, y + 4.0F * unit, x + width, y + 5.0F * unit,
+                        NpcImGui.colorU32(0xFF000000 | theme.panelText));
+            }
+        }
+        return open;
     }
 
     @Override
@@ -1906,7 +1936,7 @@ public final class Inspector implements BlockPanel {
         }
         if (locked) {
             ImGui.endDisabled();
-            if (ImGui.isItemHovered()) {
+            if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
                 ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
             }
         }
@@ -2044,7 +2074,7 @@ public final class Inspector implements BlockPanel {
         boolean hovered = ImGui.isItemHovered();
         if (ImGui.isItemVisible()) {
             ResourceLocation tex = external ? NpcImGui.TEX_EXTERNAL_ON : NpcImGui.TEX_EXTERNAL_OFF;
-            NpcImGui.drawShadowed(ImGui.getWindowDrawList(), ImGuiSprite.ofTexture(tex), cx, cy, cw, ch);
+            ImGuiSprite.ofTexture(tex).draw(ImGui.getWindowDrawList(), cx, cy, cw, ch);
         }
         if (hovered) {
             ImGuiWidgets.tooltip(Component.translatable(
@@ -2164,16 +2194,11 @@ public final class Inspector implements BlockPanel {
         if (enabled) {
             return ImGuiWidgets.iconButton(icon, tooltip);
         }
-        float unit = ImGuiScaling.guiPixel();
-        float size = 16.0F * unit;
-        float x0 = ImGui.getCursorScreenPosX();
-        float y0 = ImGui.getCursorScreenPosY();
-        ImGui.invisibleButton("##dis_icon_" + (seq++), size, size);
-        if (ImGui.isItemVisible()) {
-            ImGuiSprite.of(icon.sprite()).withColor(0xA0A0A0).withAlpha(0.5F)
-                    .draw(ImGui.getWindowDrawList(), x0, y0, size, size);
-        }
-        if (ImGui.isItemHovered()) {
+        // a button that can't be used now: the disabled button background, as everywhere else
+        ImGui.beginDisabled();
+        ImGuiWidgets.iconButton(icon, tooltip);
+        ImGui.endDisabled();
+        if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
             ImGuiWidgets.tooltip(tooltip);
         }
         return false;

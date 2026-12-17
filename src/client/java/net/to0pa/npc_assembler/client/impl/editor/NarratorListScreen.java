@@ -201,7 +201,7 @@ public final class NarratorListScreen extends ImGuiScreen {
 
                     if (ImGui.isItemVisible()) {
                         ImGuiSprite bg = rowHovered && !onDelete && !onRename ? hoveredSprite : normal;
-                        NpcImGui.drawShadowed(drawList, bg, rx, ry, rowW, rowH);
+                        bg.draw(drawList, rx, ry, rowW, rowH);
                         float nameMaxW = Math.max(10.0F * unit, renameX - (rx + 6.0F * unit) - 4.0F * unit);
                         ImGuiText.of(Component.literal(id))
                                 .withShadow()

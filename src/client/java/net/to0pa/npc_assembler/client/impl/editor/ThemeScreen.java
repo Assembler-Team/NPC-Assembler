@@ -112,7 +112,7 @@ public final class ThemeScreen extends ImGuiScreen {
                     boolean clicked = ImGui.invisibleButton("##card", cw, ch);
                     boolean hovered = ImGui.isItemHovered();
                     if (ImGui.isItemVisible()) {
-                        NpcImGui.drawShadowed(drawList, isSelected ? selectedSprite : hovered ? hover : normal, x, y, cw, ch);
+                        (isSelected ? selectedSprite : hovered ? hover : normal).draw(drawList, x, y, cw, ch);
                         float sx = x + 6.0F * unit;
                         float sy = y + 6.0F * unit;
                         float sw = cw - 12.0F * unit;

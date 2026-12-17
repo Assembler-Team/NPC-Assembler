@@ -1,12 +1,20 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
 import com.macuguita.mod_assembler.client.api.ImGuiScaling;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiButtonStyle;
+import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
+import com.macuguita.mod_assembler.client.api.render.ImGuiText;
 import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
 import com.macuguita.mod_assembler.client.api.theme.ImGuiFont;
 import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
+import imgui.type.ImString;
+import imgui.flag.ImGuiWindowFlags;
+import imgui.flag.ImGuiKey;
+import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiCol;
 import imgui.ImGui;
 import imgui.flag.ImGuiStyleVar;
 import net.minecraft.client.Minecraft;
@@ -125,9 +133,6 @@ public final class NpcImGui {
     }
 
     /**
-     * Draws a sprite with the theme's drop shadow offset underneath it.
-     */
-    /**
      * Margins of the picker windows (sound, item, block, particle), as before the ImGui rewrite: 8 pixels around
      * the content and 4 between rows. Pop with {@link #popPickerStyle()} after the panel's end.
      */
@@ -145,6 +150,108 @@ public final class NpcImGui {
         ImGui.setCursorPosY(ImGui.getCursorPosY() + pixels * unit);
     }
 
+    public record PopupButton(Component label, boolean danger) {
+    }
+
+    private static final float POPUP_W = 220.0F;
+    private static final float POPUP_PAD = 8.0F;
+    private static final float POPUP_BUTTON_H = 16.0F;
+    private static final float POPUP_BUTTON_GAP = 4.0F;
+
+    /**
+     * A warning or question box drawn like before the ImGui rewrite: 220 pixels wide over the theme's dark layer, the
+     * message centred in the popup text color, an optional text field under it, then the buttons side by side over
+     * the whole width (danger ones red). Open it first with {@code ImGui.openPopup(id)}.
+     *
+     * @return the index of the button pressed (0 also for Enter in the text field), -1 for none, -2 if not open
+     */
+    public static int popup(String id, Component message, @Nullable ImString input, PopupButton... buttons) {
+        Theme theme = Theme.get();
+        float unit = ImGuiScaling.guiPixel();
+        float pad = POPUP_PAD * unit;
+        float innerW = (POPUP_W - POPUP_PAD * 2.0F) * unit;
+        ImGui.setNextWindowPos(ImGui.getIO().getDisplaySizeX() / 2.0F, ImGui.getIO().getDisplaySizeY() / 2.0F,
+                ImGuiCond.Always, 0.5F, 0.5F);
+        ImGui.setNextWindowSizeConstraints(POPUP_W * unit, 0.0F, POPUP_W * unit, Float.MAX_VALUE);
+        ImGui.pushStyleColor(ImGuiCol.ModalWindowDimBg, colorU32(theme.popupShade));
+        ImGui.pushStyleColor(ImGuiCol.Text, colorU32(theme.popupText));
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, pad, pad);
+        ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, POPUP_BUTTON_GAP * unit, pad);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowBorderSize, 0.0F);
+        int flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove
+                | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground
+                | ImGuiWindowFlags.AlwaysAutoResize;
+        if (!ImGui.beginPopupModal(id, flags)) {
+            ImGui.popStyleVar(3);
+            ImGui.popStyleColor(2);
+            return -2;
+        }
+        ImDrawList drawList = ImGui.getWindowDrawList();
+        drawList.pushClipRectFullScreen(); // the window's own clip would cut off the box's shadow
+        ImGuiPanel.MENU.draw(drawList, ImGui.getWindowPosX(), ImGui.getWindowPosY(), ImGui.getWindowWidth(),
+                ImGui.getWindowHeight());
+        drawList.popClipRect();
+
+        ImGuiText text = ImGuiText.of(message).withColor(theme.popupText & 0xFFFFFF).wrapped(innerW).centered()
+                .withLineHeight(10.0F);
+        ImGui.setCursorPosX(pad + Math.max(0.0F, (innerW - text.width()) / 2.0F));
+        text.submit();
+
+        int pressed = -1;
+        if (input != null) {
+            if (ImGui.isWindowAppearing()) {
+                ImGui.setKeyboardFocusHere();
+            }
+            ImGui.setNextItemWidth(innerW);
+            ImGuiWidgets.textField("##popup_input", input);
+            if (ImGui.isItemFocused() && buttons.length > 0
+                    && (ImGui.isKeyPressed(ImGuiKey.Enter, false) || ImGui.isKeyPressed(ImGuiKey.KeypadEnter, false))) {
+                pressed = 0;
+            }
+        }
+        int count = Math.max(1, buttons.length);
+        float buttonW = (float) Math.floor((innerW - POPUP_BUTTON_GAP * unit * (count - 1)) / count);
+        for (int i = 0; i < buttons.length; i++) {
+            if (i > 0) {
+                ImGui.sameLine(0.0F, POPUP_BUTTON_GAP * unit);
+            }
+            PopupButton button = buttons[i];
+            if (ImGuiButton.of(button.label())
+                    .withStyle(button.danger() ? ImGuiButtonStyle.DANGER : ImGuiButtonStyle.NORMAL)
+                    .withSize(buttonW, POPUP_BUTTON_H * unit)
+                    .withId("popup_button_" + i)
+                    .submit()) {
+                pressed = i;
+            }
+        }
+        if (pressed >= 0) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+        ImGui.popStyleVar(3);
+        ImGui.popStyleColor(2);
+        return pressed;
+    }
+
+    /**
+     * Draws only the theme's drop shadow of a sprite, for a shadow that must lie under things drawn earlier than the
+     * sprite itself.
+     */
+    public static void drawShadow(ImDrawList drawList, ImGuiSprite sprite, float x, float y, float width, float height) {
+        Theme theme = Theme.get();
+        int offset = theme.uiShadowOffset;
+        int shadowAlpha = theme.uiShadow >>> 24 & 0xFF;
+        if (offset != 0 && shadowAlpha > 0) {
+            float unit = ImGuiScaling.guiPixel();
+            sprite.withColor(theme.uiShadow & 0xFFFFFF)
+                    .withAlpha(shadowAlpha / 255.0F)
+                    .draw(drawList, x + offset * unit, y + offset * unit, width, height);
+        }
+    }
+
+    /**
+     * Draws a sprite with the theme's drop shadow offset underneath it.
+     */
     public static void drawShadowed(ImDrawList drawList, ImGuiSprite sprite, float x, float y, float width, float height) {
         Theme theme = Theme.get();
         int offset = theme.uiShadowOffset;

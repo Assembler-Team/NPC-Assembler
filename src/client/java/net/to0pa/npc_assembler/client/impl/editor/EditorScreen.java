@@ -715,6 +715,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         } else if (active && opening >= 1.0F) {
             canvasTooltip = findHoleTooltip(mouseX, mouseY);
         }
+        // the top bar's shadow goes under the side bar, so it is drawn here and the bar itself later on top
+        NpcImGui.drawShadow(bg, ImGuiSprite.ofTexture(NpcImGui.TEX_TOP_BAR),
+                0.0F, Math.round(-hidden * TOP_H) * unit, width * unit, TOP_H * unit);
         Component paletteTooltip = drawPalette(bg, unit, theme, mouseX, mouseY, paletteSlide, active);
         if (paletteTooltip != null) {
             canvasTooltip = paletteTooltip;
@@ -858,10 +861,8 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (ImGui.begin("##editor_topbar", flags)) {
             ImDrawList dl = ImGui.getWindowDrawList();
             float barY = slideY * unit;
-            // the window clips to its own rectangle, which would cut off the shadow falling below the bar
-            dl.pushClipRectFullScreen();
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(NpcImGui.TEX_TOP_BAR), 0.0F, barY, width * unit, TOP_H * unit);
-            dl.popClipRect();
+            // its shadow was drawn before the side bar, under it
+            ImGuiSprite.ofTexture(NpcImGui.TEX_TOP_BAR).draw(dl, 0.0F, barY, width * unit, TOP_H * unit);
 
             int logoSize = TOP_H - 8;
             ImGuiSprite.ofTexture(NpcImGui.TEX_LOGO).draw(dl,
@@ -1061,47 +1062,18 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             ImGui.openPopup(MODAL_ID);
             m.needsOpen = false;
         }
-        if (ImGuiPanel.MENU.beginModal(MODAL_ID)) {
-            float minW = 190.0F * unit;
-            ImGuiText.of(m.title).withColor(0xFFFFFF).wrapped(Math.max(minW, 220.0F * unit)).submit();
-            ImGui.dummy(0.0F, 4.0F * unit);
-            boolean submit = false;
-            if (m.hasInput) {
-                if (m.focusInput) {
-                    ImGui.setKeyboardFocusHere();
-                    m.focusInput = false;
-                }
-                ImGui.setNextItemWidth(Math.max(minW, 200.0F * unit));
-                if (ImGuiWidgets.textField("##modal_input", m.input)) {
-                    String val = m.input.get();
-                    if (val.length() > m.maxLength) {
-                        m.input.set(val.substring(0, m.maxLength));
-                    }
-                }
-                if (ImGui.isItemDeactivatedAfterEdit() && ImGui.isKeyPressed(imgui.flag.ImGuiKey.Enter)) {
-                    submit = true;
-                }
-                ImGui.dummy(0.0F, 4.0F * unit);
-            }
-            boolean cancel = false;
-            if (ImGuiButton.of(m.confirmLabel)
-                    .withStyle(m.danger ? ImGuiButtonStyle.DANGER : ImGuiButtonStyle.PRIMARY)
-                    .withId("modal_ok").submit()) {
-                submit = true;
-            }
-            ImGui.sameLine(0.0F, 6.0F * unit);
-            if (ImGuiButton.of(m.cancelLabel).withId("modal_cancel").submit()) {
-                cancel = true;
-            }
-            if (submit) {
-                ImGui.closeCurrentPopup();
-                modal = null;
-                m.onConfirm.run();
-            } else if (cancel) {
-                ImGui.closeCurrentPopup();
-                modal = null;
-            }
-            ImGuiPanel.MENU.endModal();
+        // like before: the confirm button first (red when it destroys something), then cancel
+        int pressed = NpcImGui.popup(MODAL_ID, m.title, m.hasInput ? m.input : null,
+                new NpcImGui.PopupButton(m.confirmLabel, m.danger),
+                new NpcImGui.PopupButton(m.cancelLabel, false));
+        if (m.hasInput && m.input.get().length() > m.maxLength) {
+            m.input.set(m.input.get().substring(0, m.maxLength));
+        }
+        if (pressed == 0) {
+            modal = null;
+            m.onConfirm.run();
+        } else if (pressed == 1) {
+            modal = null;
         }
     }
 
@@ -3002,12 +2974,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             return 1.0F;
         }
         float fit = Math.min(1.0F, PALETTE_INNER_W / (float) EditorLayout.valueWidth(value));
-        if (fit >= 1.0F) {
-            return 1.0F;
-        }
-        // a texture pixel must cover a whole number of screen pixels, or the pixels come out of uneven sizes
-        double screenPixels = Minecraft.getInstance().getWindow().getGuiScale();
-        return (float) (Math.max(1, Math.floor(fit * screenPixels)) / screenPixels);
+        return fit;
     }
 
     private static int previewEntryH(Program preview) {

@@ -70,6 +70,9 @@ public final class Inspector implements BlockPanel {
     private static final int PAD = 8;
     private static final int TITLE_MARGIN = PAD * 2 + 16 + 4;
     private static final int FIELD_H = 18;
+    // the space between content and scrollbar
+    private static final float SCROLL_GAP = 5.0F;
+    private static final int ICON_BUTTON = 16;
     private static final int GAP = 4;
     private static final int CHOICE_TEXT_MARGIN = 14;
     private static final int TOGGLE_ROOM = 32;
@@ -101,6 +104,8 @@ public final class Inspector implements BlockPanel {
     int page;
     private boolean removeArmed;
 
+    // whether the body scrolled in the last frame
+    private boolean scrolling;
     private enum BaseMenu {MAIN, CHAT, ENTITY}
     private BaseMenu baseMenu = BaseMenu.MAIN;
 
@@ -281,13 +286,21 @@ public final class Inspector implements BlockPanel {
             float headerEndY = ImGui.getCursorPosY();
             float bodyH = Math.max(1.0F, ImGui.getContentRegionAvailY());
 
+            // With a scrollbar, the body reaches over the panel's left padding and has its own on both sides, so the
+            // content keeps a gap to the scrollbar (the previous frame tells whether there is one).
+            float scrollGap = scrolling ? SCROLL_GAP * unit : 0.0F;
+            float bodyW = ImGui.getContentRegionAvailX() + scrollGap;
+            ImGui.setCursorPosX(ImGui.getCursorPosX() - scrollGap);
             ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
-            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0.0F, 0.0F);
-            int childFlags = ImGuiWindowFlags.NoScrollWithMouse;
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, scrollGap, 0.0F);
+            // A border would clip the content, so the padding is forced instead
+            ImGui.pushStyleVar(ImGuiStyleVar.ChildBorderSize, 0.0F);
+            ImGui.pushStyleColor(ImGuiCol.Border, 0);
+            int childFlags = ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.AlwaysUseWindowPadding;
             if (popup && height <= maxHeight) {
                 childFlags |= ImGuiWindowFlags.NoScrollbar;
             }
-            if (ImGui.beginChild("##inspector_body_" + instanceId, 0.0F, bodyH, false, childFlags)) {
+            if (ImGui.beginChild("##inspector_body_" + instanceId, bodyW, bodyH, false, childFlags)) {
                 smoothScroll.apply();
                 if (target == BASE) {
                     buildBase(screen.program().info);
@@ -300,6 +313,7 @@ public final class Inspector implements BlockPanel {
                         warning(Component.literal(error.toString()));
                     }
                 }
+                scrolling = ImGui.getScrollMaxY() > 0.0F;
                 float measuredBodyGui = ImGui.getCursorPosY() / unit;
                 if (motion == Motion.STILL || !hasMeasured) {
                     height = Math.max(40, Math.round(headerEndY / unit + measuredBodyGui + PAD));
@@ -307,8 +321,8 @@ public final class Inspector implements BlockPanel {
                 }
             }
             ImGui.endChild();
-            ImGui.popStyleVar();
-            ImGui.popStyleColor();
+            ImGui.popStyleVar(2);
+            ImGui.popStyleColor(2);
         }
         ImGuiPanel.LIGHT.end();
         ImGui.popStyleVar(2);
@@ -420,7 +434,7 @@ public final class Inspector implements BlockPanel {
             String hexId = nextId("name_color");
             ImString hexBuf = buffer(hexId, String.format("%06X", info.nameColor & 0xFFFFFF), 6);
             ImGui.setNextItemWidth(70.0F * unit);
-            boolean hexChanged = ImGuiWidgets.textField("##" + hexId, hexBuf);
+            boolean hexChanged = fieldRow("##" + hexId, hexBuf);
             trackActive(hexId);
             if (hexChanged) {
                 String trimmed = hexBuf.get().trim();
@@ -472,7 +486,7 @@ public final class Inspector implements BlockPanel {
             String speedId = nextId("typing_speed");
             ImString speedBuf = buffer(speedId, Float.toString(info.typingSpeed), 8);
             ImGui.setNextItemWidth(ImGui.getContentRegionAvailX());
-            boolean speedChanged = ImGuiWidgets.textField("##" + speedId, speedBuf);
+            boolean speedChanged = fieldRow("##" + speedId, speedBuf);
             trackActive(speedId);
             if (speedChanged) {
                 try {
@@ -570,7 +584,7 @@ public final class Inspector implements BlockPanel {
             String id = nextId("home_" + i);
             ImString buf = buffer(id, info.hasHome ? Integer.toString(home[i]) : "", 9);
             ImGui.setNextItemWidth(axisW);
-            boolean changed = ImGuiWidgets.textField("##" + id, buf);
+            boolean changed = fieldRow("##" + id, buf);
             trackActive(id);
             if (changed) {
                 parseInt(buf.get(), id, newValue -> {
@@ -749,7 +763,7 @@ public final class Inspector implements BlockPanel {
                 } else {
                     ImString buf = buffer(fieldId, answer.text, ANSWER_LENGTH);
                     ImGui.setNextItemWidth(answerW);
-                    boolean changed = ImGuiWidgets.textField("##" + fieldId, buf);
+                    boolean changed = fieldRow("##" + fieldId, buf);
                     trackActive(fieldId);
                     if (changed) {
                         answer.text = clampLength(buf, ANSWER_LENGTH);
@@ -881,7 +895,7 @@ public final class Inspector implements BlockPanel {
             } else {
                 ImString usesBuf = buffer(usesId, Integer.toString(trade.maxUses), 3);
                 ImGui.setNextItemWidth(TRADE_COUNT_W * unit);
-                boolean changed = ImGuiWidgets.textField("##" + usesId, usesBuf);
+                boolean changed = fieldRow("##" + usesId, usesBuf);
                 trackActive(usesId);
                 if (changed) {
                     parseInt(usesBuf.get(), usesId, newValue -> trade.maxUses = clamp(newValue, 1, Trade.MAX_USES));
@@ -974,7 +988,7 @@ public final class Inspector implements BlockPanel {
                     : (curId.isBlank() || Trade.item(curId).isPresent() ? theme.fieldText : theme.colorWarning);
             ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | textColor));
             ImGui.setNextItemWidth(fieldW);
-            boolean changed = ImGuiWidgets.textField("##" + idField, Component.translatable(hintKey).getString(), buf);
+            boolean changed = fieldRow("##" + idField, Component.translatable(hintKey).getString(), buf);
             ImGui.popStyleColor();
             trackActive(idField);
             if (changed) {
@@ -990,7 +1004,7 @@ public final class Inspector implements BlockPanel {
         } else {
             ImString amtBuf = buffer(amtField, Integer.toString(trade.count(slot)), 2);
             ImGui.setNextItemWidth(countW);
-            boolean changed = ImGuiWidgets.textField("##" + amtField, amtBuf);
+            boolean changed = fieldRow("##" + amtField, amtBuf);
             trackActive(amtField);
             if (changed) {
                 parseInt(amtBuf.get(), amtField, newValue -> trade.setCount(slot, newValue));
@@ -1033,7 +1047,7 @@ public final class Inspector implements BlockPanel {
             int color = ClientParticles.options(buf.get()).isPresent() ? theme.fieldText : theme.colorWarning;
             ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
             ImGui.setNextItemWidth(fieldW);
-            boolean changed = ImGuiWidgets.textField("##" + idKey, buf);
+            boolean changed = fieldRow("##" + idKey, buf);
             ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
@@ -1131,7 +1145,7 @@ public final class Inspector implements BlockPanel {
         int color = known.test(idBuf.get()) ? theme.fieldText : theme.colorWarning;
         ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
         ImGui.setNextItemWidth(fieldW);
-        boolean changed = ImGuiWidgets.textField("##" + idKey, idBuf);
+        boolean changed = fieldRow("##" + idKey, idBuf);
         ImGui.popStyleColor();
         trackActive(idKey);
         if (changed) {
@@ -1186,7 +1200,7 @@ public final class Inspector implements BlockPanel {
             int color = known.test(buf.get()) ? theme.fieldText : theme.colorWarning;
             ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
             ImGui.setNextItemWidth(fieldW);
-            boolean changed = ImGuiWidgets.textField("##" + idKey, buf);
+            boolean changed = fieldRow("##" + idKey, buf);
             ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
@@ -1613,7 +1627,7 @@ public final class Inspector implements BlockPanel {
         } else {
             ImString buf = buffer(id, value, maxLength);
             ImGui.setNextItemWidth(fieldW);
-            boolean changed = ImGuiWidgets.textField("##" + id, buf);
+            boolean changed = fieldRow("##" + id, buf);
             trackActive(id);
             if (changed) {
                 setter.accept(clampLength(buf, maxLength));
@@ -1621,6 +1635,7 @@ public final class Inspector implements BlockPanel {
             }
         }
         ImGui.sameLine(0.0F, 4.0F * unit);
+        ImGui.setCursorPosY(ImGui.getCursorPosY() + (FIELD_H - ICON_BUTTON) * 0.5F * unit);
         if (smallIcon(ImGuiIcon.PEN, "npc_assembler.editor.open_text_editor", !locked)) {
             openTextEditor(value, maxLength, newText -> {
                 setter.accept(newText);
@@ -1633,6 +1648,8 @@ public final class Inspector implements BlockPanel {
         }
         if (external != null) {
             ImGui.sameLine(0.0F, 4.0F * unit);
+            // back up to the row's top: the button above was moved down
+            ImGui.setCursorPosY(ImGui.getCursorPosY() - (FIELD_H - ICON_BUTTON) * 0.5F * unit);
             drawExternalCoin(external, FIELD_H * unit);
         }
     }
@@ -1665,7 +1682,7 @@ public final class Inspector implements BlockPanel {
         } else {
             ImString buf = buffer(id, value, maxLength);
             ImGui.setNextItemWidth(slotW);
-            boolean changed = ImGuiWidgets.textField("##" + id, hint, buf);
+            boolean changed = fieldRow("##" + id, hint, buf);
             trackActive(id);
             if (changed) {
                 onChange.accept(clampLength(buf, maxLength), id);
@@ -1762,7 +1779,7 @@ public final class Inspector implements BlockPanel {
             int color = !valid ? theme.colorWarning : item.data != null ? theme.fieldTextCustom : theme.fieldText;
             ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
             ImGui.setNextItemWidth(fieldW);
-            boolean changed = ImGuiWidgets.textField("##" + idKey, buf);
+            boolean changed = fieldRow("##" + idKey, buf);
             ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
@@ -1782,7 +1799,7 @@ public final class Inspector implements BlockPanel {
             } else {
                 ImString amtBuf = buffer(cntKey, Integer.toString(item.count), 4);
                 ImGui.setNextItemWidth(countW);
-                boolean changed = ImGuiWidgets.textField("##" + cntKey, amtBuf);
+                boolean changed = fieldRow("##" + cntKey, amtBuf);
                 trackActive(cntKey);
                 if (changed) {
                     parseInt(amtBuf.get(), cntKey, newValue -> item.count = ItemSpec.clampCount(newValue));
@@ -1939,8 +1956,9 @@ public final class Inspector implements BlockPanel {
         float unit = ImGuiScaling.guiPixel();
         if (row == null) {
             if (external != null) {
+                float rowHeight = Math.max(FIELD_H * unit, ImGui.getItemRectSizeY());
                 ImGui.sameLine(0.0F, 4.0F * unit);
-                drawExternalCoin(external, FIELD_H * unit);
+                drawExternalCoin(external, rowHeight);
             }
             return;
         }
@@ -1999,6 +2017,31 @@ public final class Inspector implements BlockPanel {
         }
     }
 
+    // The theme's text fields are 16 units tall and the rows (item slots, buttons, external dots) 18: the field sits
+    // in the middle of an 18-tall row.
+    private static final int THEME_FIELD_H = 16;
+
+    private static boolean fieldRow(String id, ImString buffer) {
+        return centeredInRow(() -> ImGuiWidgets.textField(id, buffer));
+    }
+
+    private static boolean fieldRow(String id, String hint, ImString buffer) {
+        return centeredInRow(() -> ImGuiWidgets.textField(id, hint, buffer));
+    }
+
+    private static boolean centeredInRow(java.util.function.BooleanSupplier draw) {
+        float unit = ImGuiScaling.guiPixel();
+        float top = ImGui.getCursorPosY();
+        ImGui.beginGroup();
+        ImGui.setCursorPosY(top + (FIELD_H - THEME_FIELD_H) * 0.5F * unit);
+        boolean result = draw.getAsBoolean();
+        // the group ends where the row does
+        ImGui.setCursorPosY(top + FIELD_H * unit);
+        ImGui.dummy(0.0F, 0.0F);
+        ImGui.endGroup();
+        return result;
+    }
+
     // ---- Locked-widget read-only rendering ----
 
     private void lockedTextField(String id, String value, float widthPx) {
@@ -2009,13 +2052,15 @@ public final class Inspector implements BlockPanel {
         ImGui.invisibleButton("##locked_" + id, widthPx, h);
         if (ImGui.isItemVisible()) {
             ImDrawList dl = ImGui.getWindowDrawList();
-            ImGuiSprite.of(NpcImGui.SPRITE_TEXT_FIELD).withAlpha(0.55F).draw(dl, x0, y0, widthPx, h);
+            float inset = (FIELD_H - THEME_FIELD_H) * 0.5F * unit;
+            float fh = THEME_FIELD_H * unit;
+            ImGuiSprite.of(NpcImGui.SPRITE_TEXT_FIELD).withAlpha(0.55F).draw(dl, x0, y0 + inset, widthPx, fh);
             if (!value.isEmpty()) {
-                dl.pushClipRect(x0 + 3.0F * unit, y0, x0 + widthPx - 3.0F * unit, y0 + h, true);
+                dl.pushClipRect(x0 + 3.0F * unit, y0 + inset, x0 + widthPx - 3.0F * unit, y0 + inset + fh, true);
                 ImGuiText.of(Component.literal(value))
                         .withColor(Theme.get().fieldText)
                         .withAlpha(0.55F)
-                        .draw(dl, x0 + 4.0F * unit, y0 + (h - 9.0F * unit) * 0.5F);
+                        .draw(dl, x0 + 4.0F * unit, y0 + inset + (fh - 9.0F * unit) * 0.5F);
                 dl.popClipRect();
             }
         }
@@ -2034,7 +2079,7 @@ public final class Inspector implements BlockPanel {
         float y0 = ImGui.getCursorScreenPosY();
         ImGuiText name = ImGuiText.of(label).withColor(Theme.get().panelText).withAlpha(locked ? 0.55F : 1.0F)
                 .wrapped(Math.max(20.0F * unit, widthPx - tw - 3.0F * unit));
-        float h = Math.max(14.0F * unit, name.height() + 3.0F * unit);
+        float h = Math.max(FIELD_H * unit, name.height() + 3.0F * unit);
         boolean clicked = ImGui.invisibleButton("##switch_" + (seq++), widthPx, h);
         float alpha = locked ? 0.55F : 1.0F;
         if (ImGui.isItemVisible()) {

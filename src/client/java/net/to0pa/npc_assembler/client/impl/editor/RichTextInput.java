@@ -12,7 +12,6 @@ import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiKey;
 import imgui.flag.ImGuiMouseButton;
 import imgui.flag.ImGuiMouseCursor;
-import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -124,7 +123,7 @@ public final class RichTextInput {
     }
 
     public void setText(String value) {
-        setTextInternal(value, value.length(), true);
+        setTextInternal(value, value.length(), false);
         undoStack.clear();
         redoStack.clear();
         newUndoStep = true;
@@ -375,16 +374,22 @@ public final class RichTextInput {
             suggestions = List.of();
         }
 
+        // The child is inset in the frame: Dear ImGui ignores the padding of a child without a border.
+        boolean overPadding = ImGui.isWindowHovered() && ImGui.isMouseHoveringRect(x, y, x + width, y + height);
+        float viewW = Math.max(1.0F, width - pad * 2.0F);
+        float viewH = Math.max(1.0F, height - pad * 2.0F);
+        float startX = ImGui.getCursorPosX();
+        float startY = ImGui.getCursorPosY();
+        ImGui.setCursorPos(startX + pad, startY + pad);
         ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
-        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, pad, pad);
-        if (ImGui.beginChild("##rich_" + id, width, height, false, ImGuiWindowFlags.NoScrollWithMouse)) {
+        if (ImGui.beginChild("##rich_" + id, viewW, viewH, false, ImGuiWindowFlags.NoScrollWithMouse)) {
             scroll.apply();
             float contentX = ImGui.getCursorScreenPosX();
             float contentY = ImGui.getCursorScreenPosY();
-            float contentH = Math.max(height - pad * 2.0F, lines.size() * LINE_HEIGHT * unit);
-            float contentW = Math.max(1.0F, width - pad * 2.0F);
+            float contentH = Math.max(viewH, lines.size() * LINE_HEIGHT * unit);
+            float contentW = viewW;
             ImGui.invisibleButton("##hit_" + id, contentW, contentH);
-            boolean hovered = ImGui.isItemHovered();
+            boolean hovered = ImGui.isItemHovered() || overPadding;
 
             if (hovered && !readOnly) {
                 ImGui.setMouseCursor(ImGuiMouseCursor.TextInput);
@@ -418,7 +423,6 @@ public final class RichTextInput {
                 int cursorLine = lineOf(cursor);
                 float lineTop = cursorLine * LINE_HEIGHT * unit;
                 float lineBottom = lineTop + LINE_HEIGHT * unit;
-                float viewH = height - pad * 2.0F;
                 float curScroll = ImGui.getScrollY();
                 if (lineTop < curScroll) {
                     scroll.jumpTo(lineTop);
@@ -443,8 +447,10 @@ public final class RichTextInput {
             }
         }
         ImGui.endChild();
-        ImGui.popStyleVar();
         ImGui.popStyleColor();
+        // what follows goes below the whole frame
+        ImGui.setCursorPos(startX, startY);
+        ImGui.dummy(width, height);
         focusRequested = false;
 
         return !text.equals(before);

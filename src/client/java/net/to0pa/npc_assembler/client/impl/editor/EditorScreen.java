@@ -729,6 +729,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             old.render(width, false);
         }
         if (inspector != null) {
+            inspector.measure(width - PALETTE_W - 8);
             if (!updateInspectorBounds(inspectorSlide)) {
                 inspector = null;
             } else {

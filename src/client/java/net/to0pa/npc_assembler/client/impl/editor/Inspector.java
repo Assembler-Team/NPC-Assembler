@@ -106,6 +106,7 @@ public final class Inspector implements BlockPanel {
 
     // whether the body scrolled in the last frame
     private boolean scrolling;
+    private int measurePasses;
     private enum BaseMenu {MAIN, CHAT, ENTITY}
     private BaseMenu baseMenu = BaseMenu.MAIN;
 
@@ -257,6 +258,41 @@ public final class Inspector implements BlockPanel {
             rx = x + (screenW - x + 4) * eased;
         }
 
+        drawWindow("##inspector_" + instanceId, rx, ry, rw, rh, interactive, false);
+    }
+
+    // The size the panel will have once open, found by laying it out invisibly at its real width. While it opens the
+    // visible window is still small (its text wraps differently), so measuring there gives a size the panel then jumps
+    // from. Placing and animating towards this one keeps the opening smooth.
+    void measure(int maxWidth) {
+        measurePasses = 0;
+        if (!hasMeasured || motion != Motion.STILL) {
+            measurePass();
+            if (popup) {
+                int before = width;
+                fitPopupWidth(maxWidth);
+                if (width != before) {
+                    measurePass();
+                }
+            }
+            // a scrollbar takes width from the content, which can wrap it further: measure again with it
+            boolean scrolls = height > maxHeight;
+            if (scrolls != scrolling) {
+                scrolling = scrolls;
+                measurePass();
+            }
+        }
+    }
+
+    private void measurePass() {
+        float scrollbar = scrolling ? SCROLL_GAP : 0.0F;
+        // a window begun twice in a frame continues where it ended, so each pass has its own
+        drawWindow("##inspector_measure_" + instanceId + "_" + measurePasses++, -20000.0F, -20000.0F, width - scrollbar,
+                Math.min(4000, Math.max(40, maxHeight)), false, true);
+    }
+
+    private void drawWindow(String name, float rx, float ry, float rw, float rh, boolean interactive, boolean measuring) {
+        float unit = ImGuiScaling.guiPixel();
         int flags = ImGuiWindowFlags.NoTitleBar
                 | ImGuiWindowFlags.NoResize
                 | ImGuiWindowFlags.NoMove
@@ -264,7 +300,7 @@ public final class Inspector implements BlockPanel {
                 | ImGuiWindowFlags.NoSavedSettings
                 | ImGuiWindowFlags.NoScrollbar
                 | ImGuiWindowFlags.NoScrollWithMouse;
-        if (!interactive || motion != Motion.STILL) {
+        if (!interactive || motion != Motion.STILL || measuring) {
             flags |= ImGuiWindowFlags.NoInputs;
         }
 
@@ -272,7 +308,7 @@ public final class Inspector implements BlockPanel {
         ImGui.setNextWindowSize(Math.max(24.0F, rw) * unit, Math.max(24.0F, rh) * unit);
         ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, PAD * unit, PAD * unit);
         ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, GAP * unit, GAP * unit);
-        if (ImGuiPanel.LIGHT.begin("##inspector_" + instanceId, flags)) {
+        if (ImGuiPanel.LIGHT.begin(name, flags)) {
             seq = 0;
             needed = 0;
             folded = false;
@@ -297,11 +333,14 @@ public final class Inspector implements BlockPanel {
             ImGui.pushStyleVar(ImGuiStyleVar.ChildBorderSize, 0.0F);
             ImGui.pushStyleColor(ImGuiCol.Border, 0);
             int childFlags = ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.AlwaysUseWindowPadding;
-            if (popup && height <= maxHeight) {
+            if ((popup && height <= maxHeight) || (motion != Motion.STILL && !scrolling)) {
                 childFlags |= ImGuiWindowFlags.NoScrollbar;
             }
-            if (ImGui.beginChild("##inspector_body_" + instanceId, bodyW, bodyH, false, childFlags)) {
-                smoothScroll.apply();
+            // measuring: offscreen, where ImGui skips child windows, so the body is laid out in the window itself
+            if (measuring || ImGui.beginChild("##inspector_body_" + instanceId, bodyW, bodyH, false, childFlags)) {
+                if (!measuring) {
+                    smoothScroll.apply();
+                }
                 if (target == BASE) {
                     buildBase(screen.program().info);
                 } else {
@@ -313,14 +352,19 @@ public final class Inspector implements BlockPanel {
                         warning(Component.literal(error.toString()));
                     }
                 }
-                scrolling = ImGui.getScrollMaxY() > 0.0F;
-                float measuredBodyGui = ImGui.getCursorPosY() / unit;
-                if (motion == Motion.STILL || !hasMeasured) {
+                // while the panel moves it is smaller than it will be, so it overflows: measure() decides then
+                if (!measuring && motion == Motion.STILL) {
+                    scrolling = ImGui.getScrollMaxY() > 0.0F;
+                }
+                float measuredBodyGui = (ImGui.getCursorPosY() - (measuring ? headerEndY : 0.0F)) / unit;
+                if (measuring || motion == Motion.STILL || !hasMeasured) {
                     height = Math.max(40, Math.round(headerEndY / unit + measuredBodyGui + PAD));
                     hasMeasured = true;
                 }
             }
-            ImGui.endChild();
+            if (!measuring) {
+                ImGui.endChild();
+            }
             ImGui.popStyleVar(2);
             ImGui.popStyleColor(2);
         }

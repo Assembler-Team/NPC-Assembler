@@ -61,6 +61,7 @@ gradle.lifecycle.beforeProject {
             forRepository {
                 maven("https://maven.macuguita.com/releases") { name = "macuguita" }
                 maven("https://maven.macuguita.com/snapshots") { name = "macuguita snapshots" }
+                mavenLocal()
             }
             filter {
                 includeGroup("com.macuguita")

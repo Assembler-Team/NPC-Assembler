@@ -29,7 +29,14 @@ public final class EditorCache {
     private static final String EDITOR_TEXTURES_PREFIX = "textures/gui/editor";
     private static final String BLOCK_SKIN_PREFIX = "textures/gui/editor/block_";
 
+    private static Set<ResourceLocation> cached = Set.of();
+
     private EditorCache() {}
+
+    // The textures uploaded on the last resource reload, for the debug window.
+    static Set<ResourceLocation> cachedTextures() {
+        return cached;
+    }
 
     public record Prepared(
             Map<ResourceLocation, List<int[]>> holeInsideRuns,
@@ -126,6 +133,7 @@ public final class EditorCache {
             ColorHistory.applyPreloaded(prepared.colorHistory());
         }
 
+        cached = texturesToWarm;
         TextureManager textureManager = Minecraft.getInstance().getTextureManager();
         for (ResourceLocation texture : texturesToWarm) {
             textureManager.getTexture(texture);

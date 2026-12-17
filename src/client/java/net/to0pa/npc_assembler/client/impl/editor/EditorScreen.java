@@ -34,6 +34,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
+import net.to0pa.npc_assembler.Platform;
 import net.to0pa.npc_assembler.api.NpcAssemblerRegistries;
 import net.to0pa.npc_assembler.api.block.BlockCategory;
 import net.to0pa.npc_assembler.api.block.BlockKind;
@@ -155,6 +156,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     private double zoomAnchorY;
     private double zoomCanvasX;
     private double zoomCanvasY;
+    private boolean textureDebug;
     private @Nullable Inspector inspector;
     private final List<Inspector> leaving = new ArrayList<>();
 
@@ -338,6 +340,10 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     public NpcProgram program() {
         return program;
+    }
+
+    private boolean isDebugging() {
+        return textureDebug && Platform.INSTANCE.isDevelopmentEnvironment();
     }
 
     public boolean isNarrator() {
@@ -610,38 +616,49 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
         String hatTitleKey = isNarrator() ? "npc_assembler.editor.base_narrator" : "npc_assembler.editor.base";
         boolean hatSelected = inspector != null && inspector.target == Inspector.BASE;
-        if (!hatSelected) {
-            BlockPainter.drawHat(canvas, program, view.hatX, view.hatY, BlockPainter.Selection.NONE, hatTitleKey);
-        }
         EditorLayout.BlockNode selectedNode = null;
         Object selected = menuBlock != null ? menuBlock : inspector != null ? inspector.target : null;
         List<EditorLayout.BlockNode> multiNodes = multi.isEmpty() ? null : new ArrayList<>();
+        // the blocks stack by stack (a stack with all that is inside it), the hat's first
+        Set<List<Program>> roots = Collections.newSetFromMap(new IdentityHashMap<>());
+        roots.add(program.script);
+        for (NpcProgram.LooseStack stack : program.loose) {
+            roots.add(stack.blocks);
+        }
+        List<Program> root = program.script;
+        List<EditorLayout.BlockNode> stackNodes = new ArrayList<>();
+        boolean withHat = true;
         for (EditorLayout.BlockNode node : view.blocks) {
+            if (node.list() != root && roots.contains(node.list())) {
+                drawStackNodes(canvas, view, stackNodes, withHat, hatSelected, hatTitleKey);
+                stackNodes.clear();
+                root = node.list();
+                withHat = false;
+            }
+            if (node.hole() == null && onScreen(node)) {
+                stackNodes.add(node);
+            }
             if (selected != null && selected == node.block()) {
                 selectedNode = node;
-                continue;
-            }
-            if (node.hole() != null || !onScreen(node)) {
-                continue;
-            }
-            if (multiNodes != null && isMulti(node.block())) {
+            } else if (node.hole() == null && multiNodes != null && isMulti(node.block()) && onScreen(node)) {
                 multiNodes.add(node);
-                continue;
             }
-            BlockPainter.drawBlock(canvas, node.block(), node.x(), node.y(), program, BlockPainter.Selection.NONE);
         }
+        drawStackNodes(canvas, view, stackNodes, withHat, hatSelected, hatTitleKey);
+        // the highlighted ones again, on top (their stack already cast their shadows)
+        BlockPainter.Canvas bodies = canvas.withPass(BlockPainter.Pass.BODY);
         if (multiNodes != null) {
             for (EditorLayout.BlockNode node : multiNodes) {
-                BlockPainter.drawBlock(canvas, node.block(), node.x(), node.y(), program, BlockPainter.Selection.MULTI);
+                BlockPainter.drawBlock(bodies, node.block(), node.x(), node.y(), program, BlockPainter.Selection.MULTI);
             }
         }
         if (selectedNode != null) {
-            BlockPainter.drawBlock(canvas, selectedNode.block(), selectedNode.x(), selectedNode.y(), program,
+            BlockPainter.drawBlock(bodies, selectedNode.block(), selectedNode.x(), selectedNode.y(), program,
                     BlockPainter.Selection.SELECTED);
         }
         outlineFailed(canvas, view);
         if (hatSelected) {
-            BlockPainter.drawHat(canvas, program, view.hatX, view.hatY, BlockPainter.Selection.SELECTED, hatTitleKey);
+            BlockPainter.drawHat(bodies, program, view.hatX, view.hatY, BlockPainter.Selection.SELECTED, hatTitleKey);
         }
         if (holeTarget.isPresent()) {
             ValueSnap snap = holeTarget.get();
@@ -657,7 +674,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             } else if (hole != null) {
                 ValueBlock<?> inHole = hole.owner().input(hole.setting().key());
                 if (inHole != null && snap.fits()) {
-                    BlockPainter.drawBlock(canvas, inHole, hole.x(), hole.y() + 1, program, BlockPainter.Selection.SELECTED);
+                    BlockPainter.drawBlock(bodies, inHole, hole.x(), hole.y() + 1, program, BlockPainter.Selection.SELECTED);
                 } else {
                     BlockPainter.drawHole(canvas, hole.owner(), EditorLayout.holeType(hole.owner(), hole.setting()),
                             hole.x(), hole.y(), hole.w(), hole.h(), snap.fits(), !snap.fits());
@@ -740,9 +757,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             float dragOriginX = (float) ((mouseX - dragOffX * shrink) * unit);
             float dragOriginY = (float) ((mouseY - dragOffY * shrink) * unit);
             BlockPainter.Canvas dragCanvas = BlockPainter.Canvas.atZoom(fg, dragOriginX, dragOriginY, dragScale);
-            BlockPainter.setPatternOrigin(Mth.floor(cx(mouseX - dragOffX * shrink)), Mth.floor(cy(mouseY - dragOffY * shrink)));
             BlockPainter.drawStack(dragCanvas, dragStack, 0, 0, program);
-            BlockPainter.setPatternOrigin(0, 0);
         }
 
         // 9. Canvas / palette tooltip
@@ -750,9 +765,36 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             ImGuiWidgets.tooltip(canvasTooltip);
         }
 
+        if (isDebugging()) {
+            TextureDebugWindow.render();
+        }
+
         // 10. Modal popup dialog
         if (modal != null) {
             renderModal(unit);
+        }
+    }
+
+    // A stack's blocks, all shadows below all bodies, so none falls on another block of the stack. The selected and
+    // multi-selected ones are left out of the bodies: they are drawn over everything afterwards.
+    private void drawStackNodes(BlockPainter.Canvas canvas, EditorLayout view, List<EditorLayout.BlockNode> nodes,
+                                boolean withHat, boolean hatSelected, String hatTitleKey) {
+        Object selected = menuBlock != null ? menuBlock : inspector != null ? inspector.target : null;
+        BlockPainter.Canvas shadows = canvas.withPass(BlockPainter.Pass.SHADOW);
+        BlockPainter.Canvas bodies = canvas.withPass(BlockPainter.Pass.BODY);
+        if (withHat) {
+            BlockPainter.drawHat(shadows, program, view.hatX, view.hatY, BlockPainter.Selection.NONE, hatTitleKey);
+        }
+        for (EditorLayout.BlockNode node : nodes) {
+            BlockPainter.drawBlock(shadows, node.block(), node.x(), node.y(), program, BlockPainter.Selection.NONE);
+        }
+        if (withHat && !hatSelected) {
+            BlockPainter.drawHat(bodies, program, view.hatX, view.hatY, BlockPainter.Selection.NONE, hatTitleKey);
+        }
+        for (EditorLayout.BlockNode node : nodes) {
+            if (selected != node.block() && !isMulti(node.block())) {
+                BlockPainter.drawBlock(bodies, node.block(), node.x(), node.y(), program, BlockPainter.Selection.NONE);
+            }
         }
     }
 
@@ -777,7 +819,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                                  int x0, int y0, int x1, int y1) {
         ImDrawList dl = canvas.drawList();
         dl.pushClipRect(sx(x0) * unit, sy(y0) * unit, sx(x1) * unit, sy(y1) * unit, true);
-        BlockPainter.drawBlock(canvas, block, x, y, program, BlockPainter.Selection.SELECTED);
+        BlockPainter.drawBlock(canvas.withPass(BlockPainter.Pass.BODY), block, x, y, program, BlockPainter.Selection.SELECTED);
         dl.popClipRect();
     }
 
@@ -873,11 +915,15 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         ImGuiSprite.ofTexture(NpcImGui.TEX_BOTTOM_BAR).draw(dl, 0.0F, y, width * unit, STATUS_H * unit);
         boolean recent = status != null && Util.getMillis() - statusTime < 5000;
         Component left = recent ? status : KeyIcons.translate("npc_assembler.editor.help");
+        int missing = countMissingTargets();
+        Component warn = missing > 0 ? Component.translatable("npc_assembler.editor.warn_goto", missing) : null;
+        // the text on the left stops before the warning
+        float leftEnd = (warn == null ? width : width - font.width(warn) - 12) * unit;
+        dl.pushClipRect(0.0F, y, leftEnd, y + STATUS_H * unit, true);
         ImGuiText.of(left).withColor(recent && statusWarning ? theme.colorWarning : theme.editorStatusText)
                 .draw(dl, 6.0F * unit, y + 4.0F * unit);
-        int missing = countMissingTargets();
-        if (missing > 0) {
-            Component warn = Component.translatable("npc_assembler.editor.warn_goto", missing);
+        dl.popClipRect();
+        if (warn != null) {
             ImGuiText.of(warn).withColor(theme.colorWarning)
                     .draw(dl, (width - font.width(warn) - 6) * unit, y + 4.0F * unit);
         }
@@ -1201,9 +1247,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
         int tint = grayed ? 0x808080 : 0xFFFFFF;
         if (isSlotKind(kind)) {
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(BlockPainter.skin(kind)).withColor(tint),
-                    (left + PALETTE_MARGIN) * unit, y * unit,
-                    EditorLayout.SLOT_VALUE_W * unit, EditorLayout.SLOT_VALUE_H * unit);
+            drawPaletteSkin(dl, unit, BlockPainter.skin(kind), tint,
+                    (left + PALETTE_MARGIN), y,
+                    EditorLayout.SLOT_VALUE_W, EditorLayout.SLOT_VALUE_H);
             ImGuiText.of(Component.translatable(kind.translationKey()))
                     .withColor(grayed ? dimRgb(theme.sidebarText) : theme.sidebarText)
                     .draw(dl, (left + PALETTE_MARGIN + EditorLayout.SLOT_VALUE_W + 4) * unit,
@@ -1212,19 +1258,28 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
         if (isValueKind(kind)) {
             int entryH = valueEntryH(kind);
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(BlockPainter.skin(kind)).withColor(tint),
-                    (left + PALETTE_MARGIN) * unit, y * unit, PALETTE_INNER_W * unit, entryH * unit);
+            drawPaletteSkin(dl, unit, BlockPainter.skin(kind), tint,
+                    (left + PALETTE_MARGIN), y,
+                    PALETTE_INNER_W, entryH);
             int inset = EditorLayout.hasColorStrip(kind) ? EditorLayout.DATA_VALUE_TEXT_X - EditorLayout.VALUE_TEXT_X : 0;
             drawPaletteName(dl, unit, theme, Component.translatable(kind.translationKey()),
                     BlockEditors.get(kind).textColor(theme), left, y + (entryH - 8) / 2,
                     PALETTE_NAME_X + 2 + inset, PALETTE_NAME_W - PALETTE_MARGIN - inset, grayed);
             return;
         }
-        NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(BlockPainter.skin(kind)).withColor(tint),
-                (left + PALETTE_MARGIN) * unit, y * unit, PALETTE_INNER_W * unit, (PALETTE_ENTRY_H + EditorLayout.OVERLAP) * unit);
+        drawPaletteSkin(dl, unit, BlockPainter.skin(kind), tint,
+                    (left + PALETTE_MARGIN), y,
+                    PALETTE_INNER_W, (PALETTE_ENTRY_H + EditorLayout.OVERLAP));
         drawPaletteName(dl, unit, theme, Component.translatable(kind.translationKey()),
                 BlockEditors.get(kind).textColor(theme), left, y + EditorLayout.TEXT_Y,
                 PALETTE_NAME_X, PALETTE_NAME_W, grayed);
+    }
+
+    // A block skin in the palette, at (x, y) in GUI units.
+    private static void drawPaletteSkin(ImDrawList dl, float unit, ResourceLocation skin, int tint,
+                                        int x, int y, int w, int h) {
+        BlockPainter.drawSprite(BlockPainter.Canvas.atZoom(dl, 0.0F, 0.0F, 1.0F), skin, BlockPainter.Selection.NONE,
+                x, y, w, h, true, tint);
     }
 
     private enum PinBadge { PIN, BUNDLE }
@@ -1243,9 +1298,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         int badgeTint = grayed ? NpcImGui.colorU32(0xFF808080) : 0xFFFFFFFF;
 
         if (first instanceof SlotValue slot && blocks.size() == 1) {
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(BlockPainter.valueSkin(slot)).withColor(tint),
-                    (left + PALETTE_MARGIN) * unit, y * unit,
-                    EditorLayout.SLOT_VALUE_W * unit, EditorLayout.SLOT_VALUE_H * unit);
+            drawPaletteSkin(dl, unit, BlockPainter.valueSkin(slot), tint,
+                    (left + PALETTE_MARGIN), y,
+                    EditorLayout.SLOT_VALUE_W, EditorLayout.SLOT_VALUE_H);
             ItemStack icon = slot instanceof BlockValue ? BlockIcons.icon(slot.item.id) : slot.item.stack(registries());
             if (!icon.isEmpty()) {
                 ImGuiItems.draw(dl, icon, (left + PALETTE_MARGIN + EditorLayout.SLOT_ITEM_X) * unit,
@@ -1261,8 +1316,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (first instanceof ValueBlock<?> value && blocks.size() == 1) {
             int entryH = valueEntryH(first.kind());
             int inset = EditorLayout.hasColorStrip(value) ? EditorLayout.DATA_VALUE_TEXT_X - EditorLayout.VALUE_TEXT_X : 0;
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(BlockPainter.valueSkin(value)).withColor(tint),
-                    (left + PALETTE_MARGIN) * unit, y * unit, PALETTE_INNER_W * unit, entryH * unit);
+            drawPaletteSkin(dl, unit, BlockPainter.valueSkin(value), tint,
+                    (left + PALETTE_MARGIN), y,
+                    PALETTE_INNER_W, entryH);
             int textX = PALETTE_NAME_X + 2 + inset;
             drawPaletteName(dl, unit, theme, name, color, left, y + (entryH - 8) / 2, textX, Math.max(8, pinX - textX - 3), grayed);
             ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (entryH - iconH) / 2.0F) * unit,
@@ -1270,12 +1326,13 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             return;
         }
         if (blocks.size() > 1) {
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(BlockPainter.skin(blocks.get(1).kind())).withColor(tint),
-                    (left + PALETTE_MARGIN + 3) * unit, (y + DATA_PIN_PILE) * unit,
-                    (PALETTE_INNER_W - 3) * unit, (PALETTE_ENTRY_H + EditorLayout.OVERLAP) * unit);
+            drawPaletteSkin(dl, unit, BlockPainter.skin(blocks.get(1).kind()), tint,
+                    (left + PALETTE_MARGIN + 3), (y + DATA_PIN_PILE),
+                    (PALETTE_INNER_W - 3), (PALETTE_ENTRY_H + EditorLayout.OVERLAP));
         }
-        NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(BlockPainter.skin(first.kind())).withColor(tint),
-                (left + PALETTE_MARGIN) * unit, y * unit, PALETTE_INNER_W * unit, (PALETTE_ENTRY_H + EditorLayout.OVERLAP) * unit);
+        drawPaletteSkin(dl, unit, BlockPainter.skin(first.kind()), tint,
+                    (left + PALETTE_MARGIN), y,
+                    PALETTE_INNER_W, (PALETTE_ENTRY_H + EditorLayout.OVERLAP));
         drawPaletteName(dl, unit, theme, name, color, left, y + EditorLayout.TEXT_Y, PALETTE_NAME_X, pinX - PALETTE_NAME_X - 3, grayed);
         ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit,
                 (y + EditorLayout.TEXT_Y - 1 + (NpcImGui.PIN_H - iconH) / 2.0F) * unit,
@@ -1464,9 +1521,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             float curY = startY + (trashCenterY - startY) * eased;
             float scale = Math.max(0.05F, zoom * (1.0F - 0.9F * eased));
             BlockPainter.Canvas flyCanvas = BlockPainter.Canvas.atZoom(dl, curX * unit, curY * unit, scale);
-            BlockPainter.setPatternOrigin(stack.x(), stack.y());
             BlockPainter.drawStack(flyCanvas, stack.blocks(), 0, 0, program);
-            BlockPainter.setPatternOrigin(0, 0);
         }
         dl.popClipRect();
         if (!flying) {
@@ -1543,6 +1598,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (isDebugging() && TextureDebugWindow.hovered()) {
+            return true;
+        }
         if (modal != null) {
             return true;
         }
@@ -1776,6 +1834,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     //? if >=1.20.2 {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (isDebugging() && TextureDebugWindow.hovered()) {
+            return true;
+        }
         return handleScroll(mouseX, mouseY, scrollY);
     }
     //?} else {
@@ -1824,6 +1885,10 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_F8 && Platform.INSTANCE.isDevelopmentEnvironment()) {
+            textureDebug = !textureDebug;
+            return true;
+        }
         if (modal != null) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 modal = null;

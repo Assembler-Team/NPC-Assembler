@@ -20,6 +20,8 @@ import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImBoolean;
 import imgui.type.ImString;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -729,8 +731,7 @@ public final class Inspector implements BlockPanel {
         category("npc_assembler.editor.answers");
         if (!folded) {
             if (dialog.answers.isEmpty()) {
-                ImGuiText.of(Component.translatable("npc_assembler.editor.no_answers"))
-                        .withColor(Theme.get().panelText).submit();
+                wrappedText(Component.translatable("npc_assembler.editor.no_answers"), Theme.get().panelText);
             }
             float avail = ImGui.getContentRegionAvailX();
             int removeIndex = -1;
@@ -1548,40 +1549,9 @@ public final class Inspector implements BlockPanel {
         float slotW = beginSlot(external);
         boolean locked = external != null && filled(external);
         ImGui.pushID(nextId("toggle"));
-        if (locked) {
-            lockedToggle(text, value, slotW);
-        } else {
-            ImBoolean state = new ImBoolean(value);
-            // constrain width when an external coin sits beside the toggle
-            if (external != null || row != null) {
-                ImGui.beginGroup();
-                ImGui.pushItemWidth(slotW);
-            }
-            if (slotW < ImGui.getContentRegionAvailX() - 1.0F) {
-                // draw toggle inside a fixed-width childless block by clamping content region via dummy?
-                // Use a tiny invisible sub-group: ImGuiWidgets.toggle uses getContentRegionAvailX(), so use a borderless child!
-                ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
-                ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0.0F, 0.0F);
-                if (ImGui.beginChild("##trow_" + seq, slotW, 14.0F * unit, false,
-                        ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)) {
-                    if (ImGuiWidgets.toggle(text, state)) {
-                        setter.accept(state.get());
-                        screen.markEdited(null);
-                    }
-                }
-                ImGui.endChild();
-                ImGui.popStyleVar();
-                ImGui.popStyleColor();
-            } else {
-                if (ImGuiWidgets.toggle(text, state)) {
-                    setter.accept(state.get());
-                    screen.markEdited(null);
-                }
-            }
-            if (external != null || row != null) {
-                ImGui.popItemWidth();
-                ImGui.endGroup();
-            }
+        if (switchRow(text, value, slotW, locked)) {
+            setter.accept(!value);
+            screen.markEdited(null);
         }
         ImGui.popID();
         finishSlot(external);
@@ -2054,24 +2024,32 @@ public final class Inspector implements BlockPanel {
         }
     }
 
-    private void lockedToggle(Component label, boolean value, float widthPx) {
+    // A setting's name with its switch at the right of widthPx. Drawn here, not with ImGuiWidgets.toggle: that one
+    // keeps a wider gap, and a long name then pushes the switch out of the panel. A long name wraps.
+    private boolean switchRow(Component label, boolean value, float widthPx, boolean locked) {
         float unit = ImGuiScaling.guiPixel();
-        float h = 14.0F * unit;
+        float tw = 22.0F * unit;
+        float th = 12.0F * unit;
         float x0 = ImGui.getCursorScreenPosX();
         float y0 = ImGui.getCursorScreenPosY();
-        ImGui.invisibleButton("##locked_t_" + (seq++), widthPx, h);
+        ImGuiText name = ImGuiText.of(label).withColor(Theme.get().panelText).withAlpha(locked ? 0.55F : 1.0F)
+                .wrapped(Math.max(20.0F * unit, widthPx - tw - 3.0F * unit));
+        float h = Math.max(14.0F * unit, name.height() + 3.0F * unit);
+        boolean clicked = ImGui.invisibleButton("##switch_" + (seq++), widthPx, h);
+        float alpha = locked ? 0.55F : 1.0F;
         if (ImGui.isItemVisible()) {
             ImDrawList dl = ImGui.getWindowDrawList();
-            ImGuiText.of(label).withColor(Theme.get().panelText).withAlpha(0.55F)
-                    .draw(dl, x0, y0 + (h - 9.0F * unit) * 0.5F);
+            name.draw(dl, x0, y0 + (h - name.height()) * 0.5F);
             ResourceLocation sprite = value ? NpcImGui.SPRITE_TOGGLE_ON : NpcImGui.SPRITE_TOGGLE_OFF;
-            float tw = 22.0F * unit;
-            float th = 12.0F * unit;
-            ImGuiSprite.of(sprite).withAlpha(0.55F).draw(dl, x0 + widthPx - tw, y0 + (h - th) * 0.5F, tw, th);
+            ImGuiSprite.of(sprite).withAlpha(alpha).draw(dl, x0 + widthPx - tw, y0 + (h - th) * 0.5F, tw, th);
         }
-        if (ImGui.isItemHovered()) {
+        if (ImGui.isItemHovered() && locked) {
             ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
         }
+        if (clicked && !locked) {
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        }
+        return clicked && !locked;
     }
 
     private void lockedItemSlot(String id, ItemStack stack) {

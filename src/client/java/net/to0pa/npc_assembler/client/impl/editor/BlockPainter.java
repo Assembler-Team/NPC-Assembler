@@ -52,7 +52,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 // Draws editor blocks onto an ImGui draw list. Blocks are drawn top to bottom, so a block's top hole shows the bump
-// of the block above. Every skin is sliced per its .png.mcmeta via Mod-Assembler's ImGuiSprite.
+// of the block above. Skins are sliced per their .png.mcmeta, keeping their uneven borders, with the holes cut out.
 @ApiStatus.Internal
 public final class BlockPainter {
     public static final ResourceLocation BASE = tex("block_base");
@@ -74,12 +74,40 @@ public final class BlockPainter {
     public static final ResourceLocation LOGIC_HOLE_DARK = tex("value_hole_logic_dark");
     public static final ResourceLocation LOGIC_HOLE_LIGHT = tex("value_hole_logic_light");
 
+    // What of the blocks is drawn. Connected blocks draw all their SHADOWs first and then their BODYs, so no block
+    // (or piece of one) casts its shadow on another of the same stack.
+    enum Pass {
+        ALL, SHADOW, BODY
+    }
+
     /**
      * Transform mapping logical canvas/GUI coordinates to ImGui screen coordinates on a draw list.
      */
-    record Canvas(ImDrawList drawList, float originX, float originY, float zoom) {
+    record Canvas(ImDrawList drawList, float originX, float originY, float zoom, List<Cutout> cutouts, Pass pass) {
         static Canvas atZoom(ImDrawList drawList, float originX, float originY, float zoom) {
-            return new Canvas(drawList, originX, originY, zoom);
+            return new Canvas(drawList, originX, originY, zoom, List.of(), Pass.ALL);
+        }
+
+        // skins and blitSub leave these rectangles out
+        Canvas withCutouts(List<Cutout> cutouts) {
+            return new Canvas(drawList, originX, originY, zoom, cutouts, pass);
+        }
+
+        Canvas withPass(Pass pass) {
+            return new Canvas(drawList, originX, originY, zoom, cutouts, pass);
+        }
+
+        // The cutouts as ImGuiSprite.withCutouts takes them
+        float[] screenCutouts() {
+            float[] out = new float[cutouts.size() * 4];
+            for (int i = 0; i < cutouts.size(); i++) {
+                Cutout cutout = cutouts.get(i);
+                out[i * 4] = sx(cutout.x0());
+                out[i * 4 + 1] = sy(cutout.y0());
+                out[i * 4 + 2] = sx(cutout.x1());
+                out[i * 4 + 3] = sy(cutout.y1());
+            }
+            return out;
         }
 
         float pixel() {
@@ -117,12 +145,41 @@ public final class BlockPainter {
             if (cw <= 0.0F || ch <= 0.0F || texW <= 0 || texH <= 0) {
                 return;
             }
-            float u0 = (float) u / texW;
-            float v0 = (float) v / texH;
-            float u1 = (float) (u + uw) / texW;
-            float v1 = (float) (v + vh) / texH;
-            drawList.addImage(tex.textureId(), sx(cx), sy(cy), sx(cx + cw), sy(cy + ch), u0, v0, u1, v1, tintU32);
+            blitCut(tex, 0, cx, cy, cx + cw, cy + ch, (float) u / texW, (float) v / texH,
+                    (float) (u + uw) / texW, (float) (v + vh) / texH, tintU32);
         }
+
+        // Draws the quad minus the cutouts from index next on, splitting it around the first one it overlaps.
+        private void blitCut(ImGuiTexture tex, int next, float x0, float y0, float x1, float y1,
+                             float u0, float v0, float u1, float v1, int tintU32) {
+            if (x1 <= x0 || y1 <= y0) {
+                return;
+            }
+            for (int i = next; i < cutouts.size(); i++) {
+                Cutout hole = cutouts.get(i);
+                if (hole.x0() >= x1 || hole.x1() <= x0 || hole.y0() >= y1 || hole.y1() <= y0) {
+                    continue;
+                }
+                float du = (u1 - u0) / (x1 - x0);
+                float dv = (v1 - v0) / (y1 - y0);
+                float top = Math.max(y0, hole.y0());
+                float bottom = Math.min(y1, hole.y1());
+                float vTop = v0 + (top - y0) * dv;
+                float vBottom = v0 + (bottom - y0) * dv;
+                blitCut(tex, i + 1, x0, y0, x1, top, u0, v0, u1, vTop, tintU32);
+                blitCut(tex, i + 1, x0, bottom, x1, y1, u0, vBottom, u1, v1, tintU32);
+                blitCut(tex, i + 1, x0, top, Math.min(x1, hole.x0()), bottom,
+                        u0, vTop, u0 + (Math.min(x1, hole.x0()) - x0) * du, vBottom, tintU32);
+                blitCut(tex, i + 1, Math.max(x0, hole.x1()), top, x1, bottom,
+                        u0 + (Math.max(x0, hole.x1()) - x0) * du, vTop, u1, vBottom, tintU32);
+                return;
+            }
+            drawList.addImage(tex.textureId(), sx(x0), sy(y0), sx(x1), sy(y1), u0, v0, u1, v1, tintU32);
+        }
+    }
+
+    // A see-through rectangle, in canvas coordinates.
+    record Cutout(int x0, int y0, int x1, int y1) {
     }
 
     // A hole's look: its layers, the texture's size, and the columns kept on the left and right when it is
@@ -136,7 +193,8 @@ public final class BlockPainter {
     static final HoleShape POINTY_HOLE = new HoleShape(LOGIC_HOLE, LOGIC_HOLE_INSIDE, LOGIC_HOLE_DARK, LOGIC_HOLE_LIGHT,
             40, EditorLayout.LOGIC_HOLE_H, 6, 5, 3, 16);
 
-    record SliceMeta(int width, int height, int left, int right, int bottom, int padBottom) {
+    record SliceMeta(int width, int height, int left, int top, int right, int bottom,
+                     int padLeft, int padTop, int padRight, int padBottom) {
     }
 
     static HoleShape holeShape(ValueType<?> type) {
@@ -163,18 +221,9 @@ public final class BlockPainter {
         }
     }
 
-    // what the canvas coordinates of (0, 0) are where blocks are drawn: (0, 0) on the canvas, the dragged block's
-    // canvas position while it is dragged, so the canvas pattern inside its holes lines up with the canvas around it
-    private static int patternX;
-    private static int patternY;
     private static final int PALETTE_HOLE_COLOR = 0xFFC6C6C6;
     // outline of a hole that doesn't take the dragged value block
     private static final int WRONG_COLOR = 0xFF3B3B;
-
-    static void setPatternOrigin(int x, int y) {
-        patternX = x;
-        patternY = y;
-    }
 
     // true while palette previews are drawn: their holes are not see-through (there is no canvas behind them)
     private static boolean palette;
@@ -193,6 +242,11 @@ public final class BlockPainter {
     // A block drawn in the palette like on the canvas: a value block with its holes, or a block with outputs with
     // only its first output (empty), w wide.
     static void drawPreview(Canvas canvas, Program block, int w) {
+        if (canvas.pass() == Pass.ALL) {
+            drawPreview(canvas.withPass(Pass.SHADOW), block, w);
+            drawPreview(canvas.withPass(Pass.BODY), block, w);
+            return;
+        }
         palette = true;
         try {
             if (block instanceof ValueBlock<?> value) {
@@ -215,6 +269,9 @@ public final class BlockPainter {
             if (barH > 0) {
                 drawSprite(canvas, shape[3], Selection.NONE, 0, header, w, barH + overlap, true);
             }
+            if (canvas.pass() == Pass.SHADOW) {
+                return;
+            }
             List<List<ExternalSetting<?>>> barLines = block.externalLines(0);
             if (barLines.isEmpty()) {
                 canvas.text(font.plainSubstrByWidth(block.branchLabel(0).getString(), w - 14),
@@ -235,39 +292,37 @@ public final class BlockPainter {
         }
     }
 
-    // Draws a block sprite with its .mcmeta scaling, selection outline override and optional drop shadow.
     static void drawSprite(Canvas canvas, ResourceLocation baseTex, Selection selection, int x, int y, int w, int h, boolean shadow) {
+        drawSprite(canvas, baseTex, selection, x, y, w, h, shadow, 0xFFFFFF);
+    }
+
+    // Draws a block sprite with its .mcmeta scaling, selection outline override, tint and optional drop shadow.
+    static void drawSprite(Canvas canvas, ResourceLocation baseTex, Selection selection, int x, int y, int w, int h,
+                           boolean shadow, int rgb) {
         if (w <= 0 || h <= 0) {
             return;
         }
-        float p = canvas.pixel();
-        ImGuiSprite sprite = spriteOf(baseTex, selection).withPixelSize(p);
-        float sx = canvas.sx(x);
-        float sy = canvas.sy(y);
-        float sw = w * p;
-        float sh = h * p;
-        if (shadow) {
+        ImGuiSprite sprite = ImGuiSprite.ofTexture(baseTex)
+                .withTexture(ImGuiTextures.of(look(baseTex, selection)))
+                .withPixelSize(canvas.pixel())
+                .withCroppedBorders()
+                .withCutouts(canvas.screenCutouts());
+        float width = w * canvas.pixel();
+        float height = h * canvas.pixel();
+        if (shadow && canvas.pass() != Pass.BODY) {
             Theme theme = Theme.get();
             int offset = theme.uiShadowOffset;
-            int alpha = theme.uiShadow >>> 24 & 0xFF;
-            if (offset != 0 && alpha > 0) {
+            int shadowAlpha = theme.uiShadow >>> 24 & 0xFF;
+            if (offset != 0 && shadowAlpha > 0) {
                 sprite.withColor(theme.uiShadow & 0xFFFFFF)
-                        .withAlpha(alpha / 255.0F)
-                        .draw(canvas.drawList(), sx + offset * p, sy + offset * p, sw, sh);
+                        .withAlpha(shadowAlpha / 255.0F)
+                        .draw(canvas.drawList(), canvas.sx(x + offset), canvas.sy(y + offset), width, height);
             }
         }
-        sprite.draw(canvas.drawList(), sx, sy, sw, sh);
-    }
-
-    static ImGuiSprite spriteOf(ResourceLocation baseTex, Selection selection) {
-        ImGuiSprite sprite = ImGuiSprite.ofTexture(baseTex);
-        if (selection == Selection.SELECTED) {
-            return sprite.withTexture(ImGuiTextures.of(SelectedTextures.of(baseTex)));
+        if (canvas.pass() == Pass.SHADOW) {
+            return;
         }
-        if (selection == Selection.MULTI) {
-            return sprite.withTexture(ImGuiTextures.of(SelectedTextures.blue(baseTex)));
-        }
-        return sprite;
+        sprite.withColor(rgb).draw(canvas.drawList(), canvas.sx(x), canvas.sy(y), width, height);
     }
 
     // The bottom band of the output bar piece (with its bump into the output), over the bottom of a header piece
@@ -287,11 +342,13 @@ public final class BlockPainter {
         Theme theme = Theme.get();
         int offset = theme.uiShadowOffset;
         int shadowAlpha = theme.uiShadow >>> 24 & 0xFF;
-        if (offset != 0 && shadowAlpha > 0) {
+        if (canvas.pass() != Pass.BODY && offset != 0 && shadowAlpha > 0) {
             int shadowTint = NpcImGui.colorU32(theme.uiShadow);
             blitBarBand(canvas, tex, tw, th, x + offset, top + offset, w, left, right, band, shadowTint);
         }
-        blitBarBand(canvas, tex, tw, th, x, top, w, left, right, band, 0xFFFFFFFF);
+        if (canvas.pass() != Pass.SHADOW) {
+            blitBarBand(canvas, tex, tw, th, x, top, w, left, right, band, 0xFFFFFFFF);
+        }
     }
 
     private static void blitBarBand(Canvas canvas, ImGuiTexture tex, int tw, int th,
@@ -313,6 +370,9 @@ public final class BlockPainter {
         Font font = Minecraft.getInstance().font;
         Theme theme = Theme.get();
         drawSprite(canvas, BASE, selection, x, y, EditorLayout.BLOCK_W, EditorLayout.HAT_H + EditorLayout.OVERLAP, true);
+        if (canvas.pass() == Pass.SHADOW) {
+            return;
+        }
         canvas.text(Component.translatable(titleKey), x + 6, y + 6, theme.blockText, theme.blockTextShadow != 0);
         canvas.fill(x + 6, y + 18, x + 14, y + 26, 0xFF000000);
         canvas.fill(x + 7, y + 19, x + 13, y + 25, 0xFF000000 | program.info.nameColor);
@@ -321,6 +381,11 @@ public final class BlockPainter {
     }
 
     static void drawStack(Canvas canvas, List<Program> stack, int x, int y, NpcProgram program) {
+        if (canvas.pass() == Pass.ALL) {
+            drawStack(canvas.withPass(Pass.SHADOW), stack, x, y, program);
+            drawStack(canvas.withPass(Pass.BODY), stack, x, y, program);
+            return;
+        }
         for (Program block : stack) {
             drawBlock(canvas, block, x, y, program, Selection.NONE);
             if (block.branchCount() > 0) {
@@ -345,23 +410,28 @@ public final class BlockPainter {
         int w = EditorLayout.width(block);
         int h = EditorLayout.height(block);
         ResourceLocation skin = skin(block.kind());
+        Canvas cut = canvas.withCutouts(cutouts(block, x, y));
         if (block.branchCount() > 0) {
             ResourceLocation[] shape = BlockEditors.shape(block.kind());
             int overlap = EditorLayout.OVERLAP;
             int header = EditorLayout.headerHeight(block);
-            drawSprite(canvas, shape[0], selection, x, y, w, header + overlap, true);
+            drawSprite(cut, shape[0], selection, x, y, w, header + overlap, true);
             if (EditorLayout.titleless(block)) {
-                drawBarBottom(canvas, shape[3], selection, x, y, w, header + overlap);
+                drawBarBottom(cut, shape[3], selection, x, y, w, header + overlap);
             }
-            drawSprite(canvas, shape[1], selection, x, y + header, EditorLayout.ARM_W,
+            drawSprite(cut, shape[1], selection, x, y + header, EditorLayout.ARM_W,
                     h - header - EditorLayout.FOOTER_H, true);
-            drawSprite(canvas, shape[2], selection, x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap, true);
+            drawSprite(cut, shape[2], selection, x, y + h - EditorLayout.FOOTER_H, w, EditorLayout.FOOTER_H + overlap, true);
             int cy = y + header;
             for (int branch = 0; branch < block.branchCount(); branch++) {
                 cy += EditorLayout.answerTop(branch);
                 int barH = EditorLayout.barHeight(block, branch);
                 if (barH > 0) {
-                    drawSprite(canvas, shape[3], selection, x, cy, w, barH + overlap, true);
+                    drawSprite(cut, shape[3], selection, x, cy, w, barH + overlap, true);
+                }
+                if (canvas.pass() == Pass.SHADOW) {
+                    cy += barH + EditorLayout.bodyHeight(block.branch(branch));
+                    continue;
                 }
                 List<List<ExternalSetting<?>>> barLines = block.externalLines(branch);
                 if (barLines.isEmpty()) {
@@ -376,7 +446,10 @@ public final class BlockPainter {
                 cy += barH + EditorLayout.bodyHeight(block.branch(branch));
             }
         } else {
-            drawSprite(canvas, skin, selection, x, y, w, h + EditorLayout.OVERLAP, true);
+            drawSprite(cut, skin, selection, x, y, w, h + EditorLayout.OVERLAP, true);
+        }
+        if (canvas.pass() == Pass.SHADOW) {
+            return;
         }
         if (EditorLayout.titleless(block)) {
             return; // its first output's bar is its top row
@@ -415,14 +488,93 @@ public final class BlockPainter {
                                      int textX, int column, int top, int color, boolean shadow) {
         int nextY = top;
         for (List<ExternalSetting<?>> line : lines) {
-            int lineY = nextY;
+            canvas.text(EditorLayout.lineLabel(line), textX, nextY + EditorLayout.labelTop(block, line), color, shadow);
             nextY += EditorLayout.lineHeight(block, line);
-            canvas.text(EditorLayout.lineLabel(line), textX, lineY + EditorLayout.labelTop(block, line), color, shadow);
+        }
+        forEachLineHole(block, lines, column, top, (setting, holeX, holeY, w) ->
+                drawFilledHole(canvas, block, setting, holeX, holeY, w));
+    }
+
+    private interface HoleSink {
+        void accept(ExternalSetting<?> setting, int x, int y, int w);
+    }
+
+    private static void forEachLineHole(Program block, List<List<ExternalSetting<?>>> lines, int column, int top, HoleSink sink) {
+        int lineY = top;
+        for (List<ExternalSetting<?>> line : lines) {
             int holeX = column;
             for (ExternalSetting<?> setting : line) {
                 int w = EditorLayout.slotWidth(block, setting);
-                drawFilledHole(canvas, block, setting, holeX, lineY + EditorLayout.holeTop(block, line, setting), w);
+                sink.accept(setting, holeX, lineY + EditorLayout.holeTop(block, line, setting), w);
                 holeX += w + EditorLayout.SLOT_GAP;
+            }
+            lineY += EditorLayout.lineHeight(block, line);
+        }
+    }
+
+    // The see-through parts of the block at (x, y): its holes, and those of the value blocks in them.
+    private static List<Cutout> cutouts(Program block, int x, int y) {
+        if (palette) {
+            return List.of();
+        }
+        List<Cutout> out = new ArrayList<>();
+        addCutouts(out, block, x, y);
+        return out;
+    }
+
+    private static void addCutouts(List<Cutout> out, Program block, int x, int y) {
+        HoleSink sink = (setting, holeX, holeY, w) -> {
+            addHole(out, holeShape(EditorLayout.holeType(block, setting)), holeX, holeY, w,
+                    EditorLayout.holeHeight(block, setting));
+            ValueBlock<?> value = block.input(setting.key());
+            if (value != null) {
+                addCutouts(out, value, holeX, holeY + 1);
+            }
+        };
+        if (block instanceof NotValue not) {
+            ValueBlock<?> child = not.input(NotValue.INPUT.key());
+            if (child != null) {
+                addCutouts(out, child, x + EditorLayout.notChildX(not), y);
+            }
+            return;
+        }
+        if (block instanceof InlineValue<?> calc && EditorLayout.hasInlineHoles(calc)) {
+            List<ExternalSetting<?>> holes = calc.holes();
+            for (int i = 0; i < holes.size(); i++) {
+                ExternalSetting<?> setting = holes.get(i);
+                if (!EditorLayout.isTextSlot(calc, setting)) {
+                    sink.accept(setting, x + EditorLayout.calcHoleX(calc, i), y + EditorLayout.calcHoleY(calc, setting),
+                            EditorLayout.slotWidth(calc, setting));
+                }
+            }
+            return;
+        }
+        if (block instanceof ValueBlock<?>) {
+            return;
+        }
+        int cy = y + EditorLayout.headerHeight(block);
+        for (int branch = 0; branch < block.branchCount(); branch++) {
+            cy += EditorLayout.answerTop(branch);
+            forEachLineHole(block, block.externalLines(branch), x + EditorLayout.barHoleColumn(block, branch),
+                    EditorLayout.barLinesTop(block, branch, y, cy), sink);
+            cy += EditorLayout.barHeight(block, branch) + EditorLayout.bodyHeight(block.branch(branch));
+        }
+        forEachLineHole(block, block.externalLines(), x + EditorLayout.holeColumn(block), y + EditorLayout.linesTop(), sink);
+    }
+
+    // The inside of a hole w by h at (x, y), as rectangles.
+    private static void addHole(List<Cutout> out, HoleShape shape, int x, int y, int w, int h) {
+        int stretch = w - shape.texW();
+        int[][] rows = holeRows(shape, h);
+        for (int[] run : holeInside(shape.inside())) {
+            for (int[] part : rows) {
+                if (run[1] < part[1] || run[1] >= part[1] + part[2]) {
+                    continue;
+                }
+                boolean copied = part[2] == part[3];
+                int first = y + part[0] + (copied ? run[1] - part[1] : 0);
+                int count = copied ? 1 : part[3];
+                out.add(new Cutout(x + run[0], first, x + run[0] + run[2] + stretch, first + count));
             }
         }
     }
@@ -437,47 +589,21 @@ public final class BlockPainter {
         }
     }
 
-    // A hole w wide for values of type: see-through (the canvas pattern inside), the outline around. highlighted = a
-    // value block is about to drop in. The canvas pattern is drawn in canvas units, so x and y must be canvas coordinates.
-    // wrong: a dragged value block that doesn't fit is near (red outline).
+    // A hole w wide for values of type: its shading and outline (the block is cut out inside it, see cutouts).
+    // highlighted = a value block is about to drop in. wrong: a dragged value block that doesn't fit is near (red outline).
     static void drawHole(Canvas canvas, Program owner, ValueType<?> type, int x, int y, int w, int h, boolean highlighted,
                          boolean wrong) {
         HoleShape shape = holeShape(type);
-        int texW = shape.texW();
-        int stretch = w - texW;
+        int stretch = w - shape.texW();
         int[][] rows = holeRows(shape, h);
-        ImGuiSprite bgSprite = ImGuiSprite.ofTexture(NpcImGui.TEX_BACKGROUND);
-        ImGuiTexture bgTex = ImGuiTextures.of(NpcImGui.TEX_BACKGROUND);
-        int tw = Math.max(1, bgSprite.spriteWidth());
-        int th = Math.max(1, bgSprite.spriteHeight());
-        for (int[] run : holeInside(shape.inside())) {
-            int px0 = x + run[0];
-            int end = px0 + run[2] + stretch;
-            for (int[] part : rows) {
-                if (run[1] < part[1] || run[1] >= part[1] + part[2]) {
-                    continue;
-                }
-                int first = part[0] + (part[2] == part[3] ? run[1] - part[1] : 0);
-                int count = part[2] == part[3] ? 1 : part[3];
-                for (int row = first; row < first + count; row++) {
-                    int py = y + row;
-                    if (palette) {
-                        canvas.fill(px0, py, end, py + 1, PALETTE_HOLE_COLOR); // no canvas behind the palette
-                        continue;
-                    }
-                    int v = Math.floorMod(py + patternY, th);
-                    int px = px0;
-                    while (px < end) {
-                        int u = Math.floorMod(px + patternX, tw);
-                        int len = Math.min(end - px, tw - u);
-                        canvas.blitSub(bgTex, tw, th, px, py, len, 1, u, v, len, 1, 0xFFFFFFFF);
-                        px += len;
-                    }
-                }
+        if (palette) {
+            // no canvas behind the palette, and no cast shadow
+            List<Cutout> inside = new ArrayList<>();
+            addHole(inside, shape, x, y, w, h);
+            for (Cutout part : inside) {
+                canvas.fill(part.x0(), part.y0(), part.x1(), part.y1(), PALETTE_HOLE_COLOR);
             }
-        }
-        if (!palette) {
-            // no cast shadow in the palette's holes
+        } else {
             drawHoleShadow(canvas, shape, x, y, w, h, rows, stretch);
         }
         int[] shading = shading(skin(owner.kind()));
@@ -577,17 +703,15 @@ public final class BlockPainter {
     private static final int FALLBACK_TEXTURE_SIZE = 16;
 
     // Reads nine-slice borders and bottom padding from a texture's .mcmeta (for drawBarBottom and tall value blocks).
-    private static SliceMeta sliceMeta(ResourceLocation tex) {
+    static SliceMeta sliceMeta(ResourceLocation tex) {
         return SLICE_META.computeIfAbsent(tex, id -> readSliceMeta(Minecraft.getInstance().getResourceManager(), id));
     }
 
     static SliceMeta readSliceMeta(ResourceManager resources, ResourceLocation id) {
         int width = 0;
         int height = 0;
-        int left = 0;
-        int right = 0;
-        int bottom = 0;
-        int padBottom = 0;
+        int[] border = new int[4];
+        int[] padding = new int[4];
         ResourceLocation metaId = id.withPath(id.getPath() + ".mcmeta");
         Optional<Resource> res = resources.getResource(metaId);
         if (res.isPresent()) {
@@ -605,30 +729,14 @@ public final class BlockPainter {
                             height = scaling.get("height").getAsInt();
                         }
                         if (scaling.has("border")) {
-                            JsonElement border = scaling.get("border");
-                            if (border.isJsonPrimitive()) {
-                                int b = border.getAsInt();
-                                left = b;
-                                right = b;
-                                bottom = b;
-                            } else if (border.isJsonObject()) {
-                                JsonObject bo = border.getAsJsonObject();
-                                if (bo.has("left")) left = bo.get("left").getAsInt();
-                                if (bo.has("right")) right = bo.get("right").getAsInt();
-                                if (bo.has("bottom")) bottom = bo.get("bottom").getAsInt();
-                            }
+                            border = sides(scaling.get("border"));
                         }
                     }
                 }
                 if (root.has("mod_assembler") && root.get("mod_assembler").isJsonObject()) {
                     JsonObject ma = root.getAsJsonObject("mod_assembler");
                     if (ma.has("padding")) {
-                        JsonElement pad = ma.get("padding");
-                        if (pad.isJsonPrimitive()) {
-                            padBottom = pad.getAsInt();
-                        } else if (pad.isJsonObject() && pad.getAsJsonObject().has("bottom")) {
-                            padBottom = pad.getAsJsonObject().get("bottom").getAsInt();
-                        }
+                        padding = sides(ma.get("padding"));
                     }
                 }
             } catch (IOException | RuntimeException e) {
@@ -640,7 +748,25 @@ public final class BlockPainter {
             if (width <= 0) width = size[0];
             if (height <= 0) height = size[1];
         }
-        return new SliceMeta(Math.max(1, width), Math.max(1, height), left, right, bottom, padBottom);
+        return new SliceMeta(Math.max(1, width), Math.max(1, height), border[0], border[1], border[2], border[3],
+                padding[0], padding[1], padding[2], padding[3]);
+    }
+
+    // {left, top, right, bottom} from a number for all sides or an object with a number per side.
+    private static int[] sides(JsonElement element) {
+        if (element.isJsonPrimitive()) {
+            int all = element.getAsInt();
+            return new int[]{all, all, all, all};
+        }
+        JsonObject object = element.getAsJsonObject();
+        int[] out = new int[4];
+        String[] names = {"left", "top", "right", "bottom"};
+        for (int i = 0; i < out.length; i++) {
+            if (object.has(names[i])) {
+                out[i] = object.get(names[i]).getAsInt();
+            }
+        }
+        return out;
     }
 
     private static int[] readTextureSize(ResourceManager resources, ResourceLocation texture) {
@@ -772,7 +898,10 @@ public final class BlockPainter {
         int w = value instanceof NotValue not ? EditorLayout.notOwnWidth(not) : EditorLayout.valueWidth(value);
         int h = EditorLayout.valueHeight(value);
         ResourceLocation baseSkin = valueSkin(value);
-        drawValueSkin(canvas, baseSkin, selection, x, y, w, h, shadow);
+        drawValueSkin(canvas.withCutouts(cutouts(value, x, y)), baseSkin, selection, x, y, w, h, shadow);
+        if (canvas.pass() == Pass.SHADOW) {
+            return;
+        }
         if (value instanceof NotValue not) {
             // "not", then the Logic block snapped on its right (no hole)
             BlockEditor<Program> editor = BlockEditors.of(value);
@@ -857,7 +986,7 @@ public final class BlockPainter {
         int right = slice.right;
         int[][] rows = rows(texH, 2, plainBottom, h);
         ImGuiTexture tex = ImGuiTextures.of(look(baseTex, selection));
-        if (shadow) {
+        if (shadow && canvas.pass() != Pass.BODY) {
             Theme theme = Theme.get();
             int offset = theme.uiShadowOffset;
             int shadowAlpha = theme.uiShadow >>> 24 & 0xFF;
@@ -865,7 +994,9 @@ public final class BlockPainter {
                 blitValueRows(canvas, tex, texW, texH, x + offset, y + offset, w, left, right, rows, NpcImGui.colorU32(theme.uiShadow));
             }
         }
-        blitValueRows(canvas, tex, texW, texH, x, y, w, left, right, rows, 0xFFFFFFFF);
+        if (canvas.pass() != Pass.SHADOW) {
+            blitValueRows(canvas, tex, texW, texH, x, y, w, left, right, rows, 0xFFFFFFFF);
+        }
     }
 
     private static void blitValueRows(Canvas canvas, ImGuiTexture tex, int texW, int texH,

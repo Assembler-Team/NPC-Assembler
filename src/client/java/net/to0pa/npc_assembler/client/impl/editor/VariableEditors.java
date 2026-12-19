@@ -59,8 +59,13 @@ final class VariableEditors {
         ResourceLocation found = fallback;
         ResourceLocation typeId = ResourceLocation.tryParse(type.name());
         if (typeId != null && !typeId.getNamespace().equals("minecraft")) {
+            //? if >=1.21 {
             ResourceLocation candidate = ResourceLocation.fromNamespaceAndPath(typeId.getNamespace(),
                     "textures/gui/editor/block_get_" + (global ? "global_" : "") + "variable_" + typeId.getPath() + ".png");
+            //?} else {
+            /*ResourceLocation candidate = new ResourceLocation(typeId.getNamespace(),
+                    "textures/gui/editor/block_get_" + (global ? "global_" : "") + "variable_" + typeId.getPath() + ".png");
+             *///?}
             if (Minecraft.getInstance().getResourceManager().getResource(candidate).isPresent()) {
                 found = candidate;
             }

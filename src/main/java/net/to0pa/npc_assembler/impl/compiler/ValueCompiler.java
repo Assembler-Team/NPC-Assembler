@@ -52,7 +52,7 @@ final class ValueCompiler {
         return !(value instanceof NumberValue || value instanceof BooleanValue || value instanceof TextValue
                 || value instanceof ItemValue || value instanceof BlockValue
                 || value instanceof RandomValue || value instanceof CalculationValue || value instanceof CompareValue
-                || value instanceof NotValue || value instanceof IsEmptyValue || value instanceof MergeTextValue
+                || value instanceof NotValue || value instanceof LogicGateValue || value instanceof IsEmptyValue || value instanceof MergeTextValue
                 || value instanceof CompareTextValue || value instanceof CompareSlotValue
                 || value instanceof ConvertTextValue);
     }
@@ -90,6 +90,11 @@ final class ValueCompiler {
             return Expr.staticBoolean(operand)
                     .map(constant -> Expr.constant(!constant))
                     .orElseGet(() -> Expr.unary(Op.NOT, operand));
+        }
+        if (block instanceof LogicGateValue gate) {
+            return Expr.logicGate(gate.and,
+                    setting(gate, LogicGateValue.FIRST, position, Expr.constant(false)),
+                    setting(gate, LogicGateValue.SECOND, position, Expr.constant(false)));
         }
         if (block instanceof IsEmptyValue empty) {
             return isEmpty(empty, position);

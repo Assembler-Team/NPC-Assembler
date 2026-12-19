@@ -142,6 +142,53 @@ class ProgramCompilerTest {
     }
 
     @Test
+    void andOrBlocks() {
+        boolean[] flags = {false, true};
+        for (boolean first : flags) {
+            for (boolean second : flags) {
+                assertEquals(first && second, runsYes(gate(LogicGateValue.and(null), new BooleanValue(null, first), new BooleanValue(null, second))));
+                assertEquals(first || second, runsYes(gate(LogicGateValue.or(null), new BooleanValue(null, first), new BooleanValue(null, second))));
+            }
+        }
+        // values only known when the program runs: an unset variable is empty (false), not of it is true
+        for (boolean second : flags) {
+            assertEquals(second, runsYes(gate(LogicGateValue.and(null), notUnset(), new BooleanValue(null, second))));
+            assertEquals(true, runsYes(gate(LogicGateValue.or(null), notUnset(), new BooleanValue(null, second))));
+            assertEquals(false, runsYes(gate(LogicGateValue.and(null), unset(), new BooleanValue(null, second))));
+            assertEquals(second, runsYes(gate(LogicGateValue.or(null), unset(), new BooleanValue(null, second))));
+            assertEquals(second, runsYes(gate(LogicGateValue.and(null), new BooleanValue(null, true), gate(LogicGateValue.or(null), unset(), new BooleanValue(null, second)))));
+        }
+        // empty holes count as false
+        assertEquals(false, runsYes(LogicGateValue.and(null)));
+        assertEquals(false, runsYes(LogicGateValue.or(null)));
+        assertEquals(true, runsYes((ValueBlock<?>) fill(LogicGateValue.or(null), LogicGateValue.SECOND, new BooleanValue(null, true))));
+    }
+
+    private static LogicGateValue gate(LogicGateValue gate, ValueBlock<?> first, ValueBlock<?> second) {
+        fill(gate, LogicGateValue.FIRST, first);
+        fill(gate, LogicGateValue.SECOND, second);
+        return gate;
+    }
+
+    private static GetVariable unset() {
+        return new GetVariable(null, "unset", ValueType.BOOLEAN);
+    }
+
+    private static NotValue notUnset() {
+        NotValue not = new NotValue(null);
+        fill(not, NotValue.INPUT, unset());
+        return not;
+    }
+
+    private static boolean runsYes(ValueBlock<?> condition) {
+        IfCondition check = new IfCondition(null, 1);
+        fill(check, IfCondition.condition(0), condition);
+        check.branches.get(0).add(say("yes"));
+        check.branches.get(1).add(say("no"));
+        return new FakeSession().start(program(check)).log.get(0).equals("dialog yes");
+    }
+
+    @Test
     void textValuesFillAPage() {
         MergeTextValue merged = new MergeTextValue(null);
         fill(merged, MergeTextValue.FIRST, new TextValue(null, "Hi "));

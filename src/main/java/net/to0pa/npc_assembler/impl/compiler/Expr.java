@@ -418,6 +418,37 @@ interface Expr {
     }
 
     /**
+     * {@code first and second} ({@code and}) or {@code first or second}, both Logic values. {@code second} is only
+     * computed when {@code first} does not decide the result.
+     */
+    static Expr logicGate(boolean and, Expr first, Expr second) {
+        Optional<Boolean> leftStatic = staticBoolean(first);
+        if (leftStatic.isPresent()) {
+            // and: false decides, true leaves the second; or: true decides, false leaves the second
+            return leftStatic.get() == and ? second : constant(!and);
+        }
+        Optional<Boolean> rightStatic = staticBoolean(second);
+        if (rightStatic.isPresent() && rightStatic.get() != and) {
+            // and false / or true: the first is still computed (it may call the game) but does not matter
+            return (code, register) -> {
+                first.into(code, register);
+                code.load(register, !and);
+            };
+        }
+        return (code, register) -> {
+            first.into(code, register);
+            Code.Label done = code.label();
+            if (and) {
+                code.jumpUnless(register, done);
+            } else {
+                code.jumpIf(register, done);
+            }
+            second.into(code, register);
+            code.bind(done);
+        };
+    }
+
+    /**
      * Compares two numbers with tolerance {@link #EPSILON} inside the VM.
      */
     static Expr compareNumbers(CompareValue.Comparison comparison, Expr first, Expr second) {

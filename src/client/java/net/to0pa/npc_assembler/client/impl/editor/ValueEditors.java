@@ -12,6 +12,7 @@ import net.to0pa.npc_assembler.client.api.BlockPanel;
 import net.to0pa.npc_assembler.impl.block.BlockKinds;
 import net.to0pa.npc_assembler.impl.block.BlockValue;
 import net.to0pa.npc_assembler.impl.block.IsEmptyValue;
+import net.to0pa.npc_assembler.impl.block.LogicGateValue;
 import net.to0pa.npc_assembler.impl.block.ItemValue;
 import net.to0pa.npc_assembler.impl.block.MergeTextValue;
 import net.to0pa.npc_assembler.impl.block.NumberValue;
@@ -274,6 +275,20 @@ final class ValueEditors {
                 panel.label(Component.translatable("npc_assembler.editor.not_help"));
             }
         });
+        // "And" / "Or": [logic] and|or [logic]. Skin: copies of the Logic value's blue texture.
+        BlockEditor<LogicGateValue> gateEditor = new BlockEditor<>() {
+            @Override
+            public String summary(LogicGateValue block, NpcProgram program) {
+                return ""; // its holes and word are drawn inside it
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, LogicGateValue block) {
+                panel.label(Component.translatable(block.and ? "npc_assembler.editor.and_help" : "npc_assembler.editor.or_help"));
+            }
+        };
+        BlockEditors.register(BlockKinds.AND_VALUE, gateEditor);
+        BlockEditors.register(BlockKinds.OR_VALUE, gateEditor);
         BlockEditors.register(BlockKinds.IS_EMPTY_VALUE, new BlockEditor<IsEmptyValue>() {
             @Override
             public String summary(IsEmptyValue block, NpcProgram program) {

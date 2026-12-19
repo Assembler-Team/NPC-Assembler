@@ -19,6 +19,7 @@ import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
 import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
+import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiHoveredFlags;
 import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
@@ -46,6 +47,7 @@ import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
+import net.to0pa.npc_assembler.client.api.EditorSidePanels;
 import net.to0pa.npc_assembler.client.impl.ClientPacketDistributor;
 import net.to0pa.npc_assembler.client.impl.KeyIcons;
 import net.to0pa.npc_assembler.client.impl.dialog.DialogHud;
@@ -719,6 +721,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         NpcImGui.drawShadow(bg, ImGuiSprite.ofTexture(NpcImGui.TEX_TOP_BAR),
                 0.0F, Math.round(-hidden * TOP_H) * unit, width * unit, TOP_H * unit);
         Component paletteTooltip = drawPalette(bg, unit, theme, mouseX, mouseY, paletteSlide, active);
+        renderSidePanels(unit, paletteSlide + categoryShift() + PALETTE_STRIP_W, active);
         if (paletteTooltip != null) {
             canvasTooltip = paletteTooltip;
         }
@@ -1121,7 +1124,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 .draw(dl, (left + PALETTE_MARGIN) * unit, (TOP_H + 5) * unit);
 
         int listTop = TOP_H + PALETTE_LIST_TOP_OFFSET;
-        int listBottom = height - STATUS_H;
+        int listBottom = paletteListBottom();
         List<PaletteSection> sections = paletteSections();
         int content = paletteHeight(sections);
         clampPaletteScroll(content);
@@ -1619,6 +1622,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (inspector != null && inspector.contains(mouseX, mouseY)) {
             return true; // handled by Inspector ImGui window
         }
+        if (isOverSidePanels(mouseX, mouseY)) {
+            return true; // handled by the side panels' ImGui windows
+        }
         RichTextInput.clearFocus();
 
         pressX = mouseX;
@@ -1842,6 +1848,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (categoryShift() > 0 && mouseX < categoryShift() + PALETTE_W) {
             return true;
         }
+        if (isOverSidePanels(mouseX, mouseY)) {
+            return false; // scrolled by ImGui inside the panel
+        }
         if (mouseX < PALETTE_W && mouseY >= TOP_H && mouseY < height - STATUS_H) {
             paletteScrollAnim.setTarget((float) (paletteScrollAnim.target() - delta * 20.0));
             clampPaletteScroll();
@@ -1911,6 +1920,10 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             if (inspector != null) {
                 closeInspector();
                 RichTextInput.clearFocus();
+                return true;
+            }
+            if (RichTextInput.anyFocused()) {
+                RichTextInput.clearFocus(); // leaves a side panel's text field first
                 return true;
             }
             requestClose();
@@ -2149,7 +2162,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     private Optional<String> paletteTitleAt(double mouseX, double mouseY) {
         mouseX -= PALETTE_STRIP_W;
-        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= height - STATUS_H
+        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= paletteListBottom()
                 || mouseX < 4 || mouseX >= PALETTE_CONTENT_W - 4) {
             return Optional.empty();
         }
@@ -2358,7 +2371,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private void clampPaletteScroll(int content) {
-        int shown = height - STATUS_H - TOP_H - PALETTE_LIST_TOP_OFFSET;
+        int shown = paletteListBottom() - TOP_H - PALETTE_LIST_TOP_OFFSET;
         int max = Math.max(0, content - shown);
         float clampedTarget = Mth.clamp(paletteScrollAnim.target(), 0.0F, max);
         paletteScrollAnim.setTarget(clampedTarget);
@@ -2372,7 +2385,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     private Optional<PaletteHit> paletteAt(double mouseX, double mouseY) {
         mouseX -= PALETTE_STRIP_W;
-        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= height - STATUS_H) {
+        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= paletteListBottom()) {
             return Optional.empty();
         }
         int y = TOP_H + PALETTE_CONTENT_TOP_OFFSET - paletteScroll;
@@ -3238,6 +3251,75 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 Component.translatable("npc_assembler.editor.replace_warning"), false, "", 0,
                 Component.translatable("npc_assembler.editor.replace"), true, replace,
                 Component.translatable("npc_assembler.editor.cancel")));
+    }
+
+    // ---- Side panels (EditorSidePanels) ----
+
+    private int sidePanelsHeight() {
+        int total = 0;
+        for (EditorSidePanels.Panel panel : EditorSidePanels.all()) {
+            total += Math.max(0, panel.height(this, height));
+        }
+        // the list keeps some room
+        return Math.min(total, Math.max(0, height - STATUS_H - TOP_H - PALETTE_LIST_TOP_OFFSET - 40));
+    }
+
+    private int paletteListBottom() {
+        return height - STATUS_H - sidePanelsHeight();
+    }
+
+    private boolean isOverSidePanels(double mouseX, double mouseY) {
+        int panels = sidePanelsHeight();
+        return panels > 0 && categoryShift() <= 0 && mouseX >= PALETTE_STRIP_W && mouseX < PALETTE_W
+                && mouseY >= height - STATUS_H - panels && mouseY < height - STATUS_H;
+    }
+
+    private void renderSidePanels(float unit, int left, boolean active) {
+        int room = sidePanelsHeight();
+        if (room <= 0) {
+            return;
+        }
+        int y = height - STATUS_H - room;
+        List<EditorSidePanels.Panel> panels = EditorSidePanels.all();
+        for (int i = 0; i < panels.size(); i++) {
+            EditorSidePanels.Panel panel = panels.get(i);
+            int h = Math.min(Math.max(0, panel.height(this, height)), height - STATUS_H - y);
+            if (h <= 0) {
+                continue;
+            }
+            ImGui.setNextWindowPos(left * unit, y * unit, ImGuiCond.Always);
+            ImGui.setNextWindowSize(PALETTE_CONTENT_W * unit, h * unit, ImGuiCond.Always);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0.0F, 0.0F);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowBorderSize, 0.0F);
+            int flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove
+                    | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoScrollWithMouse;
+            if (ImGui.begin("##editor_side_panel_" + i, flags)) {
+                panel.render(this, left, y, PALETTE_CONTENT_W, h, active);
+            }
+            ImGui.end();
+            ImGui.popStyleVar(2);
+            y += h;
+        }
+    }
+
+    /**
+     * Replaces the whole program being edited (blocks, loose stacks and the NPC's settings) with {@code loaded},
+     * as one step that Ctrl+Z undoes. Used by addons that write programs (for example an AI assistant).
+     */
+    public void replaceProgram(NpcProgram loaded, Component status) {
+        NpcProgram copy = loaded.copy();
+        pushUndo();
+        program.script = copy.script;
+        program.loose = copy.loose;
+        program.baseX = copy.baseX;
+        program.baseY = copy.baseY;
+        program.info = copy.info;
+        variableLocks = null;
+        closeInspector();
+        markDirty();
+        layout = EditorLayout.of(program);
+        pruneMulti();
+        setStatus(status);
     }
 
     private void loadTemplate(NpcTemplates.TemplateEntry template) {

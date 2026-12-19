@@ -9,6 +9,9 @@ import net.to0pa.npc_assembler.impl.util.Codecs;
 import net.to0pa.npc_assembler.impl.util.ValueCodecs;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.util.Map;
+import java.util.TreeMap;
+
 @ApiStatus.Internal
 public final class NpcInfo {
     public String name = "NPC";
@@ -52,6 +55,28 @@ public final class NpcInfo {
     public boolean hasMannequin;
     public String mannequinSkin = "";
     public MannequinPose mannequinPose = MannequinPose.STANDING;
+    // Settings that addons keep on the NPC (for example its AI personality), by namespaced key like "mymod:thing".
+    // Saved with the NPC, copied with it, and part of undo, like the built-in settings. Empty values are not kept.
+    public final Map<String, String> addonSettings = new TreeMap<>();
+    private static final Codec<Map<String, String>> ADDON_SETTINGS_CODEC = Codec.unboundedMap(Codec.STRING, Codec.STRING);
+
+    /**
+     * An addon's setting on this NPC, or {@code fallback} when it has none.
+     */
+    public String addonSetting(String key, String fallback) {
+        return addonSettings.getOrDefault(key, fallback);
+    }
+
+    /**
+     * Sets an addon's setting on this NPC; an empty value removes it.
+     */
+    public void setAddonSetting(String key, String value) {
+        if (value == null || value.isEmpty()) {
+            addonSettings.remove(key);
+        } else {
+            addonSettings.put(key, value);
+        }
+    }
 
     public void setHome(int x, int y, int z) {
         hasHome = true;
@@ -144,6 +169,9 @@ public final class NpcInfo {
             mannequin.putString("skin", mannequinSkin);
             mannequin.store("pose", MannequinPose.CODEC, mannequinPose);
         }
+        if (!addonSettings.isEmpty()) {
+            output.store("addons", ADDON_SETTINGS_CODEC, addonSettings);
+        }
     }
 
     public static NpcInfo read(ValueInput input) {
@@ -188,6 +216,7 @@ public final class NpcInfo {
             info.mannequinSkin = mannequin.getStringOr("skin", info.mannequinSkin);
             info.mannequinPose = mannequin.read("pose", MannequinPose.CODEC).orElse(MannequinPose.STANDING);
         });
+        input.read("addons", ADDON_SETTINGS_CODEC).ifPresent(info.addonSettings::putAll);
         return info;
     }
 

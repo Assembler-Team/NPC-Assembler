@@ -44,6 +44,7 @@ import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
+import net.to0pa.npc_assembler.client.api.BaseMenuPages;
 import net.to0pa.npc_assembler.client.api.BlockPanel;
 import net.to0pa.npc_assembler.client.impl.ClientParticles;
 import net.to0pa.npc_assembler.client.impl.SoundPackAudio;
@@ -107,8 +108,10 @@ public final class Inspector implements BlockPanel {
     // whether the body scrolled in the last frame
     private boolean scrolling;
     private int measurePasses;
-    private enum BaseMenu {MAIN, CHAT, ENTITY}
+    private enum BaseMenu {MAIN, CHAT, ENTITY, ADDON}
     private BaseMenu baseMenu = BaseMenu.MAIN;
+    // the addon page shown while baseMenu is ADDON (BaseMenuPages)
+    private BaseMenuPages.@Nullable Page addonPage;
 
     private enum Motion {STILL, OPENING, CLOSING, SHRINKING}
     private Motion motion = Motion.STILL;
@@ -409,6 +412,7 @@ public final class Inspector implements BlockPanel {
 
     private String baseTitleKey() {
         return switch (baseMenu) {
+            case ADDON -> addonPage != null ? addonPage.titleKey() : "npc_assembler.editor.base";
             case CHAT -> "npc_assembler.editor.chat_settings";
             case ENTITY -> "npc_assembler.editor.entity_settings";
             case MAIN -> narrator() ? "npc_assembler.editor.base_narrator" : "npc_assembler.editor.base";
@@ -419,6 +423,11 @@ public final class Inspector implements BlockPanel {
         switch (baseMenu) {
             case CHAT -> buildChatSettings(info);
             case ENTITY -> buildEntitySettings(info);
+            case ADDON -> {
+                if (addonPage != null) {
+                    addonPage.build().accept(this, info);
+                }
+            }
             case MAIN -> buildBaseMenu();
         }
     }
@@ -426,11 +435,25 @@ public final class Inspector implements BlockPanel {
     private void buildBaseMenu() {
         menuButton(NpcImGui.TEX_MENU_CHAT, "npc_assembler.editor.chat_settings_open",
                 narrator() ? "npc_assembler.editor.chat_settings_hint_narrator" : "npc_assembler.editor.chat_settings_hint", BaseMenu.CHAT);
+        if (!narrator()) {
+            menuButton(NpcImGui.TEX_MENU_ENTITY, "npc_assembler.editor.entity_settings_open",
+                    "npc_assembler.editor.entity_settings_hint", BaseMenu.ENTITY);
+        }
+        // pages added by addons (BaseMenuPages)
+        List<BaseMenuPages.Page> pages = BaseMenuPages.all();
+        for (int i = 0; i < pages.size(); i++) {
+            BaseMenuPages.Page page = pages.get(i);
+            if (narrator() && !page.narrators()) {
+                continue;
+            }
+            if (menuButton(page.icon(), page.buttonKey(), page.hintKey(), "addon_" + i)) {
+                addonPage = page;
+                showBaseMenu(BaseMenu.ADDON);
+            }
+        }
         if (narrator()) {
             return;
         }
-        menuButton(NpcImGui.TEX_MENU_ENTITY, "npc_assembler.editor.entity_settings_open",
-                "npc_assembler.editor.entity_settings_hint", BaseMenu.ENTITY);
 
         if (category("npc_assembler.editor.category.remove")) {
             Component label = removeArmed
@@ -447,18 +470,25 @@ public final class Inspector implements BlockPanel {
     }
 
     private void menuButton(ResourceLocation iconTex, String key, String hintKey, BaseMenu menu) {
+        if (menuButton(iconTex, key, hintKey, menu.name())) {
+            showBaseMenu(menu);
+        }
+    }
+
+    // a big button with an icon and a hint line under it; true when clicked
+    private boolean menuButton(ResourceLocation iconTex, String key, String hintKey, String id) {
         float unit = ImGuiScaling.guiPixel();
         float x0 = ImGui.getCursorScreenPosX();
         float y0 = ImGui.getCursorScreenPosY();
-        float w = ImGui.getContentRegionAvailX();
+        // never a width of 0 or less (first frame of an auto-resizing window)
+        float w = Math.max(unit, ImGui.getContentRegionAvailX());
         float h = MENU_BUTTON_H * unit;
-        if (ImGuiButton.of(Component.translatable(key)).withSize(w, h).withId("menu_" + menu.name()).submit()) {
-            showBaseMenu(menu);
-        }
+        boolean clicked = ImGuiButton.of(Component.translatable(key)).withSize(w, h).withId("menu_" + id).submit();
         float inset = (h - 16.0F * unit) * 0.5F;
         ImGuiTextures.of(iconTex).draw(ImGui.getWindowDrawList(), x0 + inset, y0 + inset, 16.0F * unit, 16.0F * unit);
         label(Component.translatable(hintKey));
         space(4);
+        return clicked;
     }
 
     private void showBaseMenu(BaseMenu menu) {

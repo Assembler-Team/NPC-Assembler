@@ -39,6 +39,8 @@ public final class BlockKinds {
     public static final BlockKind IF_CONDITION = builtin("if_condition", IfCondition::read, IfCondition::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind BOOLEAN_VALUE = builtin("boolean_value", BooleanValue::read, BooleanValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind NOT_VALUE = builtin("not_value", NotValue::read, NotValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
+    public static final BlockKind AND_VALUE = builtin("and_value", LogicGateValue::readAnd, LogicGateValue::createAnd, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
+    public static final BlockKind OR_VALUE = builtin("or_value", LogicGateValue::readOr, LogicGateValue::createOr, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind IS_EMPTY_VALUE = builtin("is_empty_value", IsEmptyValue::read, IsEmptyValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.LOGIC));
     public static final BlockKind SET_VARIABLE = builtin("set_variable", SetVariable::read, SetVariable::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
     public static final BlockKind GET_VARIABLE = builtin("get_variable", GetVariable::read, GetVariable::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));

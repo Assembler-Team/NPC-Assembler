@@ -133,7 +133,7 @@ public final class SoundPickerScreen extends ImGuiScreen {
             count.submit();
 
             ImGui.setNextItemWidth(listW);
-            if (ImGuiWidgets.textField("sound_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
+            if (TextFields.field("sound_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
                 refresh();
                 scroll.reset();
             }

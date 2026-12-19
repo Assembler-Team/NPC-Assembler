@@ -132,7 +132,7 @@ public final class ParticlePickerScreen extends ImGuiScreen {
             count.submit();
 
             ImGui.setNextItemWidth(gridW);
-            if (ImGuiWidgets.textField("particle_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
+            if (TextFields.field("particle_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
                 refresh();
                 scroll.reset();
             }

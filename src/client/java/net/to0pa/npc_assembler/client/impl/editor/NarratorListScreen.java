@@ -144,9 +144,8 @@ public final class NarratorListScreen extends ImGuiScreen {
         float closeW = ICON * unit;
         float fieldW = Math.max(40.0F * unit, contentW - createW - closeW - 8.0F * unit);
         ImGui.setNextItemWidth(fieldW);
-        ImGuiWidgets.textField("narrator_new_id", Component.translatable("npc_assembler.narrators.id_hint").getString(), newId);
-        boolean enterCreate = ImGui.isItemFocused()
-                && (ImGui.isKeyPressed(ImGuiKey.Enter, false) || ImGui.isKeyPressed(ImGuiKey.KeypadEnter, false));
+        TextFields.field("narrator_new_id", Component.translatable("npc_assembler.narrators.id_hint").getString(), newId);
+        boolean enterCreate = TextFields.lastEnter();
         ImGui.sameLine();
         boolean valid = Narrators.validId(newId.get().trim());
         ImGui.beginDisabled(!valid);

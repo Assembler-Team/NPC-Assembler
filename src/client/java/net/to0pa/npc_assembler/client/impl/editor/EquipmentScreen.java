@@ -131,12 +131,11 @@ public final class EquipmentScreen extends ImGuiScreen implements NpcImGui.Backd
                 ImGui.setCursorPosX(labelStartX + LABEL_W * unit);
                 ImGui.setNextItemWidth(FIELD_W * unit);
                 int textColor = fieldColor(item);
-                ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(textColor));
-                if (ImGuiWidgets.textField("id", field) && interactive) {
+                TextFields.nextColor(textColor);
+                if (TextFields.field("id", field) && interactive) {
                     item.setId(field.get().trim());
                     parent.markEdited();
                 }
-                ImGui.popStyleColor();
                 ImGui.popID();
             }
             ImGui.endGroup();

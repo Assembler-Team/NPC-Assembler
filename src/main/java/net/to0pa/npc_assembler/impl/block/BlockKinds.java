@@ -53,7 +53,6 @@ public final class BlockKinds {
     public static final BlockKind CALCULATION_VALUE = builtin("calculation_value", CalculationValue::read, CalculationValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
     public static final BlockKind RANDOM_VALUE = builtin("random_value", RandomValue::read, RandomValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
     public static final BlockKind COMPARE_VALUE = builtin("compare_value", CompareValue::read, CompareValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
-    public static final BlockKind TIME_UNIT_VALUE = builtin("time_unit_value", TimeUnitValue::read, TimeUnitValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
     public static final BlockKind TEXT_VALUE = builtin("text_value", TextValue::read, TextValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.TEXT));
     public static final BlockKind MERGE_TEXT_VALUE = builtin("merge_text_value", MergeTextValue::read, MergeTextValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.TEXT));
     public static final BlockKind COMPARE_TEXT_VALUE = builtin("compare_text_value", CompareTextValue::read, CompareTextValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.TEXT));
@@ -71,7 +70,6 @@ public final class BlockKinds {
     static {
         // what a setting turned external starts with in its hole: a value block holding the setting's value
         ValueType.NUMBER.setValueBlock(NUMBER_VALUE, value -> new NumberValue(null, value));
-        Wait.UNIT_VALUE.setValueBlock(TIME_UNIT_VALUE, value -> new TimeUnitValue(null, value));
         ValueType.BOOLEAN.setValueBlock(BOOLEAN_VALUE, value -> new BooleanValue(null, value));
         ValueType.TEXT.setValueBlock(TEXT_VALUE, value -> new TextValue(null, value));
         BlockValue.TYPE.setValueBlock(BLOCK_VALUE, value -> new BlockValue(null, value.copy()));

@@ -2,7 +2,6 @@ package net.to0pa.npc_assembler.impl.compiler;
 
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.block.CompareValue;
-import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
 import com.macuguita.npcasm.Op;
@@ -283,9 +282,6 @@ interface Expr {
         }
         if (type == ValueType.ITEM) {
             return ItemHandle.KIND;
-        }
-        if (type == Wait.UNIT_VALUE) {
-            return "int";
         }
         if (type == ValueType.ENTITY) {
             return BuiltinHost.ENTITY;

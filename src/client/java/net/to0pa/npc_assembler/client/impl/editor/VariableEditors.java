@@ -14,10 +14,10 @@ import net.to0pa.npc_assembler.impl.block.BlockKinds;
 import net.to0pa.npc_assembler.impl.block.GetVariable;
 import net.to0pa.npc_assembler.impl.block.SetVariable;
 import net.to0pa.npc_assembler.impl.block.Variables;
-import net.to0pa.npc_assembler.impl.block.Wait;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,7 +25,7 @@ import java.util.Optional;
 // Editors of the variable blocks (see Variables for the type lock).
 // Skins: block_set_variable.png = orange action block; block_get_variable*.png = orange value block whose left strip
 // has the color of the type the variable is locked to: no suffix Number, _logic (pointy), _text, _item, _block,
-// _time_unit, _any (grey, not locked yet).
+// _any (grey, not locked yet).
 @ApiStatus.Internal
 final class VariableEditors {
     private static final int NAME_SHOWN = 18;
@@ -36,17 +36,38 @@ final class VariableEditors {
             ValueType.BOOLEAN, getTex("variable_logic"),
             ValueType.TEXT, getTex("variable_text"),
             ValueType.ITEM, getTex("variable_item"),
-            ValueType.BLOCK, getTex("variable_block"),
-            Wait.UNIT_VALUE, getTex("variable_time_unit"));
+            ValueType.BLOCK, getTex("variable_block"));
     private static final Map<ValueType<?>, ResourceLocation> GLOBAL_TEXTURES = Map.of(
             ValueType.NUMBER, getTex("global_variable"),
             ValueType.BOOLEAN, getTex("global_variable_logic"),
             ValueType.TEXT, getTex("global_variable_text"),
             ValueType.ITEM, getTex("global_variable_item"),
-            ValueType.BLOCK, getTex("global_variable_block"),
-            Wait.UNIT_VALUE, getTex("global_variable_time_unit"));
+            ValueType.BLOCK, getTex("global_variable_block"));
+
+    // Skins of the variables locked to a type an addon made: <namespace>:textures/gui/editor/block_get_variable_<path>.png
+    // (block_get_global_variable_<path>.png for the global ones), else the grey "any" skin
+    private static final Map<String, ResourceLocation> ADDON_TEXTURES = new HashMap<>();
 
     private VariableEditors() {}
+
+    private static ResourceLocation addonTexture(ValueType<?> type, boolean global, ResourceLocation fallback) {
+        String cacheKey = (global ? "g:" : "l:") + type.name();
+        ResourceLocation cached = ADDON_TEXTURES.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        ResourceLocation found = fallback;
+        ResourceLocation typeId = ResourceLocation.tryParse(type.name());
+        if (typeId != null && !typeId.getNamespace().equals("minecraft")) {
+            ResourceLocation candidate = ResourceLocation.fromNamespaceAndPath(typeId.getNamespace(),
+                    "textures/gui/editor/block_get_" + (global ? "global_" : "") + "variable_" + typeId.getPath() + ".png");
+            if (Minecraft.getInstance().getResourceManager().getResource(candidate).isPresent()) {
+                found = candidate;
+            }
+        }
+        ADDON_TEXTURES.put(cacheKey, found);
+        return found;
+    }
 
     private static ResourceLocation getTex(String name) {
         return NpcAssembler.id("textures/gui/editor/block_get_" + name + ".png");
@@ -130,9 +151,12 @@ final class VariableEditors {
             @Override
             public ResourceLocation blockTexture(GetVariable block) {
                 ValueType<?> type = block.valueType();
-                return block.global
-                        ? GLOBAL_TEXTURES.getOrDefault(type, GLOBAL_ANY)
-                        : LOCAL_TEXTURES.getOrDefault(type, LOCAL_ANY);
+                Map<ValueType<?>, ResourceLocation> builtin = block.global ? GLOBAL_TEXTURES : LOCAL_TEXTURES;
+                ResourceLocation known = builtin.get(type);
+                if (known != null) {
+                    return known;
+                }
+                return addonTexture(type, block.global, block.global ? GLOBAL_ANY : LOCAL_ANY);
             }
 
             @Override

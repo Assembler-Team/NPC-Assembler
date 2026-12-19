@@ -1030,10 +1030,9 @@ public final class Inspector implements BlockPanel {
             int textColor = trade.data[slot.ordinal()] != null
                     ? theme.fieldTextCustom
                     : (curId.isBlank() || Trade.item(curId).isPresent() ? theme.fieldText : theme.colorWarning);
-            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | textColor));
+            TextFields.nextColor(textColor);
             ImGui.setNextItemWidth(fieldW);
             boolean changed = fieldRow("##" + idField, Component.translatable(hintKey).getString(), buf);
-            ImGui.popStyleColor();
             trackActive(idField);
             if (changed) {
                 trade.setId(slot, clampLength(buf, 100).trim());
@@ -1089,10 +1088,9 @@ public final class Inspector implements BlockPanel {
         } else {
             ImString buf = buffer(idKey, block.particle, 200);
             int color = ClientParticles.options(buf.get()).isPresent() ? theme.fieldText : theme.colorWarning;
-            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            TextFields.nextColor(color);
             ImGui.setNextItemWidth(fieldW);
             boolean changed = fieldRow("##" + idKey, buf);
-            ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
                 block.particle = clampLength(buf, 200).trim();
@@ -1187,10 +1185,9 @@ public final class Inspector implements BlockPanel {
         String idKey = nextId("custom_sound_id");
         ImString idBuf = buffer(idKey, info.customSound, 200);
         int color = known.test(idBuf.get()) ? theme.fieldText : theme.colorWarning;
-        ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+        TextFields.nextColor(color);
         ImGui.setNextItemWidth(fieldW);
         boolean changed = fieldRow("##" + idKey, idBuf);
-        ImGui.popStyleColor();
         trackActive(idKey);
         if (changed) {
             info.customSound = clampLength(idBuf, 200).trim();
@@ -1242,10 +1239,9 @@ public final class Inspector implements BlockPanel {
         } else {
             ImString buf = buffer(idKey, block.sound, 200);
             int color = known.test(buf.get()) ? theme.fieldText : theme.colorWarning;
-            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            TextFields.nextColor(color);
             ImGui.setNextItemWidth(fieldW);
             boolean changed = fieldRow("##" + idKey, buf);
-            ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
                 block.sound = clampLength(buf, 200).trim();
@@ -1851,10 +1847,9 @@ public final class Inspector implements BlockPanel {
             String typed = buf.get().trim();
             boolean valid = blocksOnly ? BlockIcons.isBlock(typed) : Trade.item(typed).isPresent();
             int color = !valid ? theme.colorWarning : item.data != null ? theme.fieldTextCustom : theme.fieldText;
-            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            TextFields.nextColor(color);
             ImGui.setNextItemWidth(fieldW);
             boolean changed = fieldRow("##" + idKey, buf);
-            ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
                 String clean = clampLength(buf, 100).trim();
@@ -1928,12 +1923,24 @@ public final class Inspector implements BlockPanel {
         if (locked) {
             ImGui.beginDisabled();
         }
-        if (ImGuiButton.of(shown).withSize(slotW, FIELD_H * unit).withId(id).submit() && !locked) {
-            int step = ImGui.getIO().getKeyShift() ? -1 : 1;
-            int next = Math.floorMod(idx + step, values.size());
-            setter.accept(values.get(next));
-            screen.markEdited(null);
+        // a dropdown, themed by mod_assembler: the frame is as tall as the other fields of the panel
+        float padY = Math.max(0.0F, (FIELD_H * unit - ImGui.getFontSize()) * 0.5F);
+        ImGui.pushStyleVar(ImGuiStyleVar.FramePadding, 4.0F * unit, padY);
+        ImGui.setNextItemWidth(slotW);
+        if (ImGui.beginCombo("##" + id, shown.getString())) {
+            for (int i = 0; i < values.size(); i++) {
+                boolean chosen = i == idx;
+                if (ImGui.selectable(name.apply(values.get(i)).getString() + "##" + id + "_" + i, chosen) && !chosen && !locked) {
+                    setter.accept(values.get(i));
+                    screen.markEdited(null);
+                }
+                if (chosen) {
+                    ImGui.setItemDefaultFocus();
+                }
+            }
+            ImGui.endCombo();
         }
+        ImGui.popStyleVar();
         if (locked) {
             ImGui.endDisabled();
             if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
@@ -2066,7 +2073,8 @@ public final class Inspector implements BlockPanel {
         boolean external = block.isExternal(setting.key());
         float cw = COIN_W * unit;
         float ch = COIN_H * unit;
-        float yOffset = Math.max(0.0F, (rowHeightPx - ch) * 0.5F);
+        // whole GUI pixels: a half-pixel offset wraps the texture's top row and draws a line under the coin
+        float yOffset = Math.max(0.0F, (float) Math.floor((rowHeightPx - ch) * 0.5F / unit) * unit);
         float cx = ImGui.getCursorScreenPosX();
         float cy = ImGui.getCursorScreenPosY() + yOffset;
         ImGui.setCursorPosY(ImGui.getCursorPosY() + yOffset);
@@ -2096,11 +2104,11 @@ public final class Inspector implements BlockPanel {
     private static final int THEME_FIELD_H = 16;
 
     private static boolean fieldRow(String id, ImString buffer) {
-        return centeredInRow(() -> ImGuiWidgets.textField(id, buffer));
+        return centeredInRow(() -> TextFields.field(id, buffer));
     }
 
     private static boolean fieldRow(String id, String hint, ImString buffer) {
-        return centeredInRow(() -> ImGuiWidgets.textField(id, hint, buffer));
+        return centeredInRow(() -> TextFields.field(id, hint, buffer));
     }
 
     private static boolean centeredInRow(java.util.function.BooleanSupplier draw) {
@@ -2222,7 +2230,7 @@ public final class Inspector implements BlockPanel {
     }
 
     private void trackActive(String id) {
-        if (ImGui.isItemActive()) {
+        if (ImGui.isItemActive() || TextFields.lastFocused()) {
             activeFieldId = id;
         } else if (id.equals(activeFieldId)) {
             activeFieldId = null;

@@ -34,7 +34,6 @@ import net.to0pa.npc_assembler.impl.block.GetBlockValue;
 import net.to0pa.npc_assembler.impl.block.RandomValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.impl.block.TextValue;
-import net.to0pa.npc_assembler.impl.block.TimeUnitValue;
 import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.util.RichText;
 import org.jetbrains.annotations.ApiStatus;
@@ -284,18 +283,6 @@ final class ValueEditors {
             @Override
             public void buildPanel(BlockPanel panel, IsEmptyValue block) {
                 panel.label(Component.translatable("npc_assembler.editor.is_empty_help"));
-            }
-        });
-        BlockEditors.register(BlockKinds.TIME_UNIT_VALUE, new BlockEditor<TimeUnitValue>() {
-            @Override
-            public String summary(TimeUnitValue block, NpcProgram program) {
-                return Component.translatable(block.unit.translationKey()).getString();
-            }
-
-            @Override
-            public void buildPanel(BlockPanel panel, TimeUnitValue block) {
-                panel.choice("npc_assembler.editor.wait_unit", List.of(Wait.Unit.values()), block.unit,
-                        value -> Component.translatable(value.translationKey()), value -> block.unit = value);
             }
         });
         // "Entity data": Check entity data as a value. Skin: block_data_value(_logic/_text).png, To0pa's pink block whose left strip

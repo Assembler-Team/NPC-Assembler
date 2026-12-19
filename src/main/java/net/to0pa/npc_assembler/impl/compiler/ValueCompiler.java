@@ -50,7 +50,7 @@ final class ValueCompiler {
 
     private static boolean mayBeNil(ValueBlock<?> value) {
         return !(value instanceof NumberValue || value instanceof BooleanValue || value instanceof TextValue
-                || value instanceof ItemValue || value instanceof BlockValue || value instanceof TimeUnitValue
+                || value instanceof ItemValue || value instanceof BlockValue
                 || value instanceof RandomValue || value instanceof CalculationValue || value instanceof CompareValue
                 || value instanceof NotValue || value instanceof IsEmptyValue || value instanceof MergeTextValue
                 || value instanceof CompareTextValue || value instanceof CompareSlotValue
@@ -67,9 +67,6 @@ final class ValueCompiler {
         }
         if (block instanceof TextValue text) {
             return Expr.constant(text.text);
-        }
-        if (block instanceof TimeUnitValue time) {
-            return Expr.integer(time.unit.ticks);
         }
         if (block instanceof ItemValue item) {
             return item(item.item);
@@ -259,7 +256,7 @@ final class ValueCompiler {
         if (inputType == ValueType.TEXT || inputType == ValueType.BLOCK) {
             return mayBeNil(input) ? Expr.orElse(compiled, Expr.constant("")) : compiled;
         }
-        if (inputType == ValueType.NUMBER || inputType == ValueType.BOOLEAN || inputType == Wait.UNIT_VALUE) {
+        if (inputType == ValueType.NUMBER || inputType == ValueType.BOOLEAN) {
             if (!mayBeNil(input)) {
                 return Expr.toText(compiled);
             }

@@ -229,7 +229,7 @@ public final class ItemPickerScreen extends ImGuiScreen {
             NpcImGui.gap(unit, 2.0F - TAB_GAP);
 
             ImGui.setNextItemWidth(gridW);
-            if (ImGuiWidgets.textField("item_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
+            if (TextFields.field("item_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
                 refresh();
                 scroll.reset();
             }

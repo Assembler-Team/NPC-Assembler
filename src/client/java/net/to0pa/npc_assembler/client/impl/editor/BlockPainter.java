@@ -314,9 +314,21 @@ public final class BlockPainter {
             int offset = theme.uiShadowOffset;
             int shadowAlpha = theme.uiShadow >>> 24 & 0xFF;
             if (offset != 0 && shadowAlpha > 0) {
-                sprite.withColor(theme.uiShadow & 0xFFFFFF)
+                // Shadows don't add up where pieces or blocks overlap: what an earlier shadow of this frame already
+                // covers is left out of this one, so the overlap keeps the shadow's own opacity.
+                float sx = canvas.sx(x + offset);
+                float sy = canvas.sy(y + offset);
+                float[] own = canvas.screenCutouts();
+                float[] cut = new float[own.length + shadowRects.size() * 4];
+                System.arraycopy(own, 0, cut, 0, own.length);
+                for (int i = 0; i < shadowRects.size(); i++) {
+                    System.arraycopy(shadowRects.get(i), 0, cut, own.length + i * 4, 4);
+                }
+                sprite.withCutouts(cut)
+                        .withColor(theme.uiShadow & 0xFFFFFF)
                         .withAlpha(shadowAlpha / 255.0F)
-                        .draw(canvas.drawList(), canvas.sx(x + offset), canvas.sy(y + offset), width, height);
+                        .draw(canvas.drawList(), sx, sy, width, height);
+                shadowRects.add(new float[]{sx, sy, sx + width, sy + height});
             }
         }
         if (canvas.pass() == Pass.SHADOW) {
@@ -1047,7 +1059,11 @@ public final class BlockPainter {
     private static long frame;
     private static boolean drawing;
 
+    // The screen rectangles the shadows of this frame covered so far, see drawSprite
+    private static final List<float[]> shadowRects = new ArrayList<>();
+
     static void newFrame() {
+        shadowRects.clear();
         frame++;
         drawing = true;
     }

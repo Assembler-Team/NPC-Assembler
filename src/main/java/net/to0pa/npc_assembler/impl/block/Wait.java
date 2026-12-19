@@ -34,17 +34,21 @@ public final class Wait extends Program {
             return name().toLowerCase(Locale.ROOT);
         }
 
+        // "seconds" or "ticks" (any case) as typed in a Text block; anything else is seconds
+        public static Unit fromText(String text) {
+            return text != null && text.trim().equalsIgnoreCase("ticks") ? TICKS : SECONDS;
+        }
+
         public String translationKey() {
             return "npc_assembler.editor.wait_unit." + getSerializedName();
         }
     }
 
-    public static final ValueType<Unit> UNIT_VALUE = new ValueType<>("time_unit");
     public static final ExternalSetting<Double> AMOUNT_SETTING =
             new ExternalSetting<>("amount", "npc_assembler.editor.wait_time", ValueType.NUMBER, "time");
     // on the same line as the time: "Wait time [time] [unit]"
-    public static final ExternalSetting<Unit> UNIT_SETTING =
-            new ExternalSetting<>("unit", "npc_assembler.editor.wait_unit", UNIT_VALUE, "time");
+    public static final ExternalSetting<String> UNIT_SETTING =
+            new ExternalSetting<>("unit", "npc_assembler.editor.wait_unit", ValueType.TEXT, "time");
     public static final ExternalSetting<Boolean> FOCUS_SETTING =
             new ExternalSetting<>("keep_focus", "npc_assembler.editor.wait_focus", ValueType.BOOLEAN);
     private static final List<ExternalSetting<?>> EXTERNAL_SETTINGS = List.of(AMOUNT_SETTING, UNIT_SETTING, FOCUS_SETTING);
@@ -84,7 +88,7 @@ public final class Wait extends Program {
             return (double) amount;
         }
         if (setting == UNIT_SETTING) {
-            return unit;
+            return unit.getSerializedName();
         }
         return setting == FOCUS_SETTING ? keepFocus : null;
     }
@@ -93,8 +97,8 @@ public final class Wait extends Program {
     public void setOwnValue(ExternalSetting<?> setting, Object value) {
         if (setting == AMOUNT_SETTING && value instanceof Double number) {
             amount = clampAmount(number);
-        } else if (setting == UNIT_SETTING && value instanceof Unit newUnit) {
-            unit = newUnit;
+        } else if (setting == UNIT_SETTING && value instanceof String newUnit) {
+            unit = Unit.fromText(newUnit);
         } else if (setting == FOCUS_SETTING && value instanceof Boolean focus) {
             keepFocus = focus;
         }

@@ -200,12 +200,11 @@ public final class NpcImGui {
         int pressed = -1;
         if (input != null) {
             if (ImGui.isWindowAppearing()) {
-                ImGui.setKeyboardFocusHere();
+                TextFields.focusNext();
             }
             ImGui.setNextItemWidth(innerW);
-            ImGuiWidgets.textField("##popup_input", input);
-            if (ImGui.isItemFocused() && buttons.length > 0
-                    && (ImGui.isKeyPressed(ImGuiKey.Enter, false) || ImGui.isKeyPressed(ImGuiKey.KeypadEnter, false))) {
+            TextFields.field("##popup_input", input);
+            if (TextFields.lastEnter() && buttons.length > 0) {
                 pressed = 0;
             }
         }
@@ -272,10 +271,30 @@ public final class NpcImGui {
         if (parent instanceof Backdrop backdrop) {
             backdrop.renderImGuiBackdrop();
         }
-        ImDrawList drawList = ImGui.getBackgroundDrawList();
-        drawList.addRectFilled(0.0F, 0.0F, ImGui.getIO().getDisplaySizeX(), ImGui.getIO().getDisplaySizeY(),
-                colorU32(Theme.get().popupShade));
+        // The veil is a window over the whole screen, submitted after the parent's windows and before the popup's own,
+        // so it dims everything the parent drew: its panels and bars too, not only what is on the background list.
+        float width = ImGui.getIO().getDisplaySizeX();
+        float height = ImGui.getIO().getDisplaySizeY();
+        ImGui.setNextWindowPos(0.0F, 0.0F);
+        ImGui.setNextWindowSize(width, height);
+        int frame = ImGui.getFrameCount();
+        if (frame != lastVeilFrame + 1) {
+            // the popup just opened: lift the veil over the parent's windows
+            ImGui.setNextWindowFocus();
+        }
+        lastVeilFrame = frame;
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0.0F, 0.0F);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowBorderSize, 0.0F);
+        int flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoNav
+                | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoMove;
+        if (ImGui.begin("##npc_popup_veil", flags)) {
+            ImGui.getWindowDrawList().addRectFilled(0.0F, 0.0F, width, height, colorU32(Theme.get().popupShade));
+        }
+        ImGui.end();
+        ImGui.popStyleVar(2);
     }
+
+    private static int lastVeilFrame = -10;
 
     /**
      * Submits a clickable color swatch square with black border and hover outline.

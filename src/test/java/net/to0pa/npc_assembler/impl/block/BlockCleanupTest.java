@@ -57,10 +57,6 @@ class BlockCleanupTest {
         ConvertTextValue empty = new ConvertTextValue(null);
         assertEquals("", empty.preview());
 
-        ConvertTextValue seconds = new ConvertTextValue(null);
-        seconds.setInput(ConvertTextValue.INPUT.key(), new TimeUnitValue(null, Wait.Unit.SECONDS));
-        assertEquals("20", seconds.preview());
-
         ConvertTextValue whole = new ConvertTextValue(null);
         whole.setInput(ConvertTextValue.INPUT.key(), new NumberValue(null, 42.0));
         assertEquals("42", whole.preview());

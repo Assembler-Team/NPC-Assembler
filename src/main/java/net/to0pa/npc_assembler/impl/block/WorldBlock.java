@@ -76,8 +76,8 @@ public abstract class WorldBlock extends Program {
             new ExternalSetting<>("restore", "npc_assembler.editor.line.world_restore", ValueType.BOOLEAN);
     public static final ExternalSetting<Double> DELAY_SETTING =
             new ExternalSetting<>("restore_delay", "npc_assembler.editor.line.world_restore_delay", ValueType.NUMBER, "restore_delay");
-    public static final ExternalSetting<Wait.Unit> UNIT_SETTING =
-            new ExternalSetting<>("restore_unit", "npc_assembler.editor.line.world_restore_delay", Wait.UNIT_VALUE, "restore_delay");
+    public static final ExternalSetting<String> UNIT_SETTING =
+            new ExternalSetting<>("restore_unit", "npc_assembler.editor.line.world_restore_delay", ValueType.TEXT, "restore_delay");
 
     protected WorldBlock(String id, int x, int y, int z) {
         super(id);
@@ -130,7 +130,7 @@ public abstract class WorldBlock extends Program {
         } else if (setting == DELAY_SETTING) {
             return (double) restoreDelay;
         } else if (setting == UNIT_SETTING) {
-            return restoreUnit;
+            return restoreUnit.getSerializedName();
         }
         return null;
     }
@@ -153,8 +153,8 @@ public abstract class WorldBlock extends Program {
             } else if (setting == RESTORE_SETTING) {
                 restore = on;
             }
-        } else if (setting == UNIT_SETTING && value instanceof Wait.Unit unit) {
-            restoreUnit = unit;
+        } else if (setting == UNIT_SETTING && value instanceof String unit) {
+            restoreUnit = Wait.Unit.fromText(unit);
         }
     }
 

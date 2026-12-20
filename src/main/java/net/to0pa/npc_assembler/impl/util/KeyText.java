@@ -14,10 +14,10 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// Key pictures for [key] tokens in Mod Assembler's mod_assembler:keys font. Build texts with #translate.
+// Key pictures for [key] tokens in Assembler Core's assembler_core:keys font. Build texts with #translate.
 @ApiStatus.Internal
 public final class KeyText {
-    public static final ResourceLocation FONT = Objects.requireNonNull(ResourceLocation.tryParse("mod_assembler:keys"));
+    public static final ResourceLocation FONT = Objects.requireNonNull(ResourceLocation.tryParse("assembler_core:keys"));
     private static final Style STYLE = Style.EMPTY.withFont(FONT)
             .withColor(0xFFFFFF)
             .withBold(false)
@@ -25,7 +25,7 @@ public final class KeyText {
             .withUnderlined(false)
             .withStrikethrough(false)
             .withObfuscated(false);
-    // Static glyphs in mod_assembler:keys that need no client font measurement, so they work on dedicated servers too.
+    // Static glyphs in assembler_core:keys that need no client font measurement, so they work on dedicated servers too.
     private static final Map<String, Integer> STATIC_GLYPHS = Map.of(
             "cmd", 0xE010,
             "opt", 0xE011,

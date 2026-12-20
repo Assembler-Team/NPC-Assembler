@@ -1,9 +1,9 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiDebug;
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
-import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
+import com.macuguita.assembler_core.client.api.ImGuiDebug;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.render.ImGuiTextures;
+import com.macuguita.assembler_core.client.api.theme.ImGuiTheme;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.flag.ImGuiCond;

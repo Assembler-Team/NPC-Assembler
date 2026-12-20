@@ -135,6 +135,16 @@ This section covers the addon-facing API: the classes in `api/` and `client/api/
 | `api/value/` | the types of values |
 | `api/bytecode/` | modules, for other ways of writing programs than blocks |
 
+### Using it from an addon
+
+Releases are published to `https://maven.macuguita.com/snapshots` as `net.to0pa:npc_assembler-<loader>:<mod version>+<minecraft version>`. Assembler Core and npcasm come with it, so it is the only dependency an addon declares:
+
+```kotlin
+modImplementation("net.to0pa:npc_assembler-fabric:<version>+1.21.1")
+```
+
+npcasm is published on its own, and a release leaves a version that is already on the maven as it is. Raise `version` in `npcasm/gradle.properties` whenever npcasm changes.
+
 ### Backwards compatibility
 
 The mod is alpha, so formats and APIs may break between releases. Once 1.0 is released, strong backwards compatibility guarantees apply: **addon authors shouldn't need to update their source code when they update NPC Assembler**, with these exceptions:

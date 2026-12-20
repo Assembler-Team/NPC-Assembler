@@ -4,7 +4,7 @@
   "dialogTopMargin": "8",
   "dialogFont": "minecraft:alt",
   "answerFont": "minecraft:uniform",
-  "nameFont": "mod_assembler:title",
+  "nameFont": "assembler_core:title",
   "hintFont": "minecraft:default",
   "popupFont": "minecraft:alt",
   "dialogLineHeight": "11",

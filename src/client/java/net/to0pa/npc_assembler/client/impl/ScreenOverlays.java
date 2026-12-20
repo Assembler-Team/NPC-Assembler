@@ -1,6 +1,6 @@
 package net.to0pa.npc_assembler.client.impl;
 
-import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
+import com.macuguita.assembler_core.client.api.render.ImGuiTextures;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import net.minecraft.resources.ResourceLocation;

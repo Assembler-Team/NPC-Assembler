@@ -13,7 +13,7 @@
       "stretch_inner": true
     }
   },
-  "mod_assembler": {
+  "assembler_core": {
     "padding": {
       "bottom": 4
     }

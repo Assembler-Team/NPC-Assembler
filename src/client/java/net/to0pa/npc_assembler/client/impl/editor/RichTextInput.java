@@ -1,10 +1,10 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.ImGuiScreen;
-import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.ImGuiScreen;
+import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.ImGuiIO;
@@ -33,7 +33,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Wrapping multiline text editor built on Mod Assembler primitives ({@link ImGuiText} + {@link ImGuiScreen#typedText()})
+ * Wrapping multiline text editor built on Assembler Core primitives ({@link ImGuiText} + {@link ImGuiScreen#typedText()})
  * with live {@link RichText} syntax highlighting, undo/redo history and {@code ${...}} variable completion.
  */
 @ApiStatus.Internal
@@ -48,6 +48,7 @@ public final class RichTextInput {
 
     private static final float LINE_HEIGHT = 9.0F;
     private static final float INSET = 4.0F;
+    private static final float SINGLE_LINE_DROP = 2.0F;
     private static final float COMPLETION_ROW_H = 12.0F;
     private static final int MAX_UNDO = 100;
     private static final long UNDO_MERGE_MS = 1000L;
@@ -408,9 +409,11 @@ public final class RichTextInput {
         // The child is inset in the frame: Dear ImGui ignores the padding of a child without a border.
         boolean overPadding = ImGui.isWindowHovered() && ImGui.isMouseHoveringRect(x, y, x + width, y + height);
         float viewW = Math.max(1.0F, width - pad * 2.0F);
-        // a single line sits in the middle of the frame, on whole pixels
-        float padY = singleLine ? (float) Math.floor((height / unit - LINE_HEIGHT) / 2.0F) * unit : pad;
-        float viewH = Math.max(1.0F, height - padY * 2.0F);
+        // a single line sits on whole pixels, in a frame a little below the middle like assembler_core's fields
+        float spare = height / unit - LINE_HEIGHT;
+        float drop = frameless ? 0.0F : SINGLE_LINE_DROP;
+        float padY = singleLine ? Math.min((float) Math.floor(spare / 2.0F) + drop, spare) * unit : pad;
+        float viewH = Math.max(1.0F, singleLine ? LINE_HEIGHT * unit : height - padY * 2.0F);
         float startX = ImGui.getCursorPosX();
         float startY = ImGui.getCursorPosY();
         if (singleLine) {

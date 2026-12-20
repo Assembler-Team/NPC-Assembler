@@ -12,7 +12,7 @@
       }
     }
   },
-  "mod_assembler": {
+  "assembler_core": {
     "padding": {
       "bottom": 4
     }

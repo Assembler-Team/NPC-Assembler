@@ -1,18 +1,18 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.anim.Easing;
-import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
-import com.macuguita.mod_assembler.client.api.anim.Tween;
-import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButtonStyle;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiIcon;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.anim.Easing;
+import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
+import com.macuguita.assembler_core.client.api.anim.Tween;
+import com.macuguita.assembler_core.client.api.render.ImGuiItems;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.render.ImGuiTextures;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButtonStyle;
+import com.macuguita.assembler_core.client.api.widget.ImGuiIcon;
+import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
@@ -1953,24 +1953,19 @@ public final class Inspector implements BlockPanel {
         if (locked) {
             ImGui.beginDisabled();
         }
-        // a dropdown, themed by mod_assembler: the frame is as tall as the other fields of the panel
-        float padY = Math.max(0.0F, (FIELD_H * unit - ImGui.getFontSize()) * 0.5F);
-        ImGui.pushStyleVar(ImGuiStyleVar.FramePadding, 4.0F * unit, padY);
         ImGui.setNextItemWidth(slotW);
-        if (ImGui.beginCombo("##" + id, shown.getString())) {
+        if (ImGuiWidgets.beginDropdown(id, shown)) {
             for (int i = 0; i < values.size(); i++) {
-                boolean chosen = i == idx;
-                if (ImGui.selectable(name.apply(values.get(i)).getString() + "##" + id + "_" + i, chosen) && !chosen && !locked) {
+                // two values may share a name
+                ImGui.pushID(i);
+                if (ImGuiWidgets.dropdownOption(name.apply(values.get(i))) && i != idx && !locked) {
                     setter.accept(values.get(i));
                     screen.markEdited(null);
                 }
-                if (chosen) {
-                    ImGui.setItemDefaultFocus();
-                }
+                ImGui.popID();
             }
-            ImGui.endCombo();
+            ImGuiWidgets.endDropdown();
         }
-        ImGui.popStyleVar();
         if (locked) {
             ImGui.endDisabled();
             if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {

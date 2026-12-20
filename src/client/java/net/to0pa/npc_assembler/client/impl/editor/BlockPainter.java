@@ -3,12 +3,12 @@ package net.to0pa.npc_assembler.client.impl.editor;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.render.ImGuiTexture;
-import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.render.ImGuiItems;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.render.ImGuiTexture;
+import com.macuguita.assembler_core.client.api.render.ImGuiTextures;
 import com.mojang.blaze3d.platform.NativeImage;
 import imgui.ImDrawList;
 import net.minecraft.client.Minecraft;
@@ -745,8 +745,8 @@ public final class BlockPainter {
                         }
                     }
                 }
-                if (root.has("mod_assembler") && root.get("mod_assembler").isJsonObject()) {
-                    JsonObject ma = root.getAsJsonObject("mod_assembler");
+                if (root.has("assembler_core") && root.get("assembler_core").isJsonObject()) {
+                    JsonObject ma = root.getAsJsonObject("assembler_core");
                     if (ma.has("padding")) {
                         padding = sides(ma.get("padding"));
                     }

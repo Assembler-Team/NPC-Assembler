@@ -8,7 +8,7 @@ import org.jetbrains.annotations.ApiStatus;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// Client-side key pictures backed by Mod Assembler's dynamic KeyIcons font.
+// Client-side key pictures backed by Assembler Core's dynamic KeyIcons font.
 @ApiStatus.Internal
 public final class KeyIcons {
     private static final Pattern TOKEN = Pattern.compile("\\[([a-z_]+)]");
@@ -17,23 +17,23 @@ public final class KeyIcons {
 
     public static MutableComponent icon(String key) {
         return switch (key) {
-            case "alt" -> com.macuguita.mod_assembler.client.api.KeyIcons.alt();
-            case "ctrl" -> com.macuguita.mod_assembler.client.api.KeyIcons.control();
-            case "cmd" -> com.macuguita.mod_assembler.client.api.KeyIcons.command();
-            case "opt" -> com.macuguita.mod_assembler.client.api.KeyIcons.option();
-            case "mouse_left" -> com.macuguita.mod_assembler.client.api.KeyIcons.mouseLeft();
-            case "mouse_right" -> com.macuguita.mod_assembler.client.api.KeyIcons.mouseRight();
-            case "mouse_middle" -> com.macuguita.mod_assembler.client.api.KeyIcons.mouseMiddle();
-            case "mouse_drag" -> com.macuguita.mod_assembler.client.api.KeyIcons.mouseDrag();
-            case "scroll" -> com.macuguita.mod_assembler.client.api.KeyIcons.scroll();
-            case "esc" -> com.macuguita.mod_assembler.client.api.KeyIcons.of("Esc");
-            case "shift" -> com.macuguita.mod_assembler.client.api.KeyIcons.of("Shift");
-            default -> com.macuguita.mod_assembler.client.api.KeyIcons.of(key);
+            case "alt" -> com.macuguita.assembler_core.client.api.KeyIcons.alt();
+            case "ctrl" -> com.macuguita.assembler_core.client.api.KeyIcons.control();
+            case "cmd" -> com.macuguita.assembler_core.client.api.KeyIcons.command();
+            case "opt" -> com.macuguita.assembler_core.client.api.KeyIcons.option();
+            case "mouse_left" -> com.macuguita.assembler_core.client.api.KeyIcons.mouseLeft();
+            case "mouse_right" -> com.macuguita.assembler_core.client.api.KeyIcons.mouseRight();
+            case "mouse_middle" -> com.macuguita.assembler_core.client.api.KeyIcons.mouseMiddle();
+            case "mouse_drag" -> com.macuguita.assembler_core.client.api.KeyIcons.mouseDrag();
+            case "scroll" -> com.macuguita.assembler_core.client.api.KeyIcons.scroll();
+            case "esc" -> com.macuguita.assembler_core.client.api.KeyIcons.of("Esc");
+            case "shift" -> com.macuguita.assembler_core.client.api.KeyIcons.of("Shift");
+            default -> com.macuguita.assembler_core.client.api.KeyIcons.of(key);
         };
     }
 
     public static MutableComponent icon(KeyMapping mapping) {
-        return com.macuguita.mod_assembler.client.api.KeyIcons.of(mapping);
+        return com.macuguita.assembler_core.client.api.KeyIcons.of(mapping);
     }
 
     public static MutableComponent translate(String translationKey, Object... args) {

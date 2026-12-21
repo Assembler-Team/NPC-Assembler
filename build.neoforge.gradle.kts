@@ -129,6 +129,7 @@ tasks {
             register("loader_range", "mod.loader_range")
             register("minecraft", "mod.mc_compat")
             register("pack_format", "mod.pack_format")
+            register("assembler_core", "deps.assembler_core")
         }
 
         filesMatching("META-INF/neoforge.mods.toml") { expand(props) }

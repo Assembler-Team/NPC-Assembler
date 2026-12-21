@@ -25,7 +25,7 @@ import net.to0pa.npc_assembler.impl.backport.mannequin.Mannequins;
 public final class NpcAssembler {
     public static final String MOD_ID = "npc_assembler";
     public static final String MOD_NAME = "NPC Assembler";
-    public static final String VERSION = /*$ mod_version*/"0.0.3";
+    public static final String VERSION = /*$ mod_version*/"1.0.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_NAME);
 
     private NpcAssembler() {}

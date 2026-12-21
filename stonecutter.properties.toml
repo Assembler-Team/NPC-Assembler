@@ -2,7 +2,7 @@
 mod.id = "npc_assembler"
 mod.name = "NPC Assembler"
 mod.group = "net.to0pa"
-mod.version = "0.0.3"
+mod.version = "1.0.0"
 mod.description = "Build talking NPCs with a block-programming editor."
 mod.license = "Read attached LICENSE.md"
 

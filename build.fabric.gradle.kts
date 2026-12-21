@@ -210,6 +210,7 @@ publishMods {
         accessToken = modrinthToken
         minecraftVersions.addAll(compatibleVersions)
         requires("fabric-api")
+        requires("assembler-core")
     }
 
     if (publishCf) curseforge {
@@ -219,6 +220,7 @@ publishMods {
         client = true
         server = true
         requires("fabric-api")
+        requires("assembler-core")
     }
 
     if (publishRelease) github {

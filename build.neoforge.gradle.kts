@@ -189,6 +189,7 @@ publishMods {
         projectId = sc.properties["publish.modrinth_id"]
         accessToken = modrinthToken
         minecraftVersions.addAll(compatibleVersions)
+        requires("assembler-core")
     }
 
     if (publishCf) curseforge {
@@ -197,6 +198,7 @@ publishMods {
         minecraftVersions.addAll(compatibleVersions)
         client = true
         server = true
+        requires("assembler-core")
     }
 
     if (publishRelease) github {

@@ -14,7 +14,7 @@ publish.curseforge = true
 publish.curseforge_id = "1844300"
 publish.github = true
 publish.maven = true
-publish.maven_url = "https://maven.macuguita.com/snapshots"
+publish.maven_url = "https://maven.macuguita.com/releases"
 
 deps.fabric_loader = "0.20.1"
 loomx.loom_version = "1.20-SNAPSHOT"

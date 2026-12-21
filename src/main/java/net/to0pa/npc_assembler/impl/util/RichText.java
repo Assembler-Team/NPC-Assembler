@@ -1,8 +1,8 @@
 package net.to0pa.npc_assembler.impl.util;
 
-import com.macuguita.mod_assembler.api.text.TextEffect;
-import com.macuguita.mod_assembler.api.text.TextEffectStyle;
-import com.macuguita.mod_assembler.api.text.TextEffects;
+import com.macuguita.assembler_core.api.text.TextEffect;
+import com.macuguita.assembler_core.api.text.TextEffectStyle;
+import com.macuguita.assembler_core.api.text.TextEffects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -409,7 +409,7 @@ public final class RichText {
         return Optional.ofNullable(formatting.getColor());
     }
 
-    // Parses a shader text effect id (namespace:path) or a built-in Mod Assembler effect name (e.g. wave, rainbow).
+    // Parses a shader text effect id (namespace:path) or a built-in Assembler Core effect name (e.g. wave, rainbow).
     public static Optional<TextEffect> parseEffect(String spec) {
         String trimmed = spec.trim().toLowerCase(Locale.ROOT);
         if (trimmed.isEmpty()) {

@@ -55,9 +55,6 @@ public final class ConvertTextValue extends InlineValue<String> {
         if (value instanceof ItemSpec item) {
             return item.id;
         }
-        if (value instanceof Wait.Unit unit) {
-            return Long.toString(unit.ticks);
-        }
         if (value instanceof String || value instanceof Double || value instanceof Long || value instanceof Boolean) {
             return Values.text(value);
         }

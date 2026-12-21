@@ -9,7 +9,6 @@ import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.function.ProgramFunction;
 import net.to0pa.npc_assembler.api.block.ProgramValue;
 import net.to0pa.npc_assembler.api.value.ValueType;
-import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.host.game.AddonFunctions;
 import com.macuguita.npcasm.HostConstant;
 import org.jetbrains.annotations.ApiStatus;
@@ -99,9 +98,6 @@ final class AddonCompiler implements BlockCompiler {
         }
         if (own instanceof Boolean || own instanceof String) {
             return Expr.constant(own);
-        }
-        if (own instanceof Wait.Unit unit) {
-            return Expr.constant((long) unit.ticks);
         }
         throw new IllegalArgumentException(block.kind() + " has a setting of type " + type + " that cannot be saved");
     }

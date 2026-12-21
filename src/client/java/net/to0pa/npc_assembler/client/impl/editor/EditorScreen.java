@@ -1,24 +1,26 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.FileDialogs;
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.ImGuiScreen;
-import com.macuguita.mod_assembler.client.api.anim.AnimatedFloat;
-import com.macuguita.mod_assembler.client.api.anim.Easing;
-import com.macuguita.mod_assembler.client.api.anim.Tween;
-import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.render.ImGuiTexture;
-import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
-import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButtonStyle;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiIcon;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import com.macuguita.assembler_core.client.api.FileDialogs;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.ImGuiScreen;
+import com.macuguita.assembler_core.client.api.anim.AnimatedFloat;
+import com.macuguita.assembler_core.client.api.anim.Easing;
+import com.macuguita.assembler_core.client.api.anim.Tween;
+import com.macuguita.assembler_core.client.api.render.ImGuiItems;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.render.ImGuiTexture;
+import com.macuguita.assembler_core.client.api.render.ImGuiTextures;
+import com.macuguita.assembler_core.client.api.theme.ImGuiTheme;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButtonStyle;
+import com.macuguita.assembler_core.client.api.widget.ImGuiIcon;
+import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
+import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiHoveredFlags;
 import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImString;
@@ -45,6 +47,7 @@ import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
+import net.to0pa.npc_assembler.client.api.EditorSidePanels;
 import net.to0pa.npc_assembler.client.impl.ClientPacketDistributor;
 import net.to0pa.npc_assembler.client.impl.KeyIcons;
 import net.to0pa.npc_assembler.client.impl.dialog.DialogHud;
@@ -714,7 +717,11 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         } else if (active && opening >= 1.0F) {
             canvasTooltip = findHoleTooltip(mouseX, mouseY);
         }
+        // the top bar's shadow goes under the side bar, so it is drawn here and the bar itself later on top
+        NpcImGui.drawShadow(bg, ImGuiSprite.ofTexture(NpcImGui.TEX_TOP_BAR),
+                0.0F, Math.round(-hidden * TOP_H) * unit, width * unit, TOP_H * unit);
         Component paletteTooltip = drawPalette(bg, unit, theme, mouseX, mouseY, paletteSlide, active);
+        renderSidePanels(unit, paletteSlide + categoryShift() + PALETTE_STRIP_W, active);
         if (paletteTooltip != null) {
             canvasTooltip = paletteTooltip;
         }
@@ -857,10 +864,11 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (ImGui.begin("##editor_topbar", flags)) {
             ImDrawList dl = ImGui.getWindowDrawList();
             float barY = slideY * unit;
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(NpcImGui.TEX_TOP_BAR), 0.0F, barY, width * unit, TOP_H * unit);
+            // its shadow was drawn before the side bar, under it
+            ImGuiSprite.ofTexture(NpcImGui.TEX_TOP_BAR).draw(dl, 0.0F, barY, width * unit, TOP_H * unit);
 
             int logoSize = TOP_H - 8;
-            NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(NpcImGui.TEX_LOGO),
+            ImGuiSprite.ofTexture(NpcImGui.TEX_LOGO).draw(dl,
                     4.0F * unit, barY + 4.0F * unit, logoSize * unit, logoSize * unit);
 
             Component title = Component.translatable("npc_assembler.editor.title").append(dirty ? " *" : "");
@@ -888,8 +896,15 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 Component tip = KeyIcons.translate("npc_assembler.editor.key_" + key);
                 if (isIcon(key)) {
                     ImGuiIcon icon = key.equals("undo") ? ImGuiIcon.UNDO : ImGuiIcon.REDO;
-                    if (ImGuiWidgets.iconButton(icon, tip)) {
+                    // nothing to undo or redo: the disabled button background
+                    boolean usable = key.equals("undo") ? !undo.isEmpty() : !redo.isEmpty();
+                    ImGui.beginDisabled(!usable);
+                    if (ImGuiWidgets.iconButton(icon, tip) && usable) {
                         actions[i].run();
+                    }
+                    ImGui.endDisabled();
+                    if (!usable && ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                        ImGuiWidgets.tooltip(tip);
                     }
                     bx += bh + 3;
                 } else {
@@ -1050,47 +1065,18 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             ImGui.openPopup(MODAL_ID);
             m.needsOpen = false;
         }
-        if (ImGuiPanel.MENU.beginModal(MODAL_ID)) {
-            float minW = 190.0F * unit;
-            ImGuiText.of(m.title).withColor(0xFFFFFF).wrapped(Math.max(minW, 220.0F * unit)).submit();
-            ImGui.dummy(0.0F, 4.0F * unit);
-            boolean submit = false;
-            if (m.hasInput) {
-                if (m.focusInput) {
-                    ImGui.setKeyboardFocusHere();
-                    m.focusInput = false;
-                }
-                ImGui.setNextItemWidth(Math.max(minW, 200.0F * unit));
-                if (ImGuiWidgets.textField("##modal_input", m.input)) {
-                    String val = m.input.get();
-                    if (val.length() > m.maxLength) {
-                        m.input.set(val.substring(0, m.maxLength));
-                    }
-                }
-                if (ImGui.isItemDeactivatedAfterEdit() && ImGui.isKeyPressed(imgui.flag.ImGuiKey.Enter)) {
-                    submit = true;
-                }
-                ImGui.dummy(0.0F, 4.0F * unit);
-            }
-            boolean cancel = false;
-            if (ImGuiButton.of(m.confirmLabel)
-                    .withStyle(m.danger ? ImGuiButtonStyle.DANGER : ImGuiButtonStyle.PRIMARY)
-                    .withId("modal_ok").submit()) {
-                submit = true;
-            }
-            ImGui.sameLine(0.0F, 6.0F * unit);
-            if (ImGuiButton.of(m.cancelLabel).withId("modal_cancel").submit()) {
-                cancel = true;
-            }
-            if (submit) {
-                ImGui.closeCurrentPopup();
-                modal = null;
-                m.onConfirm.run();
-            } else if (cancel) {
-                ImGui.closeCurrentPopup();
-                modal = null;
-            }
-            ImGuiPanel.MENU.endModal();
+        // like before: the confirm button first (red when it destroys something), then cancel
+        int pressed = NpcImGui.popup(MODAL_ID, m.title, m.hasInput ? m.input : null,
+                new NpcImGui.PopupButton(m.confirmLabel, m.danger),
+                new NpcImGui.PopupButton(m.cancelLabel, false));
+        if (m.hasInput && m.input.get().length() > m.maxLength) {
+            m.input.set(m.input.get().substring(0, m.maxLength));
+        }
+        if (pressed == 0) {
+            modal = null;
+            m.onConfirm.run();
+        } else if (pressed == 1) {
+            modal = null;
         }
     }
 
@@ -1138,7 +1124,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 .draw(dl, (left + PALETTE_MARGIN) * unit, (TOP_H + 5) * unit);
 
         int listTop = TOP_H + PALETTE_LIST_TOP_OFFSET;
-        int listBottom = height - STATUS_H;
+        int listBottom = paletteListBottom();
         List<PaletteSection> sections = paletteSections();
         int content = paletteHeight(sections);
         clampPaletteScroll(content);
@@ -1237,7 +1223,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (preview.isPresent()) {
             Program sample = preview.get();
             float scale = previewScale(sample);
-            BlockPainter.Canvas previewCanvas = BlockPainter.Canvas.atZoom(dl, (left + PALETTE_MARGIN) * unit, y * unit, scale);
+            // no shadow in the side bar: only blocks on the canvas cast one
+            BlockPainter.Canvas previewCanvas = BlockPainter.Canvas.atZoom(dl, (left + PALETTE_MARGIN) * unit, y * unit, scale)
+                    .withPass(BlockPainter.Pass.BODY);
             BlockPainter.drawPreview(previewCanvas, sample, PALETTE_INNER_W);
             if (grayed) {
                 dl.addRectFilled((left + PALETTE_MARGIN) * unit, y * unit,
@@ -1280,7 +1268,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     private static void drawPaletteSkin(ImDrawList dl, float unit, ResourceLocation skin, int tint,
                                         int x, int y, int w, int h) {
         BlockPainter.drawSprite(BlockPainter.Canvas.atZoom(dl, 0.0F, 0.0F, 1.0F), skin, BlockPainter.Selection.NONE,
-                x, y, w, h, true, tint);
+                x, y, w, h, false, tint);
     }
 
     private enum PinBadge { PIN, BUNDLE }
@@ -1310,7 +1298,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             int textX = PALETTE_MARGIN + EditorLayout.SLOT_VALUE_W + 4;
             int textW = Math.max(8, pinX - textX - 3);
             drawPaletteName(dl, unit, theme, name, theme.sidebarText, left, y + (EditorLayout.SLOT_VALUE_H - 8) / 2, textX, textW, grayed);
-            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (EditorLayout.SLOT_VALUE_H - iconH) / 2.0F) * unit,
+            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (EditorLayout.SLOT_VALUE_H - iconH) / 2) * unit,
                     iconW * unit, iconH * unit, badgeTint);
             return;
         }
@@ -1322,7 +1310,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                     PALETTE_INNER_W, entryH);
             int textX = PALETTE_NAME_X + 2 + inset;
             drawPaletteName(dl, unit, theme, name, color, left, y + (entryH - 8) / 2, textX, Math.max(8, pinX - textX - 3), grayed);
-            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (entryH - iconH) / 2.0F) * unit,
+            ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit, (y + (entryH - iconH) / 2) * unit,
                     iconW * unit, iconH * unit, badgeTint);
             return;
         }
@@ -1336,7 +1324,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                     PALETTE_INNER_W, (PALETTE_ENTRY_H + EditorLayout.OVERLAP));
         drawPaletteName(dl, unit, theme, name, color, left, y + EditorLayout.TEXT_Y, PALETTE_NAME_X, pinX - PALETTE_NAME_X - 3, grayed);
         ImGuiTextures.of(badgeTex).draw(dl, (left + pinX) * unit,
-                (y + EditorLayout.TEXT_Y - 1 + (NpcImGui.PIN_H - iconH) / 2.0F) * unit,
+                (y + EditorLayout.TEXT_Y - 1 + (NpcImGui.PIN_H - iconH) / 2) * unit,
                 iconW * unit, iconH * unit, badgeTint);
     }
 
@@ -1353,7 +1341,8 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private void drawCategoryPanel(ImDrawList dl, float unit, Theme theme, int x, double mouseX, double mouseY) {
-        NpcImGui.drawShadowed(dl, ImGuiSprite.ofTexture(NpcImGui.TEX_SIDE_BAR),
+        // no drop shadow: it fell on the side bar strip and flickered there while the panel slid shut
+        ImGuiSprite.ofTexture(NpcImGui.TEX_SIDE_BAR).draw(dl,
                 x * unit, TOP_H * unit, CATEGORY_PANEL_W * unit, (height - STATUS_H - TOP_H) * unit);
         Component panelTitle = Component.translatable("npc_assembler.editor.palette.categories")
                 .withStyle(s -> s.withFont(NpcImGui.TITLE_FONT));
@@ -1391,7 +1380,8 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 Optional<ResourceLocation> icon = id == null ? Optional.empty() : NpcImGui.categoryIcon(id);
                 if (icon.isPresent()) {
                     int size = NpcImGui.CATEGORY_ICON_SIZE;
-                    ImGuiTextures.of(icon.get()).draw(dl, textX * unit, (y + (CATEGORY_ROW_H - size) / 2.0F) * unit,
+                    // on a whole pixel: half a pixel off, the icon's top row shows again under it (a line under Basic's bubble)
+                    ImGuiTextures.of(icon.get()).draw(dl, textX * unit, (y + (CATEGORY_ROW_H - size) / 2) * unit,
                             size * unit, size * unit);
                 }
                 textX += NpcImGui.CATEGORY_ICON_SIZE + 4;
@@ -1410,8 +1400,8 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                     NpcImGui.colorU32(rowHighlight | (bundlePicked ? 0x30000000 : 0x18000000)));
         }
         ImGuiTextures.of(NpcImGui.TEX_BUNDLE).draw(dl,
-                (x + PALETTE_MARGIN + (NpcImGui.CATEGORY_ICON_SIZE - NpcImGui.BUNDLE_SIZE) / 2.0F) * unit,
-                (y + (CATEGORY_ROW_H - NpcImGui.BUNDLE_SIZE) / 2.0F) * unit,
+                (x + PALETTE_MARGIN + (NpcImGui.CATEGORY_ICON_SIZE - NpcImGui.BUNDLE_SIZE) / 2) * unit,
+                (y + (CATEGORY_ROW_H - NpcImGui.BUNDLE_SIZE) / 2) * unit,
                 NpcImGui.BUNDLE_SIZE * unit, NpcImGui.BUNDLE_SIZE * unit);
         Component bundleName = Component.translatable(BUNDLE_KEY);
         if (bundlePicked) {
@@ -1631,6 +1621,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
         if (inspector != null && inspector.contains(mouseX, mouseY)) {
             return true; // handled by Inspector ImGui window
+        }
+        if (isOverSidePanels(mouseX, mouseY)) {
+            return true; // handled by the side panels' ImGui windows
         }
         RichTextInput.clearFocus();
 
@@ -1855,6 +1848,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (categoryShift() > 0 && mouseX < categoryShift() + PALETTE_W) {
             return true;
         }
+        if (isOverSidePanels(mouseX, mouseY)) {
+            return false; // scrolled by ImGui inside the panel
+        }
         if (mouseX < PALETTE_W && mouseY >= TOP_H && mouseY < height - STATUS_H) {
             paletteScrollAnim.setTarget((float) (paletteScrollAnim.target() - delta * 20.0));
             clampPaletteScroll();
@@ -1924,6 +1920,10 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             if (inspector != null) {
                 closeInspector();
                 RichTextInput.clearFocus();
+                return true;
+            }
+            if (RichTextInput.anyFocused()) {
+                RichTextInput.clearFocus(); // leaves a side panel's text field first
                 return true;
             }
             requestClose();
@@ -2162,7 +2162,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     private Optional<String> paletteTitleAt(double mouseX, double mouseY) {
         mouseX -= PALETTE_STRIP_W;
-        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= height - STATUS_H
+        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= paletteListBottom()
                 || mouseX < 4 || mouseX >= PALETTE_CONTENT_W - 4) {
             return Optional.empty();
         }
@@ -2371,7 +2371,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private void clampPaletteScroll(int content) {
-        int shown = height - STATUS_H - TOP_H - PALETTE_LIST_TOP_OFFSET;
+        int shown = paletteListBottom() - TOP_H - PALETTE_LIST_TOP_OFFSET;
         int max = Math.max(0, content - shown);
         float clampedTarget = Mth.clamp(paletteScrollAnim.target(), 0.0F, max);
         paletteScrollAnim.setTarget(clampedTarget);
@@ -2385,7 +2385,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     private Optional<PaletteHit> paletteAt(double mouseX, double mouseY) {
         mouseX -= PALETTE_STRIP_W;
-        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= height - STATUS_H) {
+        if (mouseY < TOP_H + PALETTE_LIST_TOP_OFFSET || mouseY >= paletteListBottom()) {
             return Optional.empty();
         }
         int y = TOP_H + PALETTE_CONTENT_TOP_OFFSET - paletteScroll;
@@ -2983,7 +2983,11 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private static float previewScale(Program preview) {
-        return preview instanceof ValueBlock<?> value ? Math.min(1.0F, PALETTE_INNER_W / (float) EditorLayout.valueWidth(value)) : 1.0F;
+        if (!(preview instanceof ValueBlock<?> value)) {
+            return 1.0F;
+        }
+        float fit = Math.min(1.0F, PALETTE_INNER_W / (float) EditorLayout.valueWidth(value));
+        return fit;
     }
 
     private static int previewEntryH(Program preview) {
@@ -3247,6 +3251,75 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 Component.translatable("npc_assembler.editor.replace_warning"), false, "", 0,
                 Component.translatable("npc_assembler.editor.replace"), true, replace,
                 Component.translatable("npc_assembler.editor.cancel")));
+    }
+
+    // ---- Side panels (EditorSidePanels) ----
+
+    private int sidePanelsHeight() {
+        int total = 0;
+        for (EditorSidePanels.Panel panel : EditorSidePanels.all()) {
+            total += Math.max(0, panel.height(this, height));
+        }
+        // the list keeps some room
+        return Math.min(total, Math.max(0, height - STATUS_H - TOP_H - PALETTE_LIST_TOP_OFFSET - 40));
+    }
+
+    private int paletteListBottom() {
+        return height - STATUS_H - sidePanelsHeight();
+    }
+
+    private boolean isOverSidePanels(double mouseX, double mouseY) {
+        int panels = sidePanelsHeight();
+        return panels > 0 && categoryShift() <= 0 && mouseX >= PALETTE_STRIP_W && mouseX < PALETTE_W
+                && mouseY >= height - STATUS_H - panels && mouseY < height - STATUS_H;
+    }
+
+    private void renderSidePanels(float unit, int left, boolean active) {
+        int room = sidePanelsHeight();
+        if (room <= 0) {
+            return;
+        }
+        int y = height - STATUS_H - room;
+        List<EditorSidePanels.Panel> panels = EditorSidePanels.all();
+        for (int i = 0; i < panels.size(); i++) {
+            EditorSidePanels.Panel panel = panels.get(i);
+            int h = Math.min(Math.max(0, panel.height(this, height)), height - STATUS_H - y);
+            if (h <= 0) {
+                continue;
+            }
+            ImGui.setNextWindowPos(left * unit, y * unit, ImGuiCond.Always);
+            ImGui.setNextWindowSize(PALETTE_CONTENT_W * unit, h * unit, ImGuiCond.Always);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0.0F, 0.0F);
+            ImGui.pushStyleVar(ImGuiStyleVar.WindowBorderSize, 0.0F);
+            int flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove
+                    | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoScrollWithMouse;
+            if (ImGui.begin("##editor_side_panel_" + i, flags)) {
+                panel.render(this, left, y, PALETTE_CONTENT_W, h, active);
+            }
+            ImGui.end();
+            ImGui.popStyleVar(2);
+            y += h;
+        }
+    }
+
+    /**
+     * Replaces the whole program being edited (blocks, loose stacks and the NPC's settings) with {@code loaded},
+     * as one step that Ctrl+Z undoes. Used by addons that write programs (for example an AI assistant).
+     */
+    public void replaceProgram(NpcProgram loaded, Component status) {
+        NpcProgram copy = loaded.copy();
+        pushUndo();
+        program.script = copy.script;
+        program.loose = copy.loose;
+        program.baseX = copy.baseX;
+        program.baseY = copy.baseY;
+        program.info = copy.info;
+        variableLocks = null;
+        closeInspector();
+        markDirty();
+        layout = EditorLayout.of(program);
+        pruneMulti();
+        setStatus(status);
     }
 
     private void loadTemplate(NpcTemplates.TemplateEntry template) {

@@ -1,16 +1,16 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.ImGuiScreen;
-import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButtonStyle;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiIcon;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.ImGuiScreen;
+import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.theme.ImGuiTheme;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButtonStyle;
+import com.macuguita.assembler_core.client.api.widget.ImGuiIcon;
+import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
@@ -144,9 +144,8 @@ public final class NarratorListScreen extends ImGuiScreen {
         float closeW = ICON * unit;
         float fieldW = Math.max(40.0F * unit, contentW - createW - closeW - 8.0F * unit);
         ImGui.setNextItemWidth(fieldW);
-        ImGuiWidgets.textField("narrator_new_id", Component.translatable("npc_assembler.narrators.id_hint").getString(), newId);
-        boolean enterCreate = ImGui.isItemFocused()
-                && (ImGui.isKeyPressed(ImGuiKey.Enter, false) || ImGui.isKeyPressed(ImGuiKey.KeypadEnter, false));
+        TextFields.field("narrator_new_id", Component.translatable("npc_assembler.narrators.id_hint").getString(), newId);
+        boolean enterCreate = TextFields.lastEnter();
         ImGui.sameLine();
         boolean valid = Narrators.validId(newId.get().trim());
         ImGui.beginDisabled(!valid);
@@ -201,7 +200,7 @@ public final class NarratorListScreen extends ImGuiScreen {
 
                     if (ImGui.isItemVisible()) {
                         ImGuiSprite bg = rowHovered && !onDelete && !onRename ? hoveredSprite : normal;
-                        NpcImGui.drawShadowed(drawList, bg, rx, ry, rowW, rowH);
+                        bg.draw(drawList, rx, ry, rowW, rowH);
                         float nameMaxW = Math.max(10.0F * unit, renameX - (rx + 6.0F * unit) - 4.0F * unit);
                         ImGuiText.of(Component.literal(id))
                                 .withShadow()
@@ -240,66 +239,32 @@ public final class NarratorListScreen extends ImGuiScreen {
     }
 
     private void renderDeleteModal(float unit) {
-        if (!ImGuiPanel.MENU.beginModal(MODAL_DELETE)) {
-            return;
+        Component message = Component.translatable("npc_assembler.narrators.delete_confirm",
+                pendingDelete == null ? "" : pendingDelete);
+        int pressed = NpcImGui.popup(MODAL_DELETE, message, null,
+                new NpcImGui.PopupButton(Component.translatable("npc_assembler.editor.menu.delete"), true),
+                new NpcImGui.PopupButton(Component.translatable("npc_assembler.editor.cancel"), false));
+        if (pressed == 0 && pendingDelete != null) {
+            ClientPacketDistributor.sendToServer(new ServerboundNarrator(ServerboundNarrator.Action.DELETE, pendingDelete));
         }
-        if (pendingDelete != null) {
-            ImGuiText.of(Component.translatable("npc_assembler.narrators.delete_confirm", pendingDelete))
-                    .wrapped(200.0F * unit)
-                    .submit();
-            ImGui.dummy(1.0F, 4.0F * unit);
-            float bw = 96.0F * unit;
-            if (ImGuiButton.of(Component.translatable("npc_assembler.editor.menu.delete"))
-                    .withStyle(ImGuiButtonStyle.DANGER)
-                    .withSize(bw, BUTTON_H * unit)
-                    .submit()) {
-                ClientPacketDistributor.sendToServer(new ServerboundNarrator(ServerboundNarrator.Action.DELETE, pendingDelete));
-                pendingDelete = null;
-                ImGui.closeCurrentPopup();
-            }
-            ImGui.sameLine();
-            if (ImGuiButton.of(Component.translatable("npc_assembler.editor.cancel"))
-                    .withSize(bw, BUTTON_H * unit)
-                    .submit()) {
-                pendingDelete = null;
-                ImGui.closeCurrentPopup();
-            }
+        if (pressed >= 0) {
+            pendingDelete = null;
         }
-        ImGuiPanel.MENU.endModal();
     }
 
     private void renderRenameModal(float unit) {
-        if (!ImGuiPanel.MENU.beginModal(MODAL_RENAME)) {
-            return;
-        }
-        if (pendingRename != null) {
-            ImGuiWidgets.label(Component.translatable("npc_assembler.narrators.rename"));
-            ImGui.setNextItemWidth(196.0F * unit);
-            ImGuiWidgets.textField("narrator_rename", renameInput);
-            boolean enter = ImGui.isItemFocused()
-                    && (ImGui.isKeyPressed(ImGuiKey.Enter, false) || ImGui.isKeyPressed(ImGuiKey.KeypadEnter, false));
-            ImGui.dummy(1.0F, 4.0F * unit);
-            float bw = 96.0F * unit;
-            if (ImGuiButton.of(Component.translatable("npc_assembler.editor.pin_rename_confirm"))
-                    .withStyle(ImGuiButtonStyle.PRIMARY)
-                    .withSize(bw, BUTTON_H * unit)
-                    .submit() || enter) {
-                String renamed = renameInput.get().trim();
-                if (!renamed.equals(pendingRename)) {
-                    ClientPacketDistributor.sendToServer(new ServerboundNarrator(ServerboundNarrator.Action.RENAME, pendingRename, renamed));
-                }
-                pendingRename = null;
-                ImGui.closeCurrentPopup();
-            }
-            ImGui.sameLine();
-            if (ImGuiButton.of(Component.translatable("npc_assembler.editor.cancel"))
-                    .withSize(bw, BUTTON_H * unit)
-                    .submit()) {
-                pendingRename = null;
-                ImGui.closeCurrentPopup();
+        int pressed = NpcImGui.popup(MODAL_RENAME, Component.translatable("npc_assembler.narrators.rename"), renameInput,
+                new NpcImGui.PopupButton(Component.translatable("npc_assembler.editor.pin_rename_confirm"), false),
+                new NpcImGui.PopupButton(Component.translatable("npc_assembler.editor.cancel"), false));
+        if (pressed == 0 && pendingRename != null) {
+            String renamed = renameInput.get().trim();
+            if (!renamed.equals(pendingRename)) {
+                ClientPacketDistributor.sendToServer(new ServerboundNarrator(ServerboundNarrator.Action.RENAME, pendingRename, renamed));
             }
         }
-        ImGuiPanel.MENU.endModal();
+        if (pressed >= 0) {
+            pendingRename = null;
+        }
     }
 
     private void create() {

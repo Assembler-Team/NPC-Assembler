@@ -26,10 +26,10 @@ val compatibleVersions: List<String> = sc.properties.rawOrNull("mod", "mc_releas
 dependencies {
     compileOnly("org.jspecify:jspecify:1.0.0")
 
-    api("com.macuguita:mod_assembler-neoforge:${sc.properties["deps.mod_assembler"]}")
+    api("com.macuguita:assembler_core-neoforge:${sc.properties["deps.assembler_core"]}")
 
     // pure Java bytecode VM & assembler, bundled in the jar
-    jarJar(implementation("com.macuguita:npcasm")!!)
+    jarJar(api("com.macuguita:npcasm")!!)
 
     // the config library, bundled in the jar
     jarJar(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
@@ -222,6 +222,10 @@ publishing {
             groupId = "net.to0pa"
             artifactId = "${sc.properties["mod.id"]}-neoforge"
             from(components["java"])
+            // npcasm comes from an included build and is declared without a version, so publish the one built here
+            versionMapping {
+                allVariants { fromResolutionResult() }
+            }
         }
     }
 }

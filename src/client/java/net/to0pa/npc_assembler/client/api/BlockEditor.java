@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 public interface BlockEditor<B extends Program> {
     /**
      * The block's skin. By default {@code <namespace>:textures/gui/editor/block_<path>.png}. It needs a
-     * .png.mcmeta with vanilla {@code gui.scaling} (and optional {@code mod_assembler.padding}). Its selected look
+     * .png.mcmeta with vanilla {@code gui.scaling} (and optional {@code assembler_core.padding}). Its selected look
      * is made in game: the black outline turns white.
      */
     default ResourceLocation texture(BlockKind kind) {

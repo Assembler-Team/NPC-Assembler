@@ -12,7 +12,7 @@
       }
     }
   },
-  "mod_assembler": {
+  "assembler_core": {
     "fixed": {
       "width": 67,
       "height": 71

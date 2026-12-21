@@ -23,3 +23,10 @@ mandatory = true
 versionRange = "${minecraft}"
 ordering = "NONE"
 side = "BOTH"
+
+[[dependencies.${id}]]
+modId = "assembler_core"
+mandatory = true
+versionRange = "[0.1.5,)"
+ordering = "NONE"
+side = "BOTH"

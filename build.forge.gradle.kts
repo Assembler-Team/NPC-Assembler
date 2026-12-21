@@ -28,7 +28,8 @@ dependencies {
     compileOnly("org.jspecify:jspecify:1.0.0")
 
     // pure Java bytecode VM & assembler, bundled in the jar
-    jarJar(implementation("com.macuguita:npcasm")!!)
+    // api, as the addon API exposes its types
+    jarJar(api("com.macuguita:npcasm")!!)
 
     // the config library, bundled in the jar
     jarJar(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
@@ -93,10 +94,19 @@ fletchingTable {
     lang.configure(sourceSets.main) {}
 }
 
+// LegacyForge publishes its variants without any dependencies, so these are the ones addons get
+val publishedApi = configurations.dependencyScope("publishedApi")
+val publishedRuntime = configurations.dependencyScope("publishedRuntime")
+configurations.named("reobfApiElements") { extendsFrom(publishedApi.get()) }
+configurations.named("reobfRuntimeElements") { extendsFrom(publishedApi.get(), publishedRuntime.get()) }
+
 // the configuration only exists once legacyForge is enabled above
 dependencies {
-    modApi("com.macuguita:mod_assembler-forge:${sc.properties["deps.mod_assembler"]}")
-    // LegacyForge's published reobf variants omit transitive api dependencies; mod_assembler bundles these at runtime.
+    "publishedApi"("com.macuguita:assembler_core-forge:${sc.properties["deps.assembler_core"]}")
+    "publishedApi"("com.macuguita:npcasm")
+    "publishedRuntime"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
+    modApi("com.macuguita:assembler_core-forge:${sc.properties["deps.assembler_core"]}")
+    // LegacyForge's published reobf variants omit transitive api dependencies; assembler_core bundles these at runtime.
     compileOnly("io.github.spair:imgui-java-binding:1.90.0") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-core:1.0.0") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-event:1.0.0") { isTransitive = false }
@@ -233,6 +243,10 @@ publishing {
             groupId = "net.to0pa"
             artifactId = "${sc.properties["mod.id"]}-forge"
             from(components["java"])
+            // npcasm comes from an included build and is declared without a version, so publish the one built here
+            versionMapping {
+                allVariants { fromResolutionResult() }
+            }
         }
     }
 }

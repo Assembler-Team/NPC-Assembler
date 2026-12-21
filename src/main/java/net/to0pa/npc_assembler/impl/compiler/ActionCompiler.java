@@ -126,9 +126,32 @@ final class ActionCompiler {
         return Expr.binary(Op.MUL, clampedAmount, clampedUnit);
     }
 
+    // "ticks" (case-insensitive) is 1 tick a unit, anything else seconds (20), also computed inside the VM
+    private static Expr unitTicks(Expr unit) {
+        Optional<String> fixed = Expr.staticString(unit);
+        if (fixed.isPresent()) {
+            return Expr.integer(Wait.Unit.fromText(fixed.get()).ticks);
+        }
+        return (code, register) -> {
+            unit.into(code, register);
+            int word = code.allocate();
+            code.load(word, "ticks");
+            code.abc(Op.EQ, register, register, word);
+            code.release(word);
+            Code.Label ticks = code.label();
+            Code.Label done = code.label();
+            code.jumpIf(register, ticks);
+            Expr.integer(Wait.Unit.SECONDS.ticks).into(code, register);
+            code.jump(done);
+            code.bind(ticks);
+            Expr.integer(Wait.Unit.TICKS.ticks).into(code, register);
+            code.bind(done);
+        };
+    }
+
     private static Expr waiting(Wait block) {
         Expr ticks = duration(setting(block, Wait.AMOUNT_SETTING, Expr.number(block.amount)),
-                setting(block, Wait.UNIT_SETTING, Expr.integer(block.unit.ticks)));
+                unitTicks(setting(block, Wait.UNIT_SETTING, Expr.constant(block.unit.getSerializedName()))));
         return Expr.host("npc_assembler:wait.ticks", ticks,
                 setting(block, Wait.FOCUS_SETTING, Expr.constant(block.keepFocus)));
     }
@@ -228,7 +251,7 @@ final class ActionCompiler {
         Expr delay = Expr.staticBoolean(restore).filter(flag -> !flag).isPresent()
                 ? Expr.integer(0)
                 : duration(setting(block, WorldBlock.DELAY_SETTING, Expr.number(block.restoreDelay)),
-                        setting(block, WorldBlock.UNIT_SETTING, Expr.integer(block.restoreUnit.ticks)));
+                        unitTicks(setting(block, WorldBlock.UNIT_SETTING, Expr.constant(block.restoreUnit.getSerializedName()))));
         arguments.add(delay);
         return Expr.host(function, arguments.toArray(Expr[]::new));
     }

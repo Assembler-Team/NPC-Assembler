@@ -1,21 +1,22 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.ImGuiScreen;
-import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
-import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.ImGuiScreen;
+import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
+import com.macuguita.assembler_core.client.api.render.ImGuiItems;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.theme.ImGuiTheme;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
+import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.ImGuiListClipper;
 import imgui.callback.ImListClipperCallback;
 import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImString;
 import net.minecraft.ChatFormatting;
@@ -184,6 +185,7 @@ public final class ItemPickerScreen extends ImGuiScreen {
         int visibleRows = Mth.clamp((int) ((displayH / unit - 105.0F - tabRows * (SLOT + TAB_GAP)) / SLOT), 3, 9);
         float gridH = visibleRows * slotPx;
 
+        NpcImGui.pushPickerStyle(unit);
         ImGui.setNextWindowPos(displayW / 2.0F, displayH / 2.0F, ImGuiCond.Always, 0.5F, 0.5F);
         if (ImGuiPanel.LIGHT.begin("##item_picker", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove)) {
             int panelText = Theme.get().panelText & 0xFFFFFF;
@@ -192,7 +194,8 @@ public final class ItemPickerScreen extends ImGuiScreen {
             ImGui.sameLine(Math.max(0.0F, gridW - tabName.width()));
             tabName.submit();
 
-            // Category tabs
+            // Category tabs, rows TAB_GAP apart
+            ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, TAB_GAP * unit, TAB_GAP * unit);
             ImDrawList drawList = ImGui.getWindowDrawList();
             ImGuiSprite slotSprite = ImGuiSprite.of(NpcImGui.SPRITE_ITEM_SLOT);
             for (int i = 0; i < tabs.size(); i++) {
@@ -222,12 +225,16 @@ public final class ItemPickerScreen extends ImGuiScreen {
                 }
                 ImGui.popID();
             }
+            ImGui.popStyleVar();
+            NpcImGui.gap(unit, 2.0F - TAB_GAP);
 
             ImGui.setNextItemWidth(gridW);
-            if (ImGuiWidgets.textField("item_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
+            if (TextFields.field("item_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
                 refresh();
                 scroll.reset();
             }
+
+            NpcImGui.gap(unit, 2.0F);
 
             ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
             if (ImGui.beginChild("##item_grid", gridW, gridH, false, ImGuiWindowFlags.NoScrollWithMouse)) {
@@ -285,6 +292,7 @@ public final class ItemPickerScreen extends ImGuiScreen {
             ImGui.endChild();
             ImGui.popStyleColor();
 
+            NpcImGui.gap(unit, 2.0F);
             float cancelW = 56.0F * unit;
             ImGui.setCursorPosX(ImGui.getCursorPosX() + Math.max(0.0F, gridW - cancelW));
             if (ImGuiButton.of(Component.translatable("gui.cancel")).withSize(cancelW, BUTTON_H * unit).submit()) {
@@ -292,6 +300,7 @@ public final class ItemPickerScreen extends ImGuiScreen {
             }
         }
         ImGuiPanel.LIGHT.end();
+        NpcImGui.popPickerStyle();
 
         if (pendingClose != null) {
             Runnable action = pendingClose;

@@ -1,13 +1,13 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.ImGuiScreen;
-import com.macuguita.mod_assembler.client.api.render.ImGuiEntityView;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.ImGuiScreen;
+import com.macuguita.assembler_core.client.api.render.ImGuiEntityView;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.theme.ImGuiTheme;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
+import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
@@ -131,12 +131,11 @@ public final class EquipmentScreen extends ImGuiScreen implements NpcImGui.Backd
                 ImGui.setCursorPosX(labelStartX + LABEL_W * unit);
                 ImGui.setNextItemWidth(FIELD_W * unit);
                 int textColor = fieldColor(item);
-                ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(textColor));
-                if (ImGuiWidgets.textField("id", field) && interactive) {
+                TextFields.nextColor(textColor);
+                if (TextFields.field("id", field) && interactive) {
                     item.setId(field.get().trim());
                     parent.markEdited();
                 }
-                ImGui.popStyleColor();
                 ImGui.popID();
             }
             ImGui.endGroup();

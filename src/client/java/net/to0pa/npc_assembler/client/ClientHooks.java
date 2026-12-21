@@ -1,7 +1,7 @@
 package net.to0pa.npc_assembler.client;
 
-import com.macuguita.mod_assembler.client.api.ImGuiHudEvents;
-import com.macuguita.mod_assembler.client.api.theme.ImGuiFont;
+import com.macuguita.assembler_core.client.api.ImGuiHudEvents;
+import com.macuguita.assembler_core.client.api.theme.ImGuiFont;
 import com.mojang.blaze3d.platform.InputConstants;
 import imgui.ImDrawList;
 import imgui.ImGui;
@@ -68,7 +68,7 @@ public final class ClientHooks {
      * Called once by each loader's client entry point.
      */
     public static void init() {
-        // Include Minecraft's bitmap font in Mod Assembler's first font atlas build instead of rebuilding on editor open
+        // Include Minecraft's bitmap font in Assembler Core's first font atlas build instead of rebuilding on editor open
         ImGuiFont.minecraft().preload();
         PlatformClient.INSTANCE.registerClientResourceReloadListener(EditorCache.class, EditorCache::prepare, EditorCache::apply);
         PlatformClient.INSTANCE.registerClientResourceReloadListener(SelectedTextures.class, SelectedTextures::reload);

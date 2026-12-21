@@ -1,9 +1,9 @@
 package net.to0pa.npc_assembler.client.impl.dialog;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.render.ImGuiEntityView;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.render.ImGuiEntityView;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import net.minecraft.client.Minecraft;

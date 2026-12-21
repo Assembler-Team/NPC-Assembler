@@ -1,24 +1,24 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.anim.Easing;
-import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
-import com.macuguita.mod_assembler.client.api.anim.Tween;
-import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.render.ImGuiTextures;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButtonStyle;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiIcon;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.anim.Easing;
+import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
+import com.macuguita.assembler_core.client.api.anim.Tween;
+import com.macuguita.assembler_core.client.api.render.ImGuiItems;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.render.ImGuiTextures;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButtonStyle;
+import com.macuguita.assembler_core.client.api.widget.ImGuiIcon;
+import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
+import imgui.flag.ImGuiHoveredFlags;
 import imgui.flag.ImGuiStyleVar;
 import imgui.flag.ImGuiWindowFlags;
-import imgui.type.ImBoolean;
 import imgui.type.ImString;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -44,6 +44,7 @@ import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.block.ValueBlock;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
+import net.to0pa.npc_assembler.client.api.BaseMenuPages;
 import net.to0pa.npc_assembler.client.api.BlockPanel;
 import net.to0pa.npc_assembler.client.impl.ClientParticles;
 import net.to0pa.npc_assembler.client.impl.SoundPackAudio;
@@ -107,8 +108,10 @@ public final class Inspector implements BlockPanel {
     // whether the body scrolled in the last frame
     private boolean scrolling;
     private int measurePasses;
-    private enum BaseMenu {MAIN, CHAT, ENTITY}
+    private enum BaseMenu {MAIN, CHAT, ENTITY, ADDON}
     private BaseMenu baseMenu = BaseMenu.MAIN;
+    // the addon page shown while baseMenu is ADDON (BaseMenuPages)
+    private BaseMenuPages.@Nullable Page addonPage;
 
     private enum Motion {STILL, OPENING, CLOSING, SHRINKING}
     private Motion motion = Motion.STILL;
@@ -409,6 +412,7 @@ public final class Inspector implements BlockPanel {
 
     private String baseTitleKey() {
         return switch (baseMenu) {
+            case ADDON -> addonPage != null ? addonPage.titleKey() : "npc_assembler.editor.base";
             case CHAT -> "npc_assembler.editor.chat_settings";
             case ENTITY -> "npc_assembler.editor.entity_settings";
             case MAIN -> narrator() ? "npc_assembler.editor.base_narrator" : "npc_assembler.editor.base";
@@ -419,6 +423,11 @@ public final class Inspector implements BlockPanel {
         switch (baseMenu) {
             case CHAT -> buildChatSettings(info);
             case ENTITY -> buildEntitySettings(info);
+            case ADDON -> {
+                if (addonPage != null) {
+                    addonPage.build().accept(this, info);
+                }
+            }
             case MAIN -> buildBaseMenu();
         }
     }
@@ -426,11 +435,25 @@ public final class Inspector implements BlockPanel {
     private void buildBaseMenu() {
         menuButton(NpcImGui.TEX_MENU_CHAT, "npc_assembler.editor.chat_settings_open",
                 narrator() ? "npc_assembler.editor.chat_settings_hint_narrator" : "npc_assembler.editor.chat_settings_hint", BaseMenu.CHAT);
+        if (!narrator()) {
+            menuButton(NpcImGui.TEX_MENU_ENTITY, "npc_assembler.editor.entity_settings_open",
+                    "npc_assembler.editor.entity_settings_hint", BaseMenu.ENTITY);
+        }
+        // pages added by addons (BaseMenuPages)
+        List<BaseMenuPages.Page> pages = BaseMenuPages.all();
+        for (int i = 0; i < pages.size(); i++) {
+            BaseMenuPages.Page page = pages.get(i);
+            if (narrator() && !page.narrators()) {
+                continue;
+            }
+            if (menuButton(page.icon(), page.buttonKey(), page.hintKey(), "addon_" + i)) {
+                addonPage = page;
+                showBaseMenu(BaseMenu.ADDON);
+            }
+        }
         if (narrator()) {
             return;
         }
-        menuButton(NpcImGui.TEX_MENU_ENTITY, "npc_assembler.editor.entity_settings_open",
-                "npc_assembler.editor.entity_settings_hint", BaseMenu.ENTITY);
 
         if (category("npc_assembler.editor.category.remove")) {
             Component label = removeArmed
@@ -447,18 +470,25 @@ public final class Inspector implements BlockPanel {
     }
 
     private void menuButton(ResourceLocation iconTex, String key, String hintKey, BaseMenu menu) {
+        if (menuButton(iconTex, key, hintKey, menu.name())) {
+            showBaseMenu(menu);
+        }
+    }
+
+    // a big button with an icon and a hint line under it; true when clicked
+    private boolean menuButton(ResourceLocation iconTex, String key, String hintKey, String id) {
         float unit = ImGuiScaling.guiPixel();
         float x0 = ImGui.getCursorScreenPosX();
         float y0 = ImGui.getCursorScreenPosY();
-        float w = ImGui.getContentRegionAvailX();
+        // never a width of 0 or less (first frame of an auto-resizing window)
+        float w = Math.max(unit, ImGui.getContentRegionAvailX());
         float h = MENU_BUTTON_H * unit;
-        if (ImGuiButton.of(Component.translatable(key)).withSize(w, h).withId("menu_" + menu.name()).submit()) {
-            showBaseMenu(menu);
-        }
+        boolean clicked = ImGuiButton.of(Component.translatable(key)).withSize(w, h).withId("menu_" + id).submit();
         float inset = (h - 16.0F * unit) * 0.5F;
         ImGuiTextures.of(iconTex).draw(ImGui.getWindowDrawList(), x0 + inset, y0 + inset, 16.0F * unit, 16.0F * unit);
         label(Component.translatable(hintKey));
         space(4);
+        return clicked;
     }
 
     private void showBaseMenu(BaseMenu menu) {
@@ -1030,10 +1060,9 @@ public final class Inspector implements BlockPanel {
             int textColor = trade.data[slot.ordinal()] != null
                     ? theme.fieldTextCustom
                     : (curId.isBlank() || Trade.item(curId).isPresent() ? theme.fieldText : theme.colorWarning);
-            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | textColor));
+            TextFields.nextColor(textColor);
             ImGui.setNextItemWidth(fieldW);
             boolean changed = fieldRow("##" + idField, Component.translatable(hintKey).getString(), buf);
-            ImGui.popStyleColor();
             trackActive(idField);
             if (changed) {
                 trade.setId(slot, clampLength(buf, 100).trim());
@@ -1089,10 +1118,9 @@ public final class Inspector implements BlockPanel {
         } else {
             ImString buf = buffer(idKey, block.particle, 200);
             int color = ClientParticles.options(buf.get()).isPresent() ? theme.fieldText : theme.colorWarning;
-            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            TextFields.nextColor(color);
             ImGui.setNextItemWidth(fieldW);
             boolean changed = fieldRow("##" + idKey, buf);
-            ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
                 block.particle = clampLength(buf, 200).trim();
@@ -1115,7 +1143,7 @@ public final class Inspector implements BlockPanel {
         }
         if (idLocked) {
             ImGui.endDisabled();
-            if (ImGui.isItemHovered()) {
+            if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
                 ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
             }
         }
@@ -1187,10 +1215,9 @@ public final class Inspector implements BlockPanel {
         String idKey = nextId("custom_sound_id");
         ImString idBuf = buffer(idKey, info.customSound, 200);
         int color = known.test(idBuf.get()) ? theme.fieldText : theme.colorWarning;
-        ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+        TextFields.nextColor(color);
         ImGui.setNextItemWidth(fieldW);
         boolean changed = fieldRow("##" + idKey, idBuf);
-        ImGui.popStyleColor();
         trackActive(idKey);
         if (changed) {
             info.customSound = clampLength(idBuf, 200).trim();
@@ -1242,10 +1269,9 @@ public final class Inspector implements BlockPanel {
         } else {
             ImString buf = buffer(idKey, block.sound, 200);
             int color = known.test(buf.get()) ? theme.fieldText : theme.colorWarning;
-            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            TextFields.nextColor(color);
             ImGui.setNextItemWidth(fieldW);
             boolean changed = fieldRow("##" + idKey, buf);
-            ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
                 block.sound = clampLength(buf, 200).trim();
@@ -1267,7 +1293,7 @@ public final class Inspector implements BlockPanel {
         }
         if (idLocked) {
             ImGui.endDisabled();
-            if (ImGui.isItemHovered()) {
+            if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
                 ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
             }
         }
@@ -1549,8 +1575,7 @@ public final class Inspector implements BlockPanel {
             ImGui.dummy(0.0F, 4.0F * ImGuiScaling.guiPixel());
         }
         hadCategory = true;
-        ImBoolean open = new ImBoolean(!COLLAPSED.contains(key));
-        boolean expanded = ImGuiWidgets.section(Component.translatable(key), open);
+        boolean expanded = foldTitle(key, !COLLAPSED.contains(key));
         if (expanded) {
             COLLAPSED.remove(key);
         } else {
@@ -1558,6 +1583,37 @@ public final class Inspector implements BlockPanel {
         }
         folded = !expanded;
         return expanded;
+    }
+
+    // A category title as before the ImGui rewrite: the textured fold arrow, the bold name and a line to the right
+    // edge. The whole row folds and unfolds the category. Returns whether it is open.
+    private boolean foldTitle(String key, boolean open) {
+        float unit = ImGuiScaling.guiPixel();
+        Theme theme = Theme.get();
+        Component text = Component.translatable(key).withStyle(ChatFormatting.BOLD);
+        ImGuiText title = ImGuiText.of(text).withColor(theme.panelText & 0xFFFFFF);
+        float x = ImGui.getCursorScreenPosX();
+        float y = ImGui.getCursorScreenPosY();
+        float rowH = 9.0F * unit;
+        float width = Math.max(1.0F, ImGui.getContentRegionAvailX());
+        if (ImGui.invisibleButton("##fold_" + key, width, rowH)) {
+            open = !open;
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        }
+        if (ImGui.isItemVisible()) {
+            ImDrawList dl = ImGui.getWindowDrawList();
+            float arrow = NpcImGui.FOLD_ARROW_SIZE * unit;
+            ImGuiTextures.of(open ? NpcImGui.TEX_FOLD_EXPANDED : NpcImGui.TEX_FOLD_COLLAPSED)
+                    .draw(dl, x, y, arrow, arrow);
+            float textX = x + (NpcImGui.FOLD_ARROW_SIZE + 3) * unit;
+            title.draw(dl, textX, y);
+            float lineX = textX + title.width() + 4.0F * unit;
+            if (lineX < x + width) {
+                dl.addRectFilled(lineX, y + 4.0F * unit, x + width, y + 5.0F * unit,
+                        NpcImGui.colorU32(0xFF000000 | theme.panelText));
+            }
+        }
+        return open;
     }
 
     @Override
@@ -1821,10 +1877,9 @@ public final class Inspector implements BlockPanel {
             String typed = buf.get().trim();
             boolean valid = blocksOnly ? BlockIcons.isBlock(typed) : Trade.item(typed).isPresent();
             int color = !valid ? theme.colorWarning : item.data != null ? theme.fieldTextCustom : theme.fieldText;
-            ImGui.pushStyleColor(ImGuiCol.Text, NpcImGui.colorU32(0xFF000000 | color));
+            TextFields.nextColor(color);
             ImGui.setNextItemWidth(fieldW);
             boolean changed = fieldRow("##" + idKey, buf);
-            ImGui.popStyleColor();
             trackActive(idKey);
             if (changed) {
                 String clean = clampLength(buf, 100).trim();
@@ -1898,15 +1953,22 @@ public final class Inspector implements BlockPanel {
         if (locked) {
             ImGui.beginDisabled();
         }
-        if (ImGuiButton.of(shown).withSize(slotW, FIELD_H * unit).withId(id).submit() && !locked) {
-            int step = ImGui.getIO().getKeyShift() ? -1 : 1;
-            int next = Math.floorMod(idx + step, values.size());
-            setter.accept(values.get(next));
-            screen.markEdited(null);
+        ImGui.setNextItemWidth(slotW);
+        if (ImGuiWidgets.beginDropdown(id, shown)) {
+            for (int i = 0; i < values.size(); i++) {
+                // two values may share a name
+                ImGui.pushID(i);
+                if (ImGuiWidgets.dropdownOption(name.apply(values.get(i))) && i != idx && !locked) {
+                    setter.accept(values.get(i));
+                    screen.markEdited(null);
+                }
+                ImGui.popID();
+            }
+            ImGuiWidgets.endDropdown();
         }
         if (locked) {
             ImGui.endDisabled();
-            if (ImGui.isItemHovered()) {
+            if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
                 ImGuiWidgets.tooltip(LOCKED_TOOLTIP);
             }
         }
@@ -2036,7 +2098,8 @@ public final class Inspector implements BlockPanel {
         boolean external = block.isExternal(setting.key());
         float cw = COIN_W * unit;
         float ch = COIN_H * unit;
-        float yOffset = Math.max(0.0F, (rowHeightPx - ch) * 0.5F);
+        // whole GUI pixels: a half-pixel offset wraps the texture's top row and draws a line under the coin
+        float yOffset = Math.max(0.0F, (float) Math.floor((rowHeightPx - ch) * 0.5F / unit) * unit);
         float cx = ImGui.getCursorScreenPosX();
         float cy = ImGui.getCursorScreenPosY() + yOffset;
         ImGui.setCursorPosY(ImGui.getCursorPosY() + yOffset);
@@ -2044,7 +2107,7 @@ public final class Inspector implements BlockPanel {
         boolean hovered = ImGui.isItemHovered();
         if (ImGui.isItemVisible()) {
             ResourceLocation tex = external ? NpcImGui.TEX_EXTERNAL_ON : NpcImGui.TEX_EXTERNAL_OFF;
-            NpcImGui.drawShadowed(ImGui.getWindowDrawList(), ImGuiSprite.ofTexture(tex), cx, cy, cw, ch);
+            ImGuiSprite.ofTexture(tex).draw(ImGui.getWindowDrawList(), cx, cy, cw, ch);
         }
         if (hovered) {
             ImGuiWidgets.tooltip(Component.translatable(
@@ -2066,11 +2129,11 @@ public final class Inspector implements BlockPanel {
     private static final int THEME_FIELD_H = 16;
 
     private static boolean fieldRow(String id, ImString buffer) {
-        return centeredInRow(() -> ImGuiWidgets.textField(id, buffer));
+        return centeredInRow(() -> TextFields.field(id, buffer));
     }
 
     private static boolean fieldRow(String id, String hint, ImString buffer) {
-        return centeredInRow(() -> ImGuiWidgets.textField(id, hint, buffer));
+        return centeredInRow(() -> TextFields.field(id, hint, buffer));
     }
 
     private static boolean centeredInRow(java.util.function.BooleanSupplier draw) {
@@ -2164,16 +2227,11 @@ public final class Inspector implements BlockPanel {
         if (enabled) {
             return ImGuiWidgets.iconButton(icon, tooltip);
         }
-        float unit = ImGuiScaling.guiPixel();
-        float size = 16.0F * unit;
-        float x0 = ImGui.getCursorScreenPosX();
-        float y0 = ImGui.getCursorScreenPosY();
-        ImGui.invisibleButton("##dis_icon_" + (seq++), size, size);
-        if (ImGui.isItemVisible()) {
-            ImGuiSprite.of(icon.sprite()).withColor(0xA0A0A0).withAlpha(0.5F)
-                    .draw(ImGui.getWindowDrawList(), x0, y0, size, size);
-        }
-        if (ImGui.isItemHovered()) {
+        // a button that can't be used now: the disabled button background, as everywhere else
+        ImGui.beginDisabled();
+        ImGuiWidgets.iconButton(icon, tooltip);
+        ImGui.endDisabled();
+        if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
             ImGuiWidgets.tooltip(tooltip);
         }
         return false;
@@ -2197,7 +2255,7 @@ public final class Inspector implements BlockPanel {
     }
 
     private void trackActive(String id) {
-        if (ImGui.isItemActive()) {
+        if (ImGui.isItemActive() || TextFields.lastFocused()) {
             activeFieldId = id;
         } else if (id.equals(activeFieldId)) {
             activeFieldId = null;

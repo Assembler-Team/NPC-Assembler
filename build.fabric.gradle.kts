@@ -107,10 +107,10 @@ dependencies {
     modLocalRuntime("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
     compileOnly("org.jspecify:jspecify:1.0.0")
 
-    modApi("com.macuguita:mod_assembler-fabric:${sc.properties["deps.mod_assembler"]}")
+    modApi("com.macuguita:assembler_core-fabric:${sc.properties["deps.assembler_core"]}")
 
     // pure Java bytecode VM & assembler, bundled in the jar
-    include(implementation("com.macuguita:npcasm")!!)
+    include(api("com.macuguita:npcasm")!!)
 
     // the config library, bundled in the jar
     include(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
@@ -244,6 +244,10 @@ publishing {
             groupId = "net.to0pa"
             artifactId = "${sc.properties["mod.id"]}-fabric"
             from(components["java"])
+            // npcasm comes from an included build and is declared without a version, so publish the one built here
+            versionMapping {
+                allVariants { fromResolutionResult() }
+            }
         }
     }
 }

@@ -1,17 +1,17 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.ImGuiScreen;
-import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
-import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButtonStyle;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiIcon;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.ImGuiScreen;
+import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
+import com.macuguita.assembler_core.client.api.render.ImGuiItems;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.theme.ImGuiTheme;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButtonStyle;
+import com.macuguita.assembler_core.client.api.widget.ImGuiIcon;
+import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
@@ -164,13 +164,13 @@ public final class SoundPackScreen extends ImGuiScreen {
                     boolean onPlay = hovered && mx >= px && mx < px + playPx && my >= py && my < py + playPx;
 
                     if (ImGui.isItemVisible()) {
-                        NpcImGui.drawShadowed(drawList, isSelected ? selectedSprite : hovered ? hover : normal, x, y, cw, ch);
+                        (isSelected ? selectedSprite : hovered ? hover : normal).draw(drawList, x, y, cw, ch);
                         drawList.addRectFilled(ax, ay, ax + artPx, ay + artPx, NpcImGui.colorU32(0x40000000));
                         float itemSize = 48.0F * unit;
                         ImGuiItems.draw(drawList, pack.icon(), ax + (artPx - itemSize) / 2.0F,
                                 ay + (artPx - itemSize) / 2.0F, itemSize);
                         boolean playing = previewing == pack;
-                        NpcImGui.drawShadowed(drawList, onPlay || playing ? playBgHover : playBg, px, py, playPx, playPx);
+                        (onPlay || playing ? playBgHover : playBg).draw(drawList, px, py, playPx, playPx);
                         playGlyph.draw(drawList, px, py, playPx, playPx);
                         ImGuiText name = ImGuiText.of(pack.name())
                                 .withShadow()

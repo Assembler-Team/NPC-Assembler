@@ -2,7 +2,6 @@ package net.to0pa.npc_assembler.impl.compiler;
 
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.block.CompareValue;
-import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.host.BuiltinHost;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
 import com.macuguita.npcasm.Op;
@@ -284,9 +283,6 @@ interface Expr {
         if (type == ValueType.ITEM) {
             return ItemHandle.KIND;
         }
-        if (type == Wait.UNIT_VALUE) {
-            return "int";
-        }
         if (type == ValueType.ENTITY) {
             return BuiltinHost.ENTITY;
         }
@@ -418,6 +414,37 @@ interface Expr {
             code.abc(Op.NEG, register, register, 0);
             code.bind(done);
             code.release(left);
+        };
+    }
+
+    /**
+     * {@code first and second} ({@code and}) or {@code first or second}, both Logic values. {@code second} is only
+     * computed when {@code first} does not decide the result.
+     */
+    static Expr logicGate(boolean and, Expr first, Expr second) {
+        Optional<Boolean> leftStatic = staticBoolean(first);
+        if (leftStatic.isPresent()) {
+            // and: false decides, true leaves the second; or: true decides, false leaves the second
+            return leftStatic.get() == and ? second : constant(!and);
+        }
+        Optional<Boolean> rightStatic = staticBoolean(second);
+        if (rightStatic.isPresent() && rightStatic.get() != and) {
+            // and false / or true: the first is still computed (it may call the game) but does not matter
+            return (code, register) -> {
+                first.into(code, register);
+                code.load(register, !and);
+            };
+        }
+        return (code, register) -> {
+            first.into(code, register);
+            Code.Label done = code.label();
+            if (and) {
+                code.jumpUnless(register, done);
+            } else {
+                code.jumpIf(register, done);
+            }
+            second.into(code, register);
+            code.bind(done);
         };
     }
 

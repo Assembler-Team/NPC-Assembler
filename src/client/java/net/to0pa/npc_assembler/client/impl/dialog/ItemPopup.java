@@ -1,10 +1,10 @@
 package net.to0pa.npc_assembler.client.impl.dialog;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.anim.Easing;
-import com.macuguita.mod_assembler.client.api.anim.Tween;
-import com.macuguita.mod_assembler.client.api.render.ImGuiItems;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.anim.Easing;
+import com.macuguita.assembler_core.client.api.anim.Tween;
+import com.macuguita.assembler_core.client.api.render.ImGuiItems;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
 import imgui.ImDrawList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;

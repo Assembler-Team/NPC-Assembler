@@ -12,6 +12,7 @@ import net.to0pa.npc_assembler.client.api.BlockPanel;
 import net.to0pa.npc_assembler.impl.block.BlockKinds;
 import net.to0pa.npc_assembler.impl.block.BlockValue;
 import net.to0pa.npc_assembler.impl.block.IsEmptyValue;
+import net.to0pa.npc_assembler.impl.block.LogicGateValue;
 import net.to0pa.npc_assembler.impl.block.ItemValue;
 import net.to0pa.npc_assembler.impl.block.MergeTextValue;
 import net.to0pa.npc_assembler.impl.block.NumberValue;
@@ -34,7 +35,6 @@ import net.to0pa.npc_assembler.impl.block.GetBlockValue;
 import net.to0pa.npc_assembler.impl.block.RandomValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.impl.block.TextValue;
-import net.to0pa.npc_assembler.impl.block.TimeUnitValue;
 import net.to0pa.npc_assembler.impl.block.Wait;
 import net.to0pa.npc_assembler.impl.util.RichText;
 import org.jetbrains.annotations.ApiStatus;
@@ -275,6 +275,20 @@ final class ValueEditors {
                 panel.label(Component.translatable("npc_assembler.editor.not_help"));
             }
         });
+        // "And" / "Or": [logic] and|or [logic]. Skin: copies of the Logic value's blue texture.
+        BlockEditor<LogicGateValue> gateEditor = new BlockEditor<>() {
+            @Override
+            public String summary(LogicGateValue block, NpcProgram program) {
+                return ""; // its holes and word are drawn inside it
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, LogicGateValue block) {
+                panel.label(Component.translatable(block.and ? "npc_assembler.editor.and_help" : "npc_assembler.editor.or_help"));
+            }
+        };
+        BlockEditors.register(BlockKinds.AND_VALUE, gateEditor);
+        BlockEditors.register(BlockKinds.OR_VALUE, gateEditor);
         BlockEditors.register(BlockKinds.IS_EMPTY_VALUE, new BlockEditor<IsEmptyValue>() {
             @Override
             public String summary(IsEmptyValue block, NpcProgram program) {
@@ -284,18 +298,6 @@ final class ValueEditors {
             @Override
             public void buildPanel(BlockPanel panel, IsEmptyValue block) {
                 panel.label(Component.translatable("npc_assembler.editor.is_empty_help"));
-            }
-        });
-        BlockEditors.register(BlockKinds.TIME_UNIT_VALUE, new BlockEditor<TimeUnitValue>() {
-            @Override
-            public String summary(TimeUnitValue block, NpcProgram program) {
-                return Component.translatable(block.unit.translationKey()).getString();
-            }
-
-            @Override
-            public void buildPanel(BlockPanel panel, TimeUnitValue block) {
-                panel.choice("npc_assembler.editor.wait_unit", List.of(Wait.Unit.values()), block.unit,
-                        value -> Component.translatable(value.translationKey()), value -> block.unit = value);
             }
         });
         // "Entity data": Check entity data as a value. Skin: block_data_value(_logic/_text).png, To0pa's pink block whose left strip

@@ -1,15 +1,15 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.ImGuiScreen;
-import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
-import com.macuguita.mod_assembler.client.api.render.ImGuiParticles;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
-import com.macuguita.mod_assembler.client.api.render.ImGuiTexture;
-import com.macuguita.mod_assembler.client.api.theme.ImGuiTheme;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiButton;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiPanel;
-import com.macuguita.mod_assembler.client.api.widget.ImGuiWidgets;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.ImGuiScreen;
+import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
+import com.macuguita.assembler_core.client.api.render.ImGuiParticles;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.render.ImGuiTexture;
+import com.macuguita.assembler_core.client.api.theme.ImGuiTheme;
+import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
+import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.ImGuiListClipper;
@@ -122,6 +122,7 @@ public final class ParticlePickerScreen extends ImGuiScreen {
         int visibleRows = Mth.clamp((int) ((displayH / unit - 96.0F) / CELL), 3, 8);
         float gridH = visibleRows * cellPx;
 
+        NpcImGui.pushPickerStyle(unit);
         ImGui.setNextWindowPos(displayW / 2.0F, displayH / 2.0F, ImGuiCond.Always, 0.5F, 0.5F);
         if (ImGuiPanel.LIGHT.begin("##particle_picker", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove)) {
             int panelText = Theme.get().panelText & 0xFFFFFF;
@@ -131,10 +132,12 @@ public final class ParticlePickerScreen extends ImGuiScreen {
             count.submit();
 
             ImGui.setNextItemWidth(gridW);
-            if (ImGuiWidgets.textField("particle_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
+            if (TextFields.field("particle_search", Component.translatable("npc_assembler.picker.search").getString(), search)) {
                 refresh();
                 scroll.reset();
             }
+
+            NpcImGui.gap(unit, 2.0F);
 
             ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
             if (ImGui.beginChild("##particle_grid", gridW, gridH, false, ImGuiWindowFlags.NoScrollWithMouse)) {
@@ -189,6 +192,7 @@ public final class ParticlePickerScreen extends ImGuiScreen {
             ImGui.endChild();
             ImGui.popStyleColor();
 
+            NpcImGui.gap(unit, 2.0F);
             float cancelW = 56.0F * unit;
             ImGui.setCursorPosX(ImGui.getCursorPosX() + Math.max(0.0F, gridW - cancelW));
             if (ImGuiButton.of(Component.translatable("gui.cancel")).withSize(cancelW, BUTTON_H * unit).submit()) {
@@ -196,6 +200,7 @@ public final class ParticlePickerScreen extends ImGuiScreen {
             }
         }
         ImGuiPanel.LIGHT.end();
+        NpcImGui.popPickerStyle();
 
         if (pendingClose != null) {
             Runnable action = pendingClose;

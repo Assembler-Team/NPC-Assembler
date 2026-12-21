@@ -1,10 +1,10 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
-import com.macuguita.mod_assembler.client.api.ImGuiScaling;
-import com.macuguita.mod_assembler.client.api.ImGuiScreen;
-import com.macuguita.mod_assembler.client.api.anim.SmoothScroll;
-import com.macuguita.mod_assembler.client.api.render.ImGuiSprite;
-import com.macuguita.mod_assembler.client.api.render.ImGuiText;
+import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.ImGuiScreen;
+import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
+import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
+import com.macuguita.assembler_core.client.api.render.ImGuiText;
 import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.ImGuiIO;
@@ -33,7 +33,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Wrapping multiline text editor built on Mod Assembler primitives ({@link ImGuiText} + {@link ImGuiScreen#typedText()})
+ * Wrapping multiline text editor built on Assembler Core primitives ({@link ImGuiText} + {@link ImGuiScreen#typedText()})
  * with live {@link RichText} syntax highlighting, undo/redo history and {@code ${...}} variable completion.
  */
 @ApiStatus.Internal
@@ -48,6 +48,7 @@ public final class RichTextInput {
 
     private static final float LINE_HEIGHT = 9.0F;
     private static final float INSET = 4.0F;
+    private static final float SINGLE_LINE_DROP = 2.0F;
     private static final float COMPLETION_ROW_H = 12.0F;
     private static final int MAX_UNDO = 100;
     private static final long UNDO_MERGE_MS = 1000L;
@@ -70,6 +71,14 @@ public final class RichTextInput {
     private int characterLimit = Integer.MAX_VALUE;
     private Component placeholder = Component.empty();
     private boolean readOnly;
+    // drawn without its text field frame, on a background of its own (the Text editor window)
+    private boolean frameless;
+    // one line, no wrapping, scrolled sideways to the cursor; Enter doesn't add a line (see consumeEnter)
+    private boolean singleLine;
+    private boolean enterPressed;
+    private float hScroll;
+    // the text color instead of the palette's, -1 for the palette's (a warning red, a custom item's blue...)
+    private int textColor = -1;
     private boolean dragging;
     private boolean focusRequested;
     private boolean cursorPlaced;
@@ -104,6 +113,27 @@ public final class RichTextInput {
 
     public void setPlaceholder(Component placeholder) {
         this.placeholder = Objects.requireNonNull(placeholder, "placeholder");
+    }
+
+    public void setFrameless(boolean frameless) {
+        this.frameless = frameless;
+    }
+
+    public void setSingleLine(boolean singleLine) {
+        this.singleLine = singleLine;
+    }
+
+    public void setTextColor(int rgb) {
+        this.textColor = rgb;
+    }
+
+    /**
+     * Whether Enter was pressed in a single line field since the last call.
+     */
+    public boolean consumeEnter() {
+        boolean pressed = enterPressed;
+        enterPressed = false;
+        return pressed;
     }
 
     public void setReadOnly(boolean readOnly) {
@@ -358,8 +388,10 @@ public final class RichTextInput {
         ImDrawList outerDrawList = ImGui.getWindowDrawList();
 
         boolean focused = !readOnly && isFocused();
-        ImGuiSprite.of(focused ? NpcImGui.SPRITE_TEXT_FIELD_FOCUSED : NpcImGui.SPRITE_TEXT_FIELD)
-                .draw(outerDrawList, x, y, width, height);
+        if (!frameless) {
+            ImGuiSprite.of(focused ? NpcImGui.SPRITE_TEXT_FIELD_FOCUSED : NpcImGui.SPRITE_TEXT_FIELD)
+                    .draw(outerDrawList, x, y, width, height);
+        }
 
         float pad = INSET * unit;
         float innerW = Math.max(20.0F, (width - pad * 2.0F) / unit);
@@ -377,10 +409,28 @@ public final class RichTextInput {
         // The child is inset in the frame: Dear ImGui ignores the padding of a child without a border.
         boolean overPadding = ImGui.isWindowHovered() && ImGui.isMouseHoveringRect(x, y, x + width, y + height);
         float viewW = Math.max(1.0F, width - pad * 2.0F);
-        float viewH = Math.max(1.0F, height - pad * 2.0F);
+        // a single line sits on whole pixels, in a frame a little below the middle like assembler_core's fields
+        float spare = height / unit - LINE_HEIGHT;
+        float drop = frameless ? 0.0F : SINGLE_LINE_DROP;
+        float padY = singleLine ? Math.min((float) Math.floor(spare / 2.0F) + drop, spare) * unit : pad;
+        float viewH = Math.max(1.0F, singleLine ? LINE_HEIGHT * unit : height - padY * 2.0F);
         float startX = ImGui.getCursorPosX();
         float startY = ImGui.getCursorPosY();
-        ImGui.setCursorPos(startX + pad, startY + pad);
+        if (singleLine) {
+            // keep the cursor in view
+            Font font = Minecraft.getInstance().font;
+            float viewGui = viewW / unit;
+            float cursorGui = font.width(text.substring(0, Math.min(cursor, text.length())));
+            if (font.width(text) + 2.0F <= viewGui) {
+                hScroll = 0.0F;
+            } else if (cursorGui - hScroll > viewGui - 2.0F) {
+                hScroll = cursorGui - viewGui + 2.0F;
+            } else if (cursorGui < hScroll) {
+                hScroll = cursorGui;
+            }
+            hScroll = Math.max(0.0F, hScroll);
+        }
+        ImGui.setCursorPos(startX + pad, startY + padY);
         ImGui.pushStyleColor(ImGuiCol.ChildBg, 0);
         if (ImGui.beginChild("##rich_" + id, viewW, viewH, false, ImGuiWindowFlags.NoScrollWithMouse)) {
             scroll.apply();
@@ -399,7 +449,7 @@ public final class RichTextInput {
                     activeFocus = new WeakReference<>(this);
                     focusTime = Util.getMillis();
                     cursorPlaced = true;
-                    int clickedIndex = indexAt(ImGui.getMousePosX() - contentX, ImGui.getMousePosY() - contentY, unit);
+                    int clickedIndex = indexAt(ImGui.getMousePosX() - contentX + hScroll * unit, ImGui.getMousePosY() - contentY, unit);
                     cursor = clickedIndex;
                     if (!ImGui.getIO().getKeyShift()) {
                         selectAnchor = clickedIndex;
@@ -412,7 +462,7 @@ public final class RichTextInput {
             }
             if (dragging) {
                 if (ImGui.isMouseDown(ImGuiMouseButton.Left)) {
-                    cursor = indexAt(ImGui.getMousePosX() - contentX, ImGui.getMousePosY() - contentY, unit);
+                    cursor = indexAt(ImGui.getMousePosX() - contentX + hScroll * unit, ImGui.getMousePosY() - contentY, unit);
                     focusTime = Util.getMillis();
                 } else {
                     dragging = false;
@@ -436,7 +486,7 @@ public final class RichTextInput {
             }
 
             ImDrawList drawList = ImGui.getWindowDrawList();
-            drawContents(drawList, contentX, contentY, contentW, unit, isFocused());
+            drawContents(drawList, contentX - hScroll * unit, contentY, contentW, unit, isFocused());
 
             if (isFocused() && !suggestions.isEmpty()) {
                 int cursorLine = lineOf(cursor);
@@ -489,7 +539,7 @@ public final class RichTextInput {
                         ? styledLine(lineTokens, line.start(), line.end())
                         : FormattedText.of(text.substring(line.start(), line.end()));
                 ImGuiText.of(styled)
-                        .withColor(palette.text() & 0xFFFFFF)
+                        .withColor((textColor >= 0 ? textColor : palette.text()) & 0xFFFFFF)
                         .draw(drawList, left, y);
             }
             // Cursor
@@ -560,7 +610,8 @@ public final class RichTextInput {
             if (ImGui.isKeyPressed(ImGuiKey.V, false)) {
                 String clip = ImGui.getClipboardText();
                 if (clip != null && !clip.isEmpty()) {
-                    replaceSelection(clip.replace("\r\n", "\n").replace('\r', '\n'), true);
+                    String pasted = clip.replace("\r\n", "\n").replace('\r', '\n');
+                    replaceSelection(singleLine ? pasted.replace('\n', ' ') : pasted, true);
                 }
                 return;
             }
@@ -605,7 +656,11 @@ public final class RichTextInput {
                 recordChange(text.substring(0, cursor) + text.substring(target), cursor, false);
             }
         } else if (ImGui.isKeyPressed(ImGuiKey.Enter, true) || ImGui.isKeyPressed(ImGuiKey.KeypadEnter, true)) {
-            replaceSelection("\n", true);
+            if (singleLine) {
+                enterPressed = true;
+            } else {
+                replaceSelection("\n", true);
+            }
         }
 
         String typed = ImGuiScreen.typedText();
@@ -740,7 +795,9 @@ public final class RichTextInput {
         laidOutFor = text;
         laidOutWidth = widthGuiUnits;
         List<LineRange> next = new ArrayList<>();
-        if (text.isEmpty()) {
+        if (singleLine) {
+            next.add(new LineRange(0, text.length()));
+        } else if (text.isEmpty()) {
             next.add(new LineRange(0, 0));
         } else {
             Minecraft.getInstance().font.getSplitter().splitLines(text, Math.max(10, (int) widthGuiUnits), Style.EMPTY, false,

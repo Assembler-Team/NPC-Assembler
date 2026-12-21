@@ -33,6 +33,7 @@ import net.to0pa.npc_assembler.impl.block.ScoreboardValue;
 import net.to0pa.npc_assembler.impl.block.Scoreboards;
 import net.to0pa.npc_assembler.impl.block.GetBlockValue;
 import net.to0pa.npc_assembler.impl.block.RandomValue;
+import net.to0pa.npc_assembler.impl.block.MathValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.impl.block.TextValue;
 import net.to0pa.npc_assembler.impl.block.Wait;
@@ -135,6 +136,20 @@ final class ValueEditors {
             public void buildPanel(BlockPanel panel, CalculationValue block) {
                 panel.choice("npc_assembler.editor.operator", List.of(CalculationValue.Operator.values()), block.operator,
                         value -> Component.translatable(value.translationKey()), value -> block.operator = value);
+            }
+        });
+        // "Math": function [number], the function picked like Calculation's operation. Skin: copy of Calculation's.
+        BlockEditors.register(BlockKinds.MATH_VALUE, new BlockEditor<MathValue>() {
+            @Override
+            public String summary(MathValue block, NpcProgram program) {
+                return ""; // its function name and hole are drawn inside it
+            }
+
+            @Override
+            public void buildPanel(BlockPanel panel, MathValue block) {
+                panel.label(Component.translatable("npc_assembler.editor.math_value_help"));
+                panel.choice("npc_assembler.editor.math_function", List.of(MathValue.Function.values()), block.function,
+                        value -> Component.translatable(value.translationKey()), value -> block.function = value);
             }
         });
         BlockEditors.register(BlockKinds.RANDOM_VALUE, new BlockEditor<RandomValue>() {

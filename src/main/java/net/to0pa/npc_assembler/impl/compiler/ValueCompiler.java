@@ -51,7 +51,7 @@ final class ValueCompiler {
     private static boolean mayBeNil(ValueBlock<?> value) {
         return !(value instanceof NumberValue || value instanceof BooleanValue || value instanceof TextValue
                 || value instanceof ItemValue || value instanceof BlockValue
-                || value instanceof RandomValue || value instanceof CalculationValue || value instanceof CompareValue
+                || value instanceof RandomValue || value instanceof CalculationValue || value instanceof MathValue || value instanceof CompareValue
                 || value instanceof NotValue || value instanceof LogicGateValue || value instanceof IsEmptyValue || value instanceof MergeTextValue
                 || value instanceof CompareTextValue || value instanceof CompareSlotValue
                 || value instanceof ConvertTextValue);
@@ -79,6 +79,9 @@ final class ValueCompiler {
         }
         if (block instanceof CalculationValue calculation) {
             return calculation(calculation, position);
+        }
+        if (block instanceof MathValue math) {
+            return math(math, position);
         }
         if (block instanceof CompareValue compare) {
             return Expr.compareNumbers(compare.comparison,
@@ -219,6 +222,23 @@ final class ValueCompiler {
             case POWER -> Expr.binary(Op.POW, first, second);
         };
         return Expr.clampNumber(result);
+    }
+
+    private static Expr math(MathValue block, @Nullable ExternalSetting<?> position) {
+        Expr input = setting(block, MathValue.INPUT, position, Expr.number(0));
+        Optional<Double> constant = Expr.staticNumber(input);
+        if (constant.isPresent()) {
+            return Expr.number(NumberValue.clamp(block.function.apply(constant.get())));
+        }
+        // the number in the hole is already within the Number range, and none of these leave it
+        return switch (block.function) {
+            case SQUARE_ROOT -> Expr.host("std:sqrt", input);
+            case ABSOLUTE -> Expr.host("std:abs", input);
+            // std:floor / ceil / round give an int; adding 0.0 keeps Number blocks consistently Double
+            case FLOOR -> Expr.binary(Op.ADD, Expr.host("std:floor", input), Expr.number(0.0));
+            case CEIL -> Expr.binary(Op.ADD, Expr.host("std:ceil", input), Expr.number(0.0));
+            case ROUND -> Expr.binary(Op.ADD, Expr.host("std:round", input), Expr.number(0.0));
+        };
     }
 
     private static Expr mergeText(MergeTextValue merge, @Nullable ExternalSetting<?> position) {

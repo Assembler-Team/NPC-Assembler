@@ -14,6 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.HashSet;
 
 /**
  * Builds a module with one function, {@link #ENTRY}. Registers are handed out like a stack: take one, and
@@ -50,15 +52,33 @@ public final class Code {
     private final Map<String, Integer> variables = new HashMap<>();
     // reserved register holding the visual runtime's __vars map when dynamic chat variable names are used, or -1
     private int varsMapRegister = -1;
+    // chat variables remembered after the chat ends: read and written in the NPC's memory of the player
+    // (npc_assembler:var.recall / var.remember) instead of registers or session slots
+    private final Set<String> remembered = new HashSet<>();
+    // a remembering Set variable gets its name from a hole: a variable missing from __vars is looked up in memory
+    private boolean recallMissing;
     private int top;
     private int registers;
+
+    void remember(Set<String> names, boolean recallMissing) {
+        remembered.addAll(names);
+        this.recallMissing = recallMissing;
+    }
+
+    boolean isRemembered(String name) {
+        return remembered.contains(name);
+    }
+
+    boolean recallMissing() {
+        return recallMissing;
+    }
 
     void reserveVariables(List<String> names) {
         for (String name : names) {
             if (registerVariables.size() >= MAX_REGISTER_VARIABLES) {
                 break;
             }
-            if (!registerVariables.containsKey(name)) {
+            if (!registerVariables.containsKey(name) && !remembered.contains(name)) {
                 registerVariables.put(name, allocate());
             }
         }

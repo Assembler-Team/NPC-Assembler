@@ -38,6 +38,11 @@ public final class NpcWalks {
     private static final double LONG_RANGE_DISTANCE = 12.0;
     private static final int STUCK_TICKS = 60;
     private static final int MAX_STALLED_REPATHS = 2;
+    // Final approach: once in the target block, slide to its bottom-centre and wait to stand on the ground.
+    private static final double CENTER_TOLERANCE = 0.02;
+    private static final double MIN_SETTLE_SPEED = 0.06;
+    private static final double MAX_SETTLE_SPEED = 0.3;
+    private static final int SETTLE_TICKS = 60;
 
     private static final class Walk {
         final Entity npc;
@@ -60,6 +65,9 @@ public final class NpcWalks {
         int stuck;
         int stalledRepaths;
         boolean unreachable;
+        boolean settling;
+        double settleSpeed;
+        int settleTicks;
 
         Walk(Entity npc, BlockPos target, @Nullable UUID follower, boolean restoreNoAi,
                 boolean restoreRestriction, @Nullable BlockPos restrictCenter, int restrictRadius,
@@ -124,7 +132,9 @@ public final class NpcWalks {
                 mob.clearRestriction();
             }
             mob.getNavigation().stop();
-            if (!isMidairGroundMob(mob) && !startPath(mob, walk)) {
+            if (walk.arrivalRadius <= 0.0 && isNearTarget(walk, 0.65)) {
+                beginSettle(walk, mob); // already in the target block: only the slide to its centre is left
+            } else if (!isMidairGroundMob(mob) && !startPath(mob, walk)) {
                 if (old != null) {
                     stop(old);
                 } else if (restoreRestriction && !mob.isLeashed()) {
@@ -235,7 +245,65 @@ public final class NpcWalks {
         }
         double flat = Math.hypot(walk.targetPos.x - pos.x, walk.targetPos.z - pos.z);
         double dy = Math.abs(walk.targetPos.y - pos.y);
-        return flat < 0.65 && dy < 1.0;
+        return flat <= CENTER_TOLERANCE && dy < 0.5 && isGrounded(walk.npc);
+    }
+
+    // Inside the target block (roughly): close enough to finish with a straight slide to its centre.
+    private static boolean isNearTarget(Walk walk, double flatRange) {
+        Vec3 pos = walk.npc.position();
+        double flat = Math.hypot(walk.targetPos.x - pos.x, walk.targetPos.z - pos.z);
+        double dy = Math.abs(walk.targetPos.y - pos.y);
+        return flat < flatRange && dy < 1.0;
+    }
+
+    // Standing on something (or an entity that doesn't fall), so the walk can end without leaving it in mid-air.
+    private static boolean isGrounded(Entity npc) {
+        return npc.onGround() || npc.isNoGravity() || npc.isInWater() || npc.isInLava() || npc.isPassenger()
+                || (npc instanceof Mob mob && !(mob.getNavigation() instanceof GroundPathNavigation));
+    }
+
+    private static void beginSettle(Walk walk, Mob mob) {
+        walk.settling = true;
+        walk.settleTicks = 0;
+        walk.settleSpeed = Mth.clamp(walk.velocity.length(), MIN_SETTLE_SPEED, MAX_SETTLE_SPEED);
+        mob.getNavigation().stop();
+        if (mob.getBrain().checkMemory(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED)) {
+            mob.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        }
+    }
+
+    // Slides the mob to the exact bottom-centre of the target and ends the walk only once it stands there.
+    private static boolean settle(Walk walk, Mob mob) {
+        // brain mobs (villagers...) may pick a new walk target of their own: keep them still
+        if (!mob.getNavigation().isDone()) {
+            mob.getNavigation().stop();
+        }
+        if (mob.getBrain().checkMemory(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED)) {
+            mob.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        }
+        mob.setZza(0.0F);
+        mob.setXxa(0.0F);
+        Vec3 pos = mob.position();
+        double dx = walk.targetPos.x - pos.x;
+        double dz = walk.targetPos.z - pos.z;
+        double flat = Math.hypot(dx, dz);
+        Vec3 motion = mob.getDeltaMovement();
+        mob.setDeltaMovement(0.0, motion.y, 0.0);
+        if (flat > CENTER_TOLERANCE) {
+            double move = Math.min(walk.settleSpeed, flat);
+            mob.move(MoverType.SELF, new Vec3(dx / flat * move, 0.0, dz / flat * move));
+            float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+            mob.setYRot(yaw);
+            mob.setYBodyRot(yaw);
+            mob.setYHeadRot(yaw);
+            pos = mob.position();
+            flat = Math.hypot(walk.targetPos.x - pos.x, walk.targetPos.z - pos.z);
+        }
+        if (flat <= CENTER_TOLERANCE && isGrounded(mob)) {
+            return true;
+        }
+        // Something in the way (a wall, a fence) or a long fall: give up after a while, wherever it stands.
+        return ++walk.settleTicks > SETTLE_TICKS && isGrounded(mob);
     }
 
     private static boolean isMidairGroundMob(Mob mob) {
@@ -313,19 +381,27 @@ public final class NpcWalks {
 
     private static boolean stepMob(Walk walk, Mob mob) {
         forgetTarget(mob);
-        if (hasArrived(walk)) {
-            return true;
+        if (walk.settling) {
+            return settle(walk, mob);
+        }
+        if (walk.arrivalRadius > 0.0) {
+            if (hasArrived(walk)) {
+                return true;
+            }
+        } else if (isNearTarget(walk, 0.65)) {
+            beginSettle(walk, mob);
+            return settle(walk, mob);
         }
         PathNavigation navigation = mob.getNavigation();
         Path current = navigation.getPath();
         // Fast walks can overshoot vanilla's small waypoint box on the final node of a reachable path.
-        if (current != null && current.canReach() && current.getNextNodeIndex() >= current.getNodeCount() - 1) {
-            Vec3 pos = mob.position();
-            double flat = Math.hypot(walk.targetPos.x - pos.x, walk.targetPos.z - pos.z);
-            double dy = Math.abs(walk.targetPos.y - pos.y);
-            if (flat < Math.max(0.6, walk.velocity.length() + 0.25) && dy < 1.0) {
+        if (current != null && current.canReach() && current.getNextNodeIndex() >= current.getNodeCount() - 1
+                && isNearTarget(walk, Math.max(0.6, walk.velocity.length() + 0.25))) {
+            if (walk.arrivalRadius > 0.0) {
                 return true;
             }
+            beginSettle(walk, mob);
+            return settle(walk, mob);
         }
         if (!navigation.isDone()) {
             if (current != null && mob.getBrain().checkMemory(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED)
@@ -371,8 +447,10 @@ public final class NpcWalks {
         double dz = walk.targetPos.z - pos.z;
         double flat = Math.hypot(dx, dz);
         double dy = Math.abs(walk.targetPos.y - pos.y);
-        double stopDist = Math.max(0.35, walk.arrivalRadius);
-        if (flat < stopDist && dy < 1.5) {
+        double stopDist = walk.arrivalRadius > 0.0 ? walk.arrivalRadius : CENTER_TOLERANCE;
+        // Entities moved by hand here (no AI physics) don't fall, so only AI-driven ones wait to land.
+        boolean landed = !(npc instanceof LivingEntity living && living.isEffectiveAi()) || isGrounded(npc);
+        if (flat <= stopDist && dy < 1.5 && landed) {
             return true;
         }
         double distance = pos.distanceTo(walk.targetPos);
@@ -383,7 +461,11 @@ public final class NpcWalks {
             walk.unreachable = true;
             return true;
         }
-        if (flat < 1.0E-4) {
+        if (flat <= CENTER_TOLERANCE) {
+            // centred, waiting to land
+            if (npc instanceof LivingEntity living && living.isEffectiveAi()) {
+                living.setDeltaMovement(0.0, living.getDeltaMovement().y, 0.0);
+            }
             return false;
         }
         float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;

@@ -39,6 +39,7 @@ public final class ProgramCompiler {
 
     public static BytecodeModule compile(NpcProgram program) {
         ProgramCompiler compiler = new ProgramCompiler();
+        compiler.code.remember(Variables.rememberedNames(program.script), Variables.hasExternalRemember(program.script));
         if (Variables.hasExternalChatName(program.script)) {
             compiler.code.reserveVarsMap();
         } else {
@@ -135,6 +136,11 @@ public final class ProgramCompiler {
             if (set.global) {
                 int value = emit(valueExpr);
                 call(Expr.host("npc_assembler:global.set", ValueCompiler.variableName(set), Expr.register(value)));
+                code.release(value);
+            } else if (set.remember || !set.hasExternalName() && code.isRemembered(set.name)) {
+                // remembered after the chat: kept in the NPC's memory of the player (an empty hole forgets it)
+                int value = emit(valueExpr);
+                call(Expr.host("npc_assembler:var.remember", ValueCompiler.variableName(set), Expr.register(value)));
                 code.release(value);
             } else if (code.varsMapRegister().isPresent()) {
                 int map = code.varsMapRegister().getAsInt();

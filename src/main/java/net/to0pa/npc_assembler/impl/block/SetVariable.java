@@ -33,6 +33,10 @@ public final class SetVariable extends Program {
     public final boolean global;
     // the type the variable is locked to, ValueType.ANY while it is not (kept up to date by Variables.sync)
     public ValueType<?> type;
+    // "Remember after the chat": the variable is kept in the NPC's memory of the player (NpcMemory, saved with the
+    // NPC) instead of the chat session, so the next chat with that player starts with it. One Set block of a name
+    // with it on makes every Set / Get of that name use the memory (see Variables.rememberedNames). Chat only.
+    public boolean remember;
 
     public SetVariable(String id, String name, ValueType<?> type) {
         this(id, name, type, false);
@@ -93,10 +97,15 @@ public final class SetVariable extends Program {
         if (type != ValueType.ANY) {
             output.putString("variable_type", type.name());
         }
+        if (remember && !global) {
+            output.putBoolean("remember", true);
+        }
     }
 
     static SetVariable read(String id, ValueInput input) {
-        return new SetVariable(id, input.getStringOr("variable", ""), readType(input), false);
+        SetVariable set = new SetVariable(id, input.getStringOr("variable", ""), readType(input), false);
+        set.remember = input.getBooleanOr("remember", false);
+        return set;
     }
 
     static SetVariable readGlobal(String id, ValueInput input) {
@@ -110,7 +119,9 @@ public final class SetVariable extends Program {
 
     @Override
     public SetVariable copy() {
-        return copyExternals(new SetVariable(id, name, type, global));
+        SetVariable copy = new SetVariable(id, name, type, global);
+        copy.remember = remember;
+        return copyExternals(copy);
     }
 
     public static SetVariable createDefault() {

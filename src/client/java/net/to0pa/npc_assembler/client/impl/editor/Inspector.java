@@ -308,7 +308,16 @@ public final class Inspector implements BlockPanel {
         }
 
         ImGui.setNextWindowPos(rx * unit, ry * unit);
-        ImGui.setNextWindowSize(Math.max(24.0F, rw) * unit, Math.max(24.0F, rh) * unit);
+        float windowW = Math.max(24.0F, rw);
+        float windowH = Math.max(24.0F, rh);
+        ImGui.setNextWindowSize(windowW * unit, windowH * unit);
+        if (!measuring) {
+            // While the panel opens or shrinks it is smaller than its contents. ImGui then counts the window as
+            // scrollable and the panel background leaves out a scrollbar strip on the right (even with NoScrollbar),
+            // which showed as a missing right side. The body scrolls in its own child, so the window never has to.
+            ImGui.setNextWindowContentSize(Math.max(1.0F, windowW - 2 * PAD) * unit,
+                    Math.max(1.0F, windowH - 2 * PAD) * unit);
+        }
         ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, PAD * unit, PAD * unit);
         ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, GAP * unit, GAP * unit);
         if (ImGuiPanel.LIGHT.begin(name, flags)) {
@@ -722,7 +731,21 @@ public final class Inspector implements BlockPanel {
         info.hasMannequin = true;
         category("npc_assembler.editor.category.mannequin");
         if (!folded) {
-            plainText("npc_assembler.editor.mannequin_skin", info.mannequinSkin, 16, value -> info.mannequinSkin = value.trim());
+            labeledChoice("npc_assembler.editor.mannequin_skin_source", List.of(false, true), info.mannequinUseTexture,
+                    texture -> Component.translatable(texture ? "npc_assembler.editor.mannequin_skin_source.texture"
+                            : "npc_assembler.editor.mannequin_skin_source.player"),
+                    value -> info.mannequinUseTexture = value);
+            if (info.mannequinUseTexture) {
+                // a base64 texture value, a whole /data merge command, a skin URL or its hash (see MannequinSettings)
+                textFieldWithHint("npc_assembler.editor.mannequin_texture", info.mannequinTexture,
+                        Component.translatable("npc_assembler.editor.mannequin_texture.hint").getString(), 8192,
+                        (value, id) -> {
+                            info.mannequinTexture = value.trim();
+                            screen.markEdited(id);
+                        });
+            } else {
+                plainText("npc_assembler.editor.mannequin_skin", info.mannequinSkin, 16, value -> info.mannequinSkin = value.trim());
+            }
             labeledChoice("npc_assembler.editor.mannequin_pose", List.of(MannequinPose.values()), info.mannequinPose,
                     pose -> Component.translatable(pose.translationKey()), value -> info.mannequinPose = value);
         }

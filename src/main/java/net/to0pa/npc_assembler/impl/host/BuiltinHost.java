@@ -101,6 +101,17 @@ public final class BuiltinHost {
                 .description("The number rounded to the nearest whole one, halves up.")
                 .param("value", Type.NUM).returns(Type.INT)
                 .impl((context, args) -> HostResult.value(whole(Math.floor(args.number(0) + 0.5)))));
+        registry.register(BuiltinHost.<C>function("std:sqrt", Effect.PURE)
+                .description("The square root of the number, 0 for a negative one.")
+                .param("value", Type.NUM).returns(Type.NUM)
+                .impl((context, args) -> {
+                    double value = args.number(0);
+                    return HostResult.value(value < 0 || Double.isNaN(value) ? 0.0 : Math.sqrt(value));
+                }));
+        registry.register(BuiltinHost.<C>function("std:abs", Effect.PURE)
+                .description("The number without its sign.")
+                .param("value", Type.NUM).returns(Type.NUM)
+                .impl((context, args) -> HostResult.value(Math.abs(args.number(0)))));
         // both ends are included
         registry.register(BuiltinHost.<C>function("std:random_int", Effect.READ)
                 .description("A random whole number between the two, both included.")

@@ -138,6 +138,17 @@ final class VariableEditors {
                     panel.label(Component.translatable(block.type == ValueType.ANY
                             ? "npc_assembler.editor.variable_unlocked" : "npc_assembler.editor.variable_locked", typeName(block.type)));
                 }
+                if (!block.global) {
+                    panel.toggle("npc_assembler.editor.variable_remember", block.remember, value -> {
+                        block.remember = value;
+                        panel.rebuild();
+                    });
+                    if (block.remember) {
+                        panel.label(Component.translatable("npc_assembler.editor.variable_remember_help"));
+                    } else if (!block.hasExternalName() && Variables.rememberedNames(panel.program().script).contains(block.name)) {
+                        panel.label(Component.translatable("npc_assembler.editor.variable_remembered_elsewhere"));
+                    }
+                }
                 if (block.name.isEmpty() && !block.hasExternalName()) {
                     panel.warning(Component.translatable("npc_assembler.editor.variable_no_name"));
                 }
@@ -224,6 +235,9 @@ final class VariableEditors {
                         });
                 panel.label(Component.translatable(block.type == ValueType.ANY
                         ? "npc_assembler.editor.variable_unlocked" : "npc_assembler.editor.variable_locked", typeName(block.type)));
+                if (Variables.rememberedNames(panel.program().script).contains(block.name)) {
+                    panel.label(Component.translatable("npc_assembler.editor.variable_remembered"));
+                }
                 if (!known) {
                     panel.warning(Component.translatable("npc_assembler.editor.get_variable_unknown"));
                 }

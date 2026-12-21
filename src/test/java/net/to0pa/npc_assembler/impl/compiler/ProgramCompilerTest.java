@@ -164,6 +164,45 @@ class ProgramCompilerTest {
         assertEquals(true, runsYes((ValueBlock<?>) fill(LogicGateValue.or(null), LogicGateValue.SECOND, new BooleanValue(null, true))));
     }
 
+    @Test
+    void mathBlock() {
+        double[][] cases = {{9, 3}, {-4, 0}, {2.25, 1.5}};
+        for (double[] c : cases) {
+            assertMath(MathValue.Function.SQUARE_ROOT, c[0], c[1]);
+        }
+        assertMath(MathValue.Function.FLOOR, 2.7, 2);
+        assertMath(MathValue.Function.FLOOR, -2.2, -3);
+        assertMath(MathValue.Function.CEIL, 2.2, 3);
+        assertMath(MathValue.Function.CEIL, -2.7, -2);
+        assertMath(MathValue.Function.ROUND, 2.5, 3);
+        assertMath(MathValue.Function.ROUND, -2.6, -3);
+        assertMath(MathValue.Function.ABSOLUTE, -7.5, 7.5);
+        assertMath(MathValue.Function.ABSOLUTE, 4, 4);
+        // an empty hole counts as 0
+        assertTrue(runsYes(equalTo(new MathValue(null, MathValue.Function.ABSOLUTE), 0)));
+    }
+
+    private static void assertMath(MathValue.Function function, double input, double expected) {
+        // a constant in the hole is worked out when compiling
+        MathValue constant = new MathValue(null, function);
+        fill(constant, MathValue.INPUT, new NumberValue(null, input));
+        assertTrue(runsYes(equalTo(constant, expected)), function + " " + input);
+        // a number only known when the program runs: an unset variable (0) + input
+        CalculationValue dynamic = new CalculationValue(null, CalculationValue.Operator.ADD);
+        fill(dynamic, TwoNumberValue.FIRST, new GetVariable(null, "unset", ValueType.NUMBER));
+        fill(dynamic, TwoNumberValue.SECOND, new NumberValue(null, input));
+        MathValue running = new MathValue(null, function);
+        fill(running, MathValue.INPUT, dynamic);
+        assertTrue(runsYes(equalTo(running, expected)), function + " " + input + " (dynamic)");
+    }
+
+    private static CompareValue equalTo(ValueBlock<?> value, double expected) {
+        CompareValue equal = new CompareValue(null, CompareValue.Comparison.EQUAL);
+        fill(equal, TwoNumberValue.FIRST, value);
+        fill(equal, TwoNumberValue.SECOND, new NumberValue(null, expected));
+        return equal;
+    }
+
     private static LogicGateValue gate(LogicGateValue gate, ValueBlock<?> first, ValueBlock<?> second) {
         fill(gate, LogicGateValue.FIRST, first);
         fill(gate, LogicGateValue.SECOND, second);
@@ -306,6 +345,58 @@ class ProgramCompilerTest {
         assertEquals(0, module.variables());
         assertEquals(Set.of("npc_assembler:dialog.show", "npc_assembler:text.format"), importNames(module));
         assertEquals(List.of("dialog 10"), new FakeSession().start(compiled).log);
+    }
+
+    @Test
+    void rememberedChatVariablesSurviveTheEndOfTheChat() {
+        SetVariable setScore = new SetVariable(null, "score", ValueType.NUMBER);
+        setScore.remember = true;
+        fill(setScore, SetVariable.setting(ValueType.NUMBER), new NumberValue(null, 7));
+        ConvertTextValue firstText = new ConvertTextValue(null);
+        fill(firstText, ConvertTextValue.INPUT, new GetVariable(null, "score", ValueType.NUMBER));
+        NpcProgram first = program(setScore, fill(say("own"), Dialog.pageSetting(0), firstText));
+
+        // a later chat (another program of the same NPC): the variable starts with the remembered value
+        CalculationValue plusThree = new CalculationValue(null, CalculationValue.Operator.ADD);
+        fill(plusThree, TwoNumberValue.FIRST, new GetVariable(null, "score", ValueType.NUMBER));
+        fill(plusThree, TwoNumberValue.SECOND, new NumberValue(null, 3));
+        SetVariable updateScore = new SetVariable(null, "score", ValueType.NUMBER);
+        updateScore.remember = true;
+        fill(updateScore, SetVariable.setting(ValueType.NUMBER), plusThree);
+        ConvertTextValue secondText = new ConvertTextValue(null);
+        fill(secondText, ConvertTextValue.INPUT, new GetVariable(null, "score", ValueType.NUMBER));
+        NpcProgram second = program(updateScore, fill(say("own"), Dialog.pageSetting(0), secondText));
+
+        assertTrue(importNames(ProgramCompiler.compile(first)).contains("npc_assembler:var.remember"));
+        FakeSession session = new FakeSession().start(first);
+        session.start(second);
+        assertEquals(List.of("dialog 7", "dialog 10"), session.log);
+        assertEquals(10.0, session.memory.player(new java.util.UUID(0, 1), () -> {}).number("var:score"));
+    }
+
+    @Test
+    void rememberedVariablesWithANameFromAHoleAreFoundInALaterChat() {
+        NpcProgram first = program(rememberedByHole("gold", 42));
+        GetVariable getGold = new GetVariable(null, "gold", ValueType.NUMBER);
+        ConvertTextValue goldText = new ConvertTextValue(null);
+        fill(goldText, ConvertTextValue.INPUT, getGold);
+        NpcProgram second = program(rememberedByHole("silver", 1), fill(say("own"), Dialog.pageSetting(0), goldText));
+
+        FakeSession session = new FakeSession().start(first);
+        session.start(second);
+        assertEquals(List.of("dialog 42"), session.log);
+    }
+
+    private static SetVariable rememberedByHole(String name, double value) {
+        SetVariable set = new SetVariable(null, "", ValueType.ANY);
+        set.remember = true;
+        set.setExternal(SetVariable.NAME_SETTING.key(), true);
+        MergeTextValue dynamicName = new MergeTextValue(null);
+        fill(dynamicName, MergeTextValue.FIRST, new TextValue(null, name.substring(0, 2)));
+        fill(dynamicName, MergeTextValue.SECOND, new TextValue(null, name.substring(2)));
+        fill(set, SetVariable.NAME_SETTING, dynamicName);
+        fill(set, SetVariable.setting(ValueType.ANY), new NumberValue(null, value));
+        return set;
     }
 
     @Test

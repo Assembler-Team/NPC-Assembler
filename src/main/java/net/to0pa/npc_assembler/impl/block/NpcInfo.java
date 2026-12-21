@@ -54,6 +54,9 @@ public final class NpcInfo {
     // A mannequin NPC's skin and pose, put on it whenever it is saved from the editor.
     public boolean hasMannequin;
     public String mannequinSkin = "";
+    // Skin from a texture (base64 "textures" value, skin URL or hash) instead of a player name.
+    public boolean mannequinUseTexture;
+    public String mannequinTexture = "";
     public MannequinPose mannequinPose = MannequinPose.STANDING;
     // Settings that addons keep on the NPC (for example its AI personality), by namespaced key like "mymod:thing".
     // Saved with the NPC, copied with it, and part of undo, like the built-in settings. Empty values are not kept.
@@ -167,6 +170,12 @@ public final class NpcInfo {
         if (hasMannequin) {
             ValueOutput mannequin = output.child("mannequin");
             mannequin.putString("skin", mannequinSkin);
+            if (mannequinUseTexture) {
+                mannequin.putBoolean("use_texture", true);
+            }
+            if (!mannequinTexture.isEmpty()) {
+                mannequin.putString("texture", mannequinTexture);
+            }
             mannequin.store("pose", MannequinPose.CODEC, mannequinPose);
         }
         if (!addonSettings.isEmpty()) {
@@ -214,6 +223,8 @@ public final class NpcInfo {
         input.child("mannequin").ifPresent(mannequin -> {
             info.hasMannequin = true;
             info.mannequinSkin = mannequin.getStringOr("skin", info.mannequinSkin);
+            info.mannequinUseTexture = mannequin.getBooleanOr("use_texture", false);
+            info.mannequinTexture = mannequin.getStringOr("texture", "");
             info.mannequinPose = mannequin.read("pose", MannequinPose.CODEC).orElse(MannequinPose.STANDING);
         });
         input.read("addons", ADDON_SETTINGS_CODEC).ifPresent(info.addonSettings::putAll);

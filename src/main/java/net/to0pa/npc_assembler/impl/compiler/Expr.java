@@ -44,11 +44,28 @@ interface Expr {
         @Override
         public void into(Code code, int register) {
             OptionalInt varsMap = code.varsMapRegister();
+            // a variable remembered after the chat is read from the NPC's memory of the player
+            String known = varsMap.isPresent() ? staticString(nameExpr).orElse(null) : staticName;
+            if (known != null && code.isRemembered(known)) {
+                ofType(host("npc_assembler:var.recall", constant(known)), expectedType).into(code, register);
+                return;
+            }
             if (varsMap.isPresent()) {
                 Expr lookup = (targetCode, targetReg) -> {
                     int key = targetCode.allocate();
                     nameExpr.into(targetCode, key);
                     targetCode.abc(Op.INDEX, targetReg, varsMap.getAsInt(), key);
+                    if (targetCode.recallMissing()) {
+                        // not set in this chat: maybe remembered by a Set block whose name came from a hole
+                        int missing = targetCode.allocate();
+                        targetCode.load(missing, null);
+                        targetCode.abc(Op.EQ, missing, targetReg, missing);
+                        Code.Label done = targetCode.label();
+                        targetCode.jumpUnless(missing, done);
+                        targetCode.release(missing);
+                        host("npc_assembler:var.recall", register(key)).into(targetCode, targetReg);
+                        targetCode.bind(done);
+                    }
                     targetCode.release(key);
                 };
                 ofType(lookup, expectedType).into(code, register);

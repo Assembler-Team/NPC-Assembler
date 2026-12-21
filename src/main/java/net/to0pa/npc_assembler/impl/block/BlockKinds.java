@@ -53,6 +53,7 @@ public final class BlockKinds {
     public static final BlockKind DESTROY_BLOCK = builtin("destroy_block", DestroyBlock::read, DestroyBlock::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));
     public static final BlockKind NUMBER_VALUE = builtin("number_value", NumberValue::read, NumberValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
     public static final BlockKind CALCULATION_VALUE = builtin("calculation_value", CalculationValue::read, CalculationValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
+    public static final BlockKind MATH_VALUE = builtin("math_value", MathValue::read, MathValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
     public static final BlockKind RANDOM_VALUE = builtin("random_value", RandomValue::read, RandomValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
     public static final BlockKind COMPARE_VALUE = builtin("compare_value", CompareValue::read, CompareValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.NUMBERS));
     public static final BlockKind TEXT_VALUE = builtin("text_value", TextValue::read, TextValue::createDefault, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.TEXT));

@@ -10,7 +10,9 @@ import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.ShortTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.server.MinecraftServer;
+import net.to0pa.npc_assembler.api.runtime.NpcMemory;
 import net.to0pa.npc_assembler.api.value.ItemSpec;
 import net.to0pa.npc_assembler.api.variable.GlobalVariables;
 import net.to0pa.npc_assembler.impl.host.ItemHandle;
@@ -26,16 +28,37 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 // Global variables (Set / Get global variable) in the world's command storage, see GlobalVariables.
-// Chat session variables live inside the VM itself (reserved registers, session slots, and the vars map).
+// Chat session variables live inside the VM itself (reserved registers, session slots, and the vars map), except
+// the ones remembered after the chat (Set variable's "Remember after the chat"): those are in the NPC's memory of the
+// player (NpcMemory, saved with the NPC), under "var:<name>" (number, text, true/false) or "var_item:<name>" (an item
+// as SNBT text).
 @ApiStatus.Internal
 public final class VariableFunctions {
     // how many global variables the blocks create (commands and mods can add more)
     static final int MAX_GLOBALS = 4096;
     static final int MAX_GLOBAL_NAME_LENGTH = 64;
 
+    static final String MEMORY_KEY = "var:";
+    static final String MEMORY_ITEM_KEY = "var_item:";
+
     private VariableFunctions() {}
 
     public static void register(HostRegistry<MinecraftHostContext> registry) {
+        registry.register(Functions.function("var.recall", Effect.READ)
+                .description("A chat variable remembered after the chat, from what the NPC remembers about this player; nil when none.")
+                .param("name", Type.STR.orNil()).returns(Type.ANY)
+                .impl((context, args) -> args.optionalString(0)
+                        .flatMap(name -> recall(context.playerMemory(), name))
+                        .map(HostResult::value)
+                        .orElseGet(HostResult::nil)));
+        registry.register(Functions.function("var.remember", Effect.WRITE)
+                .description("Keeps a chat variable after the chat, in what the NPC remembers about this player (nil forgets it).")
+                .param("name", Type.STR.orNil()).param("value", Type.ANY)
+                .impl((context, args) -> {
+                    args.optionalString(0).filter(name -> !name.isEmpty())
+                            .ifPresent(name -> remember(context.playerMemory(), name, args.raw(1)));
+                    return HostResult.nil();
+                }));
         registry.register(Functions.function("global.get", Effect.READ)
                 .description("The value of a global variable (command storage npc_assembler:globals), by name; nil when not set.")
                 .param("name", Type.STR.orNil()).returns(Type.ANY)
@@ -63,6 +86,62 @@ public final class VariableFunctions {
                     GlobalVariables.set(server, name, tag.orElse(null));
                     return HostResult.nil();
                 }));
+    }
+
+    private static Optional<Object> recall(NpcMemory memory, String name) {
+        String key = MEMORY_KEY + name;
+        Double number = memory.number(key);
+        if (number != null) {
+            return Optional.of(number);
+        }
+        String text = memory.text(key);
+        if (text != null) {
+            return Optional.of(text);
+        }
+        Boolean flag = memory.flag(key);
+        if (flag != null) {
+            return Optional.of(flag);
+        }
+        String item = memory.text(MEMORY_ITEM_KEY + name);
+        if (item == null) {
+            return Optional.empty();
+        }
+        try {
+            return ItemSpec.CODEC.parse(NbtOps.INSTANCE, TagParser.parseTag(item)).result().map(ItemObject::new);
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    // a value that cannot be remembered (or too long, or one key too many for the memory) is dropped
+    private static void remember(NpcMemory memory, String name, @Nullable Object value) {
+        String key = MEMORY_KEY + name;
+        String itemKey = MEMORY_ITEM_KEY + name;
+        try {
+            if (value instanceof Number number) {
+                memory.forget(itemKey);
+                memory.set(key, number.doubleValue());
+            } else if (value instanceof String text) {
+                memory.forget(itemKey);
+                memory.set(key, text);
+            } else if (value instanceof Boolean flag) {
+                memory.forget(itemKey);
+                memory.set(key, flag);
+            } else if (value instanceof ItemHandle) {
+                memory.forget(key);
+                Optional<Tag> tag = Functions.item(value).flatMap(item -> ItemSpec.CODEC.encodeStart(NbtOps.INSTANCE, item).result());
+                if (tag.isPresent()) {
+                    memory.set(itemKey, tag.get().toString());
+                } else {
+                    memory.forget(itemKey);
+                }
+            } else {
+                memory.forget(key);
+                memory.forget(itemKey);
+            }
+        } catch (RuntimeException e) {
+            // keeps the chat going: the variable is just not remembered
+        }
     }
 
     // a value of a program as stored in a global variable, empty for none (nil, or a value that cannot be stored)

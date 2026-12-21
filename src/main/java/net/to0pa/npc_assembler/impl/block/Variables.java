@@ -143,6 +143,34 @@ public final class Variables {
     }
 
     /**
+     * The names of the chat variables in {@code blocks} that are remembered after the chat ends: a Set variable block
+     * of that name (with a typed name) has "Remember after the chat" on.
+     */
+    public static Set<String> rememberedNames(List<Program> blocks) {
+        Set<String> names = new LinkedHashSet<>();
+        forEachIn(blocks, block -> {
+            if (block instanceof SetVariable set && !set.global && set.remember && !set.hasExternalName()
+                    && !set.name.isEmpty()) {
+                names.add(set.name);
+            }
+        });
+        return names;
+    }
+
+    /**
+     * Whether a chat Set variable block in {@code blocks} with "Remember after the chat" on gets its name from a hole.
+     */
+    public static boolean hasExternalRemember(List<Program> blocks) {
+        boolean[] found = {false};
+        forEachIn(blocks, block -> {
+            if (block instanceof SetVariable set && !set.global && set.remember && set.hasExternalName()) {
+                found[0] = true;
+            }
+        });
+        return found[0];
+    }
+
+    /**
      * Whether any chat Set / Get variable block in {@code blocks} gets its name from a hole at run time.
      */
     public static boolean hasExternalChatName(List<Program> blocks) {

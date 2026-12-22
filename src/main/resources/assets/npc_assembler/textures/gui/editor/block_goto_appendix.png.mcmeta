@@ -1,0 +1,20 @@
+{
+  "gui": {
+    "scaling": {
+      "type": "nine_slice",
+      "width": 48,
+      "height": 26,
+      "border": {
+        "left": 28,
+        "top": 17,
+        "right": 8,
+        "bottom": 8
+      }
+    }
+  },
+  "assembler_core": {
+    "padding": {
+      "bottom": 4
+    }
+  }
+}

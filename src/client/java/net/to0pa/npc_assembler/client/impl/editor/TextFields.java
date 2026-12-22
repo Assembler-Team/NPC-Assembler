@@ -1,6 +1,7 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
 import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.widget.ImGuiTextBox;
 import com.macuguita.imgui.ImGui;
 import com.macuguita.imgui.type.ImString;
 import net.minecraft.network.chat.Component;
@@ -12,14 +13,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One line text fields drawn like the dialog block's text box: the same RichTextInput (frame, Minecraft's text
+ * One line text fields drawn like the dialog block's text box: the same ImGuiTextBox (frame, Minecraft's text
  * renderer, colors, cursor), in place of ImGui's own input. Used like ImGuiWidgets.textField: the width comes from
  * ImGui.setNextItemWidth, the text lives in an ImString.
  */
 @ApiStatus.Internal
 public final class TextFields {
     private static final float FIELD_H = 16.0F;
-    private static final Map<Integer, RichTextInput> FIELDS = new HashMap<>();
+    private static final Map<Integer, ImGuiTextBox> FIELDS = new HashMap<>();
     private static int nextColor = -1;
     private static boolean focusNext;
     private static boolean lastFocused;
@@ -63,8 +64,8 @@ public final class TextFields {
         float unit = ImGuiScaling.guiPixel();
         float width = Math.max(1.0F, ImGui.calcItemWidth());
         float height = FIELD_H * unit;
-        RichTextInput input = FIELDS.computeIfAbsent(ImGui.getID(id), key -> {
-            RichTextInput made = new RichTextInput(false, RichTextInput.PLAIN_PALETTE, List.of());
+        ImGuiTextBox input = FIELDS.computeIfAbsent(ImGui.getID(id), key -> {
+            ImGuiTextBox made = new ImGuiTextBox(false, ImGuiTextBox.Palette.PLAIN, List.of());
             made.setSingleLine(true);
             return made;
         });

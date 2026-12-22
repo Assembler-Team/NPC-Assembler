@@ -3,10 +3,14 @@ package net.to0pa.npc_assembler.impl.npc;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.NbtOps;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
+import net.to0pa.npc_assembler.impl.block.ChatTrigger;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
+import net.to0pa.npc_assembler.impl.block.TriggerBlock;
 import net.to0pa.npc_assembler.impl.compiler.DebugMarks;
 import net.to0pa.npc_assembler.impl.compiler.ProgramCompiler;
 import net.to0pa.npc_assembler.impl.config.NpcConfig;
@@ -21,6 +25,7 @@ import com.macuguita.npcasm.asm.Disassembler;
 import com.macuguita.npcasm.host.Effect;
 import com.macuguita.npcasm.host.LinkedModule;
 import org.jetbrains.annotations.ApiStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -38,6 +43,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class CompiledNpc {
     private static final int FORMAT = 2;
     private static final String SOURCE_SECTION = "source.blocks";
+    // the Trigger blocks: which entry point each one starts, and when (the NPC block's own trigger is in the info)
+    private static final String TRIGGERS_SECTION = "npc_assembler.triggers";
     // the blocks must stay readable, whatever limits the server is set to by now
     private static final Limits SOURCE_LIMITS = Limits.builder().maxModuleBytes(1 << 26).build();
 
@@ -54,11 +61,18 @@ public final class CompiledNpc {
      */
     public record Failure(List<Integer> block, String message) {}
 
+    /**
+     * A way the chat starts: the entry point it runs, and what makes it run.
+     */
+    public record Trigger(String entry, ChatTrigger trigger) {}
+
     private final NpcInfo info;
     // the code's last failure, kept in memory only: copies share it, another program has its own
     private final AtomicReference<Failure> failure;
     // never changed, so copies share it
     private final byte[] module;
+    // the Trigger blocks' triggers, read from the module when first asked for
+    private volatile @Nullable List<Trigger> extraTriggers;
 
     private CompiledNpc(NpcInfo info, byte[] module) {
         this(info, module, new AtomicReference<>());
@@ -74,7 +88,7 @@ public final class CompiledNpc {
      * @throws RuntimeException when the program cannot be run, for example because it is over a limit
      */
     public static CompiledNpc compile(NpcProgram program) {
-        byte[] module = checkSize(ModuleCodec.write(withSource(ProgramCompiler.compile(program), program)));
+        byte[] module = checkSize(ModuleCodec.write(withSource(withTriggers(ProgramCompiler.compile(program), program), program)));
         CompiledNpc npc = new CompiledNpc(program.info, module);
         npc.link();
         return npc;
@@ -122,6 +136,51 @@ public final class CompiledNpc {
         sections.add(new BytecodeModule.Custom(SOURCE_SECTION, Packets.compress(source)));
         return new BytecodeModule(module.imports(), module.globals(), module.constants(), module.functions(),
                 module.entries(), module.variables(), sections);
+    }
+
+    private static BytecodeModule withTriggers(BytecodeModule module, NpcProgram program) {
+        List<NpcProgram.LooseStack> stacks = ProgramCompiler.triggerStacks(program);
+        if (stacks.isEmpty()) {
+            return module;
+        }
+        ListTag list = new ListTag();
+        for (int i = 0; i < stacks.size(); i++) {
+            CompoundTag entry = ((TriggerBlock) stacks.get(i).blocks.get(0)).trigger.toTag();
+            entry.putString("entry", ProgramCompiler.triggerEntry(i));
+            list.add(entry);
+        }
+        CompoundTag tag = new CompoundTag();
+        tag.put("triggers", list);
+        List<BytecodeModule.Custom> sections = new ArrayList<>(module.customSections());
+        sections.add(new BytecodeModule.Custom(TRIGGERS_SECTION, Packets.compress(tag)));
+        return new BytecodeModule(module.imports(), module.globals(), module.constants(), module.functions(),
+                module.entries(), module.variables(), sections);
+    }
+
+    /**
+     * Every way the chat starts: the NPC block's trigger (the main entry point) first, then the Trigger blocks'.
+     */
+    public List<Trigger> triggers() {
+        List<Trigger> extra = extraTriggers;
+        if (extra == null) {
+            List<Trigger> read = new ArrayList<>();
+            try {
+                section(TRIGGERS_SECTION).ifPresent(tag -> {
+                    for (Tag element : tag.getList("triggers", Tag.TAG_COMPOUND)) {
+                        CompoundTag entry = (CompoundTag) element;
+                        ChatTrigger.fromTag(entry).ifPresent(trigger -> read.add(new Trigger(entry.getString("entry"), trigger)));
+                    }
+                });
+            } catch (RuntimeException e) {
+                NpcAssembler.LOGGER.warn("Could not read the triggers of an NPC", e);
+            }
+            extra = List.copyOf(read);
+            extraTriggers = extra;
+        }
+        List<Trigger> all = new ArrayList<>(extra.size() + 1);
+        all.add(new Trigger(BytecodeModule.INTERACT, info.trigger));
+        all.addAll(extra);
+        return all;
     }
 
     public NpcInfo info() {

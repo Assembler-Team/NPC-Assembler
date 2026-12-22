@@ -6,6 +6,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -25,6 +26,9 @@ public final class NPCAssemblerFabric implements ModInitializer {
 
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
                 DialogManager.onInteractEntity(player, level, hand, entity) ? InteractionResult.SUCCESS : InteractionResult.PASS);
+        // a left click trigger: the hit starts the chat instead of hurting the NPC
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+                DialogManager.onAttackEntity(player, level, entity) ? InteractionResult.FAIL : InteractionResult.PASS);
         ServerTickEvents.END_SERVER_TICK.register(DialogManager::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DialogManager.onLogout(handler.player));
         EntityTrackingEvents.START_TRACKING.register(NpcBehavior::onStartTracking);

@@ -54,8 +54,17 @@ final class FakeSession extends MinecraftHostContext {
     }
 
     FakeSession start(BytecodeModule module, HostRegistry<MinecraftHostContext> host) {
+        return start(module, host, ProgramCompiler.ENTRY);
+    }
+
+    // entry: the main entry point or a Trigger block's
+    FakeSession start(NpcProgram program, String entry) {
+        return start(ProgramCompiler.compile(program), MinecraftHost.registry(), entry);
+    }
+
+    FakeSession start(BytecodeModule module, HostRegistry<MinecraftHostContext> host, String entry) {
         run = new ProgramRun<>(LinkedModule.link(module, host, Effect.PRIVILEGED, NpcConfig.get().vmLimits()), this);
-        run.start(ProgramCompiler.ENTRY);
+        run.start(entry);
         return this;
     }
 

@@ -6,6 +6,9 @@ import com.macuguita.assembler_core.client.api.ImGuiScreen;
 import com.macuguita.assembler_core.client.api.anim.AnimatedFloat;
 import com.macuguita.assembler_core.client.api.anim.Easing;
 import com.macuguita.assembler_core.client.api.anim.Tween;
+import com.macuguita.assembler_core.client.api.picker.ItemPickerScreen;
+import com.macuguita.assembler_core.client.api.picker.ParticlePickerScreen;
+import com.macuguita.assembler_core.client.api.picker.SoundPickerScreen;
 import com.macuguita.assembler_core.client.api.render.ImGuiItems;
 import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
 import com.macuguita.assembler_core.client.api.render.ImGuiText;
@@ -16,6 +19,7 @@ import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
 import com.macuguita.assembler_core.client.api.widget.ImGuiButtonStyle;
 import com.macuguita.assembler_core.client.api.widget.ImGuiIcon;
 import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiTextBox;
 import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import com.macuguita.imgui.ImDrawList;
 import com.macuguita.imgui.ImGui;
@@ -33,6 +37,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.to0pa.npc_assembler.NpcAssembler;
@@ -58,9 +63,13 @@ import net.to0pa.npc_assembler.impl.block.DataValue;
 import net.to0pa.npc_assembler.impl.block.EntityPositionValue;
 import net.to0pa.npc_assembler.impl.block.Equipment;
 import net.to0pa.npc_assembler.impl.block.GetVariable;
+import net.to0pa.npc_assembler.impl.block.AppendixStart;
 import net.to0pa.npc_assembler.impl.block.Goto;
+import net.to0pa.npc_assembler.impl.block.GotoAppendix;
+import net.to0pa.npc_assembler.impl.block.HeadBlock;
 import net.to0pa.npc_assembler.impl.block.IfCondition;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
+import net.to0pa.npc_assembler.impl.block.TriggerBlock;
 import net.to0pa.npc_assembler.impl.block.Loop;
 import net.to0pa.npc_assembler.impl.block.NarratorRules;
 import net.to0pa.npc_assembler.impl.block.NotValue;
@@ -265,8 +274,13 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         this.entityId = entityId;
         this.narrator = narrator;
         this.program = program;
+        setHatHeight();
         this.layout = EditorLayout.of(program);
         this.shadow = program.toJson();
+    }
+
+    private void setHatHeight() {
+        EditorLayout.hatHeight = isNarrator() ? EditorLayout.HAT_H : EditorLayout.NPC_HAT_H;
     }
 
     @Override
@@ -325,8 +339,18 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     private Optional<Program> blockAt(List<Integer> path) {
         List<Program> blocks = program.script;
-        for (int i = 0; i < path.size(); i += 2) {
-            if (path.get(i) >= blocks.size()) {
+        int first = 0;
+        if (!path.isEmpty() && path.get(0) < 0) {
+            // under a Trigger block: the loose stack, counted from -1
+            int loose = -1 - path.get(0);
+            if (loose >= program.loose.size()) {
+                return Optional.empty();
+            }
+            blocks = program.loose.get(loose).blocks;
+            first = 1;
+        }
+        for (int i = first; i < path.size(); i += 2) {
+            if (path.get(i) < 0 || path.get(i) >= blocks.size()) {
                 return Optional.empty();
             }
             Program block = blocks.get(path.get(i));
@@ -386,7 +410,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     @Override
     public void onClose() {
-        RichTextInput.clearFocus();
+        ImGuiTextBox.clearFocus();
         super.onClose();
         if (isNarrator()) {
             ClientPacketDistributor.sendToServer(new ServerboundNarrator(ServerboundNarrator.Action.LIST, ""));
@@ -408,20 +432,38 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         return minecraft == null || minecraft.level == null || entityId < 0 ? null : minecraft.level.getEntity(entityId);
     }
 
+    // The pickers are Assembler Core's. What the last item or block pick was, for the callbacks that need more than
+    // the stack: whether it came from the inventory (keep its count) and the block it stands for
+    static boolean lastPickFromInventory;
+    static @Nullable Block lastPickedBlock;
+
     void openParticlePicker(Consumer<ResourceLocation> onPick) {
-        defer(() -> Minecraft.getInstance().setScreen(new ParticlePickerScreen(this, onPick)));
+        defer(() -> Minecraft.getInstance().setScreen(new ParticlePickerScreen(this, picked -> {
+            onPick.accept(picked);
+            rebuildInspector();
+        })));
     }
 
     void openSoundPicker(Consumer<ResourceLocation> onPick) {
-        defer(() -> Minecraft.getInstance().setScreen(new SoundPickerScreen(this, onPick)));
+        defer(() -> Minecraft.getInstance().setScreen(new SoundPickerScreen(this, picked -> {
+            onPick.accept(picked);
+            rebuildInspector();
+        })));
     }
 
     void openItemPicker(Consumer<ItemStack> onPick) {
-        defer(() -> Minecraft.getInstance().setScreen(new ItemPickerScreen(this, onPick)));
+        defer(() -> Minecraft.getInstance().setScreen(ItemPickerScreen.items(this, pick -> picked(pick, onPick))));
     }
 
     void openBlockPicker(Consumer<ItemStack> onPick) {
-        defer(() -> Minecraft.getInstance().setScreen(new ItemPickerScreen(this, true, onPick)));
+        defer(() -> Minecraft.getInstance().setScreen(ItemPickerScreen.blocks(this, pick -> picked(pick, onPick))));
+    }
+
+    private void picked(ItemPickerScreen.Pick pick, Consumer<ItemStack> onPick) {
+        lastPickFromInventory = pick.fromInventory();
+        lastPickedBlock = pick.block();
+        onPick.accept(pick.stack());
+        rebuildInspector();
     }
 
     private void fixAutoCoordinates() {
@@ -543,6 +585,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         bundleNoticeHeight = font.split(noticeComp, PALETTE_INNER_W).size() * font.lineHeight;
         discordButtonW = NpcImGui.DISCORD_SIZE + 6
                 + font.width(Component.translatable("npc_assembler.editor.palette.discord").withStyle(ChatFormatting.BOLD));
+        setHatHeight();
         layout = EditorLayout.of(program);
         closeBlockMenu();
     }
@@ -932,7 +975,9 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         boolean recent = status != null && Util.getMillis() - statusTime < 5000;
         Component left = recent ? status : KeyIcons.translate("npc_assembler.editor.help");
         int missing = countMissingTargets();
-        Component warn = missing > 0 ? Component.translatable("npc_assembler.editor.warn_goto", missing) : null;
+        int missingAppendices = countMissingAppendices();
+        Component warn = missing > 0 ? Component.translatable("npc_assembler.editor.warn_goto", missing)
+                : missingAppendices > 0 ? Component.translatable("npc_assembler.editor.warn_appendix", missingAppendices) : null;
         // the text on the left stops before the warning
         float leftEnd = (warn == null ? width : width - font.width(warn) - 12) * unit;
         dl.pushClipRect(0.0F, y, leftEnd, y + STATUS_H * unit, true);
@@ -962,6 +1007,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
         ImGui.setNextWindowPos(menuX * unit, menuY * unit);
         ImGui.setNextWindowSize(menuW * unit, menuH * unit);
+        setMenuContentSize(menuW, menuH, unit);
         ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, MENU_PAD * unit, MENU_PAD * unit);
         ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, 0.0F, 2.0F * unit);
         if (ImGuiPanel.MENU.begin("##editor_file_menu", flags)) {
@@ -990,6 +1036,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             subH = MENU_PAD * 2 + rows * MENU_ROW_STEP - 2;
             ImGui.setNextWindowPos(subX * unit, subY * unit);
             ImGui.setNextWindowSize(subW * unit, subH * unit);
+            setMenuContentSize(subW, subH, unit);
             ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, MENU_PAD * unit, MENU_PAD * unit);
             ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, 0.0F, 2.0F * unit);
             if (ImGuiPanel.MENU.begin("##editor_templates_menu", flags)) {
@@ -1016,6 +1063,16 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
     }
 
+    /**
+     * While a menu is smaller than its buttons (the right-click menu grows open) ImGui counts the window as
+     * scrollable and the panel background leaves out a scrollbar strip on the right, even with NoScrollbar.
+     * Pinning the content size to the inner area keeps the background whole. Same fix as Inspector.drawWindow.
+     */
+    private static void setMenuContentSize(int w, int h, float unit) {
+        ImGui.setNextWindowContentSize(Math.max(1.0F, w - 2 * MENU_PAD) * unit,
+                Math.max(1.0F, h - 2 * MENU_PAD) * unit);
+    }
+
     private void renderBlockContextMenu(float unit, boolean active) {
         float grow = blockMenuTween.update();
         int shownH = Math.max(Math.min(blockMenuH, 8), Math.round(blockMenuH * grow));
@@ -1031,6 +1088,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
         ImGui.setNextWindowPos(blockMenuX * unit, blockMenuY * unit);
         ImGui.setNextWindowSize(blockMenuW * unit, shownH * unit);
+        setMenuContentSize(blockMenuW, shownH, unit);
         ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, MENU_PAD * unit, MENU_PAD * unit);
         ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, 0.0F, 2.0F * unit);
         Runnable clicked = null;
@@ -1625,7 +1683,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (isOverSidePanels(mouseX, mouseY)) {
             return true; // handled by the side panels' ImGui windows
         }
-        RichTextInput.clearFocus();
+        ImGuiTextBox.clearFocus();
 
         pressX = mouseX;
         pressY = mouseY;
@@ -1919,11 +1977,11 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             }
             if (inspector != null) {
                 closeInspector();
-                RichTextInput.clearFocus();
+                ImGuiTextBox.clearFocus();
                 return true;
             }
-            if (RichTextInput.anyFocused()) {
-                RichTextInput.clearFocus(); // leaves a side panel's text field first
+            if (ImGuiTextBox.anyFocused()) {
+                ImGuiTextBox.clearFocus(); // leaves a side panel's text field first
                 return true;
             }
             requestClose();
@@ -2011,7 +2069,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     private Optional<int[]> blockRect(Object target) {
         if (target == Inspector.BASE) {
             return Optional.of(new int[]{sx(layout.hatX), sy(layout.hatY),
-                    Math.round(EditorLayout.BLOCK_W * zoom), Math.round(EditorLayout.HAT_H * zoom)});
+                    Math.round(EditorLayout.BLOCK_W * zoom), Math.round(EditorLayout.hatHeight * zoom)});
         }
         for (EditorLayout.BlockNode n : layout.blocks) {
             if (n.block() == target) {
@@ -2480,6 +2538,19 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         if (stack == null) {
             return;
         }
+        // a copied (or pinned) Trigger block: it becomes a trigger the NPC does not have yet, if there is one left
+        if (origin == null && !stack.isEmpty() && stack.get(0) instanceof TriggerBlock added
+                && !TriggerEditors.makeUnique(program, added.trigger)) {
+            if (!undo.isEmpty() && undo.peek().equals(program.toJson())) {
+                undo.pop();
+            }
+            layout = EditorLayout.of(program);
+            setWarning(Component.translatable("npc_assembler.editor.all_triggers_used"));
+            return;
+        }
+        if (origin == null && !stack.isEmpty() && stack.get(0) instanceof AppendixStart added) {
+            AppendixEditors.makeUnique(program, added);
+        }
         layout = EditorLayout.of(program);
         Optional<ValueSnap> snap = findHole(mouseX, mouseY, stack).filter(ValueSnap::fits);
         Optional<EditorLayout.DropTarget> target = findTarget(mouseX, mouseY, stack);
@@ -2530,7 +2601,8 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private Optional<EditorLayout.DropTarget> findTarget(double mouseX, double mouseY, List<Program> stack) {
-        if (isValueStack(stack)) {
+        // a Trigger or Appendix start block heads its own stack: it never snaps into another
+        if (isValueStack(stack) || stack.stream().anyMatch(block -> block instanceof HeadBlock)) {
             return Optional.empty();
         }
         double topX = cx(mouseX - dragOffX);
@@ -2642,7 +2714,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         menuOpen = false;
         templatesOpen = false;
         closeBlockMenu();
-        RichTextInput.clearFocus();
+        ImGuiTextBox.clearFocus();
     }
 
     private void bundleData(List<Program> blocks) {
@@ -2844,11 +2916,12 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
     }
 
+    // (Trigger and Appendix start blocks are left out: they only go at the top of a stack of their own)
     private static int groupStackSize(List<Program> roots) {
         int count = 0;
         boolean hasCap = false;
         for (Program block : roots) {
-            if (block instanceof ValueBlock<?>) {
+            if (block instanceof ValueBlock<?> || block instanceof HeadBlock) {
                 continue;
             }
             if (block.isCap()) {
@@ -2867,7 +2940,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         List<Program> stack = new ArrayList<>();
         Program cap = null;
         for (Program block : roots) {
-            if (block instanceof ValueBlock<?>) {
+            if (block instanceof ValueBlock<?> || block instanceof HeadBlock) {
                 continue;
             }
             if (block.isCap()) {
@@ -2913,18 +2986,22 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     }
 
     private void cleanCanvas() {
-        if (program.loose.isEmpty()) {
+        // the stacks under Trigger blocks and the appendices run, so they are not loose blocks: they stay
+        List<NpcProgram.LooseStack> clean = program.loose.stream()
+                .filter(stack -> !HeadBlock.heads(stack))
+                .toList();
+        if (clean.isEmpty()) {
             return;
         }
         pushUndo();
         closeInspector();
         cleaning.clear();
-        for (int i = 0; i < program.loose.size(); i++) {
-            NpcProgram.LooseStack loose = program.loose.get(i);
+        for (int i = 0; i < clean.size(); i++) {
+            NpcProgram.LooseStack loose = clean.get(i);
             Tween t = Tween.of(0.0F, 1.0F, CLEAN_SEC, Easing.QUAD_IN).withDelay(i * CLEAN_STAGGER_SEC);
             cleaning.add(new Flying(new ArrayList<>(loose.blocks), loose.x, loose.y, t));
         }
-        program.loose.clear();
+        program.loose.removeAll(clean);
         markDirty();
         layout = EditorLayout.of(program);
         pruneMulti();
@@ -3202,6 +3279,16 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     // ---- Save / Test / Files / Templates / Undo / Close ----
 
+    private int countMissingAppendices() {
+        int[] count = {0};
+        program.forEachBlock(block -> {
+            if (block instanceof GotoAppendix jump && AppendixStart.find(program, jump.target).isEmpty()) {
+                count[0]++;
+            }
+        });
+        return count[0];
+    }
+
     private int countMissingTargets() {
         int[] count = {0};
         program.forEachBlock(block -> {
@@ -3229,6 +3316,28 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         }
         program.info.boxHeight = isNarrator() ? DialogHud.measureNarrator(program) : DialogHud.measure(program);
         ClientPacketDistributor.testProgram(entityId, narrator, program.save());
+    }
+
+    // The NPC block's "Add trigger": a new Trigger block on the canvas, right of the NPC block, under the other ones
+    void addTrigger() {
+        defer(() -> {
+            TriggerBlock trigger = TriggerBlock.createDefault();
+            if (!TriggerEditors.makeUnique(program, trigger.trigger)) {
+                return;
+            }
+            pushUndo();
+            int x = program.baseX + EditorLayout.BLOCK_W + 24;
+            int y = program.baseY;
+            for (NpcProgram.LooseStack stack : program.loose) {
+                if (!stack.blocks.isEmpty() && stack.blocks.get(0) instanceof TriggerBlock && stack.x == x) {
+                    y = Math.max(y, stack.y + EditorLayout.stackHeight(stack.blocks) + 16);
+                }
+            }
+            program.loose.add(new NpcProgram.LooseStack(x, y, new ArrayList<>(List.of(trigger))));
+            markDirty();
+            layout = EditorLayout.of(program);
+            openInspector(trigger);
+        });
     }
 
     void removeNpc() {
@@ -3416,7 +3525,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         program = NpcProgram.fromJson(undo.pop());
         variableLocks = null;
         closeInspector();
-        RichTextInput.clearFocus();
+        ImGuiTextBox.clearFocus();
         markDirty();
         layout = EditorLayout.of(program);
         pruneMulti();
@@ -3431,7 +3540,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         program = NpcProgram.fromJson(redo.pop());
         variableLocks = null;
         closeInspector();
-        RichTextInput.clearFocus();
+        ImGuiTextBox.clearFocus();
         markDirty();
         layout = EditorLayout.of(program);
         pruneMulti();

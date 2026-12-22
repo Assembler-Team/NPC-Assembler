@@ -37,7 +37,7 @@ import net.to0pa.npc_assembler.impl.block.MathValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.impl.block.TextValue;
 import net.to0pa.npc_assembler.impl.block.Wait;
-import net.to0pa.npc_assembler.impl.util.RichText;
+import com.macuguita.assembler_core.api.text.RichText;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;

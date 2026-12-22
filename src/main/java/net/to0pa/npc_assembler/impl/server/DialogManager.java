@@ -68,9 +68,22 @@ public final class DialogManager {
             return false;
         }
         if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer serverPlayer) {
-            tryStart(serverPlayer, target);
+            NpcHolder.get(target).flatMap(program -> NpcTriggers.forClick(program, player.isShiftKeyDown()))
+                    .ifPresent(entry -> tryStart(serverPlayer, target, entry));
         }
         return true; // also block the off hand, so the NPC never gets its normal interaction
+    }
+
+    // Called by every loader when a player hits an entity, both sides. True when the hit started a chat (or would
+    // have, but the player is busy): the NPC is then not hurt. NPCs without a left click trigger are hit as usual.
+    public static boolean onAttackEntity(Player player, Level level, Entity target) {
+        if (level.isClientSide || player.isSpectator() || target instanceof Player || !(player instanceof ServerPlayer serverPlayer)
+                || player.getMainHandItem().getItem() instanceof NpcWandItem) {
+            return false;
+        }
+        Optional<String> entry = NpcHolder.get(target).flatMap(NpcTriggers::forLeftClick);
+        entry.ifPresent(found -> tryStart(serverPlayer, target, found));
+        return entry.isPresent();
     }
 
     private static void removeEntity(ServerPlayer player, Entity target) {
@@ -174,7 +187,8 @@ public final class DialogManager {
         return CompiledNpc.compile(program);
     }
 
-    private static void tryStart(ServerPlayer player, Entity npc) {
+    // entry: the entry point of the trigger that fired (see NpcTriggers)
+    static void tryStart(ServerPlayer player, Entity npc, String entry) {
         if (SESSIONS.containsKey(player.getUUID())) {
             return;
         }
@@ -186,7 +200,7 @@ public final class DialogManager {
         if (readyAt != null && now < readyAt) {
             return;
         }
-        NpcHolder.get(npc).ifPresent(program -> start(player, program, npc));
+        NpcHolder.get(npc).ifPresent(program -> begin(player, new DialogSession(player, program.copy(), npc, null, false, entry)));
     }
 
     static void start(ServerPlayer player, CompiledNpc program, Entity npc) {
@@ -276,6 +290,7 @@ public final class DialogManager {
     public static void tick(MinecraftServer server) {
         BUDGET.refill(NpcConfig.get().vm.fuelPerTick);
         NpcWalks.tick(server);
+        NpcTriggers.tick(server);
         WorldRestores.tick();
         if (SESSIONS.isEmpty()) {
             return;
@@ -297,6 +312,7 @@ public final class DialogManager {
     public static void onLogout(ServerPlayer player) {
         LargePayloads.forget(player);
         endSilently(player); // also walks the NPC back when its Walk to block asked for it
+        NpcTriggers.forget(player);
         COOLDOWNS.remove(player.getUUID());
         CHAT_COOLDOWNS.remove(player.getUUID());
     }
@@ -304,6 +320,7 @@ public final class DialogManager {
     public static void clear() {
         Narrators.clear();
         NpcWalks.clear();
+        NpcTriggers.clear();
         WorldRestores.clear();
         SESSIONS.clear();
         TALKING.clear();

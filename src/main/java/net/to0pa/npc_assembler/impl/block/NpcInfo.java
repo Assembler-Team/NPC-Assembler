@@ -31,6 +31,8 @@ public final class NpcInfo {
     public float customPitchRange = 0.2F;
     public int customEvery = 2;
     public int cooldownSeconds = 1;
+    // What starts the chat that runs the blocks under the NPC block (Trigger blocks add more ways).
+    public ChatTrigger trigger = new ChatTrigger();
     public boolean freezePlayer = true;
     public boolean disableAi = true;
     public LookMode lookMode = LookMode.HEAD;
@@ -131,6 +133,9 @@ public final class NpcInfo {
         if (cooldownSeconds != DEFAULTS.cooldownSeconds) {
             output.putInt("cooldown", cooldownSeconds);
         }
+        if (!trigger.isDefault()) {
+            trigger.write(output.child("trigger"));
+        }
         if (!freezePlayer) {
             output.putBoolean("freeze", false);
         }
@@ -205,6 +210,7 @@ public final class NpcInfo {
             info.customEvery = Mth.clamp(custom.getIntOr("every", info.customEvery), 1, 20);
         });
         info.cooldownSeconds = Math.max(0, input.getIntOr("cooldown", info.cooldownSeconds));
+        input.child("trigger").ifPresent(trigger -> info.trigger = ChatTrigger.read(trigger));
         info.freezePlayer = input.getBooleanOr("freeze", info.freezePlayer);
         info.disableAi = input.getBooleanOr("disable_ai", info.disableAi);
         info.lookMode = input.read("look", LookMode.CODEC).orElse(LookMode.HEAD);

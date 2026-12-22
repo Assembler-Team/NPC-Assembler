@@ -12,6 +12,7 @@ import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import net.to0pa.npc_assembler.impl.block.Dialog;
 import net.to0pa.npc_assembler.impl.block.Goto;
+import net.to0pa.npc_assembler.impl.block.GotoAppendix;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.util.Codecs;
 import net.to0pa.npc_assembler.impl.util.ValueCodecs;
@@ -24,7 +25,8 @@ import java.util.function.Consumer;
 
 /**
  * A complete NPC: the base block's info, the script hanging under it, and loose stacks
- * the author left on the editor canvas (kept, but never run).
+ * the author left on the editor canvas (kept, but never run, except those headed by a Trigger block, which run when
+ * their trigger fires, or by an Appendix start block, which run when an Execute appendix block says so).
  */
 public final class NpcProgram {
     /**
@@ -82,18 +84,27 @@ public final class NpcProgram {
     }
 
     /**
-     * Marks every block whose id must be saved: Skip to dialog targets, and blocks with a use limit
+     * Marks every block whose id must be saved: Skip to dialog and Execute appendix targets, and blocks with a use limit
      * (their counters are keyed on the id). Like labels in C, ids are only written when something uses them.
      */
     private void markLabels() {
         Set<String> targets = new HashSet<>();
         collectGotoTargets(script, targets);
+        for (LooseStack stack : loose) {
+            collectGotoTargets(stack.blocks, targets);
+        }
         markLabels(script, targets);
+        // Trigger blocks' stacks and appendices run too
+        for (LooseStack stack : loose) {
+            markLabels(stack.blocks, targets);
+        }
     }
 
     private static void collectGotoTargets(List<Program> blocks, Set<String> targets) {
         for (Program block : blocks) {
             if (block instanceof Goto jump && !jump.target.isEmpty()) {
+                targets.add(jump.target);
+            } else if (block instanceof GotoAppendix jump && !jump.target.isEmpty()) {
                 targets.add(jump.target);
             }
             for (int i = 0; i < block.savedBranchCount(); i++) {

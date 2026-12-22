@@ -15,8 +15,6 @@ import net.minecraft.world.level.block.Blocks;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -101,20 +99,6 @@ final class BlockIcons {
             return new ItemStack(item);
         }
         return named(new ItemStack(standIn(block)), block);
-    }
-
-    // The blocks that have no item (cave air and void air left out), as picker entries.
-    static List<ItemStack> itemlessBlocks(Map<ItemStack, Block> entries) {
-        List<ItemStack> stacks = new ArrayList<>();
-        for (Block block : BuiltInRegistries.BLOCK) {
-            if (block.asItem() != Items.AIR || block == Blocks.CAVE_AIR || block == Blocks.VOID_AIR) {
-                continue;
-            }
-            ItemStack stack = named(new ItemStack(standIn(block)), block);
-            entries.put(stack, block);
-            stacks.add(stack);
-        }
-        return stacks;
     }
 
     private static ItemStack named(ItemStack stack, Block block) {

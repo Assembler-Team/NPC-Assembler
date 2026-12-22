@@ -1,5 +1,7 @@
 package net.to0pa.npc_assembler.impl.util;
 
+import com.macuguita.assembler_core.api.text.RichText;
+
 import com.macuguita.assembler_core.api.text.TextEffect;
 import com.macuguita.assembler_core.api.text.TextEffects;
 import net.minecraft.network.chat.Component;

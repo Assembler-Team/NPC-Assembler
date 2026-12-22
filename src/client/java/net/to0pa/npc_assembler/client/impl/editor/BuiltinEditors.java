@@ -114,6 +114,8 @@ public final class BuiltinEditors {
             }
         });
         ValueEditors.register();
+        TriggerEditors.register();
+        AppendixEditors.register();
         VariableEditors.register();
         BlockEditors.register(BlockKinds.WALK, new BlockEditor<Walk>() {
             @Override

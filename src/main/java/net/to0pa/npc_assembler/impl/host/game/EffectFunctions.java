@@ -7,7 +7,7 @@ import net.to0pa.npc_assembler.impl.block.Command;
 import net.to0pa.npc_assembler.impl.block.Particle;
 import net.to0pa.npc_assembler.impl.block.Sound;
 import net.to0pa.npc_assembler.impl.host.MinecraftHostContext;
-import net.to0pa.npc_assembler.impl.util.RichText;
+import com.macuguita.assembler_core.api.text.RichText;
 import com.macuguita.npcasm.host.Effect;
 import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;

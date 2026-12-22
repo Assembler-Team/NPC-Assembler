@@ -175,7 +175,7 @@ public final class EquipmentScreen extends ImGuiScreen implements NpcImGui.Backd
             if (ItemData.isCustom(picked)) {
                 item.data = ItemData.save(picked.copyWithCount(1), parent.registries()).orElse(null);
             }
-            item.count = ItemPickerScreen.lastPickFromInventory ? ItemSpec.clampCount(picked.getCount()) : 1;
+            item.count = EditorScreen.lastPickFromInventory ? ItemSpec.clampCount(picked.getCount()) : 1;
             field.set(item.id);
             parent.markEdited();
             if (minecraft != null) {

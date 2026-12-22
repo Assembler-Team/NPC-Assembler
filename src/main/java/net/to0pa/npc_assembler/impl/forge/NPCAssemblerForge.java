@@ -7,6 +7,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -33,6 +34,12 @@ public final class NPCAssemblerForge {
         MinecraftForge.EVENT_BUS.addListener(NPCAssemblerForge::onInteract);
         // armor stands answer "interact at" first, so listen to that too
         MinecraftForge.EVENT_BUS.addListener(NPCAssemblerForge::onInteractAt);
+        // a left click trigger: the hit starts the chat instead of hurting the NPC
+        MinecraftForge.EVENT_BUS.addListener((AttackEntityEvent event) -> {
+            if (DialogManager.onAttackEntity(event.getEntity(), event.getEntity().level(), event.getTarget())) {
+                event.setCanceled(true);
+            }
+        });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END && ServerLifecycleHooks.getCurrentServer() != null) {
                 DialogManager.tick(ServerLifecycleHooks.getCurrentServer());

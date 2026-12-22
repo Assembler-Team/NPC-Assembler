@@ -44,6 +44,7 @@ final class DialogSession {
     // the narrator's id for a narrator's dialog (then npc is null), else null
     private @Nullable String narrator;
     private final boolean test;
+    private final String entry;
     private final Level level;
     private ProgramRun<MinecraftHostContext> running;
     private NpcMerchant merchant;
@@ -55,6 +56,13 @@ final class DialogSession {
     private boolean finished;
 
     DialogSession(ServerPlayer player, CompiledNpc compiled, @Nullable Entity npc, @Nullable String narrator, boolean test) {
+        this(player, compiled, npc, narrator, test, ProgramCompiler.ENTRY);
+    }
+
+    // entry: the module's entry point to run, the main one or a Trigger block's
+    DialogSession(ServerPlayer player, CompiledNpc compiled, @Nullable Entity npc, @Nullable String narrator, boolean test,
+                  String entry) {
+        this.entry = entry;
         this.player = player;
         this.compiled = compiled;
         this.info = compiled.info();
@@ -107,7 +115,8 @@ final class DialogSession {
             return;
         }
         running = new ProgramRun<>(module, new SessionHost(), DialogManager.BUDGET);
-        running.start(ProgramCompiler.ENTRY);
+        // a Trigger block removed since: its entry point is gone, so the main one runs
+        running.start(module.entry(entry).isPresent() ? entry : ProgramCompiler.ENTRY);
         endIfDone();
     }
 

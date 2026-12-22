@@ -59,6 +59,10 @@ public final class Code {
     private boolean recallMissing;
     private int top;
     private int registers;
+    // the extra entry points (Trigger blocks), in order: each sets TRIGGER_VARIABLE to its index and calls the main one
+    private final List<String> triggerEntries = new ArrayList<>();
+    // the session variable slot the trigger index is kept in, or -1
+    private int triggerSlot = -1;
 
     void remember(Set<String> names, boolean recallMissing) {
         remembered.addAll(names);
@@ -258,6 +262,28 @@ public final class Code {
         jumpTables.add(table);
     }
 
+    /**
+     * Adds an entry point that runs the main function with {@code index} in the slot {@link #readTrigger} reads.
+     */
+    void triggerEntry(String name, int index) {
+        if (triggerEntries.size() != index) {
+            throw new IllegalArgumentException("trigger entries must be added in order");
+        }
+        triggerEntries.add(name);
+    }
+
+    /**
+     * Reads into {@code register} the index of the trigger the program was started by: nil for the main entry point.
+     */
+    void readTrigger(int register) {
+        if (triggerSlot < 0) {
+            triggerSlot = variables.size();
+            // a name no chat variable can have
+            variables.put("\0trigger", triggerSlot);
+        }
+        emit(Insn.abx(Op.GETV, register, triggerSlot));
+    }
+
     void halt() {
         emit(Insn.abc(Op.HALT, 0, 0, 0));
     }
@@ -360,7 +386,21 @@ public final class Code {
         BytecodeModule.Function main = new BytecodeModule.Function(ENTRY, Math.max(1, registers), 0, words, tables);
         List<BytecodeModule.Custom> sections = marks.isEmpty() ? List.of()
                 : List.of(new BytecodeModule.Custom(DebugMarks.SECTION, Packets.compress(DebugMarks.save(marks))));
+        List<BytecodeModule.Function> functions = new ArrayList<>(List.of(main));
+        Map<String, Integer> entries = new LinkedHashMap<>();
+        entries.put(ENTRY, 0);
+        for (int i = 0; i < triggerEntries.size() && triggerSlot >= 0; i++) {
+            // index -> r0, r0 -> trigger slot, call the main function, stop
+            int[] stub = {
+                    Insn.asbx(Op.LOADI, 0, i),
+                    Insn.abx(Op.SETV, 0, triggerSlot),
+                    Insn.abx(Op.CALL, 0, 0),
+                    Insn.abc(Op.HALT, 0, 0, 0)
+            };
+            entries.put(triggerEntries.get(i), functions.size());
+            functions.add(new BytecodeModule.Function(triggerEntries.get(i), 1, 0, stub, new int[0][]));
+        }
         return new BytecodeModule(List.copyOf(imports.keySet()), List.copyOf(globals.keySet()),
-                new ArrayList<>(constants), List.of(main), Map.of(ENTRY, 0), variables.size(), sections);
+                new ArrayList<>(constants), functions, entries, variables.size(), sections);
     }
 }

@@ -12,6 +12,7 @@ import net.to0pa.npc_assembler.client.api.BlockEditor;
 import net.to0pa.npc_assembler.impl.block.BlockKinds;
 import net.to0pa.npc_assembler.impl.block.DataValue;
 import net.to0pa.npc_assembler.impl.block.GetVariable;
+import net.to0pa.npc_assembler.impl.block.HeadBlock;
 import net.to0pa.npc_assembler.impl.block.IfCondition;
 import net.to0pa.npc_assembler.impl.block.Loop;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
@@ -29,6 +30,8 @@ import java.util.Optional;
 final class EditorLayout {
     static final int BLOCK_W = 170;
     static final int HAT_H = 30;
+    // the NPC block has a third line, its trigger. A narrator has none
+    static final int NPC_HAT_H = 42;
     static final int ROW_H = 22;
     static final int ANSWER_H = 16;
     static final int ARM_W = 12;
@@ -132,13 +135,18 @@ final class EditorLayout {
     int hatX;
     int hatY;
 
+    // height of the NPC (or narrator) block of the open editor
+    static int hatHeight = NPC_HAT_H;
+
     static EditorLayout of(NpcProgram program) {
         EditorLayout layout = new EditorLayout();
         layout.hatX = program.baseX;
         layout.hatY = program.baseY;
-        layout.layoutList(program.script, program.baseX, program.baseY + HAT_H, true);
+        layout.layoutList(program.script, program.baseX, program.baseY + hatHeight, true);
         for (NpcProgram.LooseStack stack : program.loose) {
-            if (!stack.blocks.isEmpty() && !(stack.blocks.get(0) instanceof ValueBlock<?>)) {
+            // nothing snaps above a value block, a Trigger block or an Appendix start block
+            if (!stack.blocks.isEmpty() && !(stack.blocks.get(0) instanceof ValueBlock<?>)
+                    && !(stack.blocks.get(0) instanceof HeadBlock)) {
                 layout.targets.add(new DropTarget(stack.blocks, 0, stack.x, stack.y, stack));
             }
             layout.layoutList(stack.blocks, stack.x, stack.y, false);
@@ -167,7 +175,7 @@ final class EditorLayout {
     }
 
     boolean hatContains(double px, double py) {
-        return px >= hatX && px < hatX + BLOCK_W && py >= hatY && py < hatY + HAT_H;
+        return px >= hatX && px < hatX + BLOCK_W && py >= hatY && py < hatY + hatHeight;
     }
 
     private void layoutList(List<Program> list, int x, int y, boolean targetAtStart) {
@@ -431,6 +439,9 @@ final class EditorLayout {
 
     // The title row plus the external lines: where the body (or the first output) starts.
     static int headerHeight(Program block) {
+        if (block instanceof HeadBlock) {
+            return HAT_H; // two lines, like the narrator block
+        }
         if (titleless(block)) {
             // a first bar with only text (Loop's count internal) is as tall as other blocks' title row
             return block.externalLines(0).isEmpty() ? ROW_H : answerHeight(block, 0);

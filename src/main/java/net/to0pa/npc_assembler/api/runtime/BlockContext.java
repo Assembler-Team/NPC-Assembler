@@ -5,7 +5,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.to0pa.npc_assembler.impl.util.RichText;
+import com.macuguita.assembler_core.api.text.RichText;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;

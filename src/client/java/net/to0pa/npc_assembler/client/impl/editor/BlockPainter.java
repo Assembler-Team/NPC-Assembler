@@ -30,7 +30,10 @@ import net.to0pa.npc_assembler.client.api.BlockEditor;
 import net.to0pa.npc_assembler.client.api.BlockEditors;
 import net.to0pa.npc_assembler.client.impl.SelectedTextures;
 import net.to0pa.npc_assembler.impl.block.BlockValue;
+import net.to0pa.npc_assembler.impl.block.AppendixStart;
 import net.to0pa.npc_assembler.impl.block.Dialog;
+import net.to0pa.npc_assembler.impl.block.GotoAppendix;
+import net.to0pa.npc_assembler.impl.block.HeadBlock;
 import net.to0pa.npc_assembler.impl.block.InlineValue;
 import net.to0pa.npc_assembler.impl.block.NotValue;
 import net.to0pa.npc_assembler.impl.block.SetVariable;
@@ -127,7 +130,13 @@ public final class BlockPainter {
         }
 
         void text(Component component, float cx, float cy, int rgb, boolean shadow) {
-            ImGuiText text = ImGuiText.of(component).withColor(rgb).withZoom(zoom);
+            ImGuiText text = ImGuiText.of(component).withColor(rgb & 0xFFFFFF).withZoom(zoom);
+            // withColor takes RGB only: an ARGB color's alpha (like the theme's 50% black block subtext) is applied
+            // here, while 0xRRGGBB colors (alpha byte 0) stay opaque
+            int alpha = rgb >>> 24;
+            if (alpha != 0 && alpha != 0xFF) {
+                text = text.withAlpha(alpha / 255.0F);
+            }
             if (shadow) {
                 text = text.withShadow();
             }
@@ -229,6 +238,7 @@ public final class BlockPainter {
     private static boolean palette;
     // the empty output of a palette preview with outputs
     private static final int PREVIEW_BODY_H = 6;
+    private static final int APPENDIX_ARROW_W = 4;
 
     // Height of a block's palette preview (see drawPreview).
     static int previewHeight(Program block) {
@@ -381,7 +391,7 @@ public final class BlockPainter {
     static void drawHat(Canvas canvas, NpcProgram program, int x, int y, Selection selection, String titleKey) {
         Font font = Minecraft.getInstance().font;
         Theme theme = Theme.get();
-        drawSprite(canvas, BASE, selection, x, y, EditorLayout.BLOCK_W, EditorLayout.HAT_H + EditorLayout.OVERLAP, true);
+        drawSprite(canvas, BASE, selection, x, y, EditorLayout.BLOCK_W, EditorLayout.hatHeight + EditorLayout.OVERLAP, true);
         if (canvas.pass() == Pass.SHADOW) {
             return;
         }
@@ -390,6 +400,11 @@ public final class BlockPainter {
         canvas.fill(x + 7, y + 19, x + 13, y + 25, 0xFF000000 | program.info.nameColor);
         canvas.text(font.plainSubstrByWidth(program.info.name, EditorLayout.BLOCK_W - 24), x + 18, y + 18,
                 theme.blockText, theme.blockTextShadow != 0);
+        if (EditorLayout.hatHeight == EditorLayout.NPC_HAT_H) {
+            // what starts the chat
+            canvas.text(font.plainSubstrByWidth(TriggerEditors.summary(program.info.trigger), EditorLayout.BLOCK_W - 12),
+                    x + 6, y + 30, theme.blockSubtext, false);
+        }
     }
 
     static void drawStack(Canvas canvas, List<Program> stack, int x, int y, NpcProgram program) {
@@ -458,7 +473,9 @@ public final class BlockPainter {
                 cy += barH + EditorLayout.bodyHeight(block.branch(branch));
             }
         } else {
-            drawSprite(cut, skin, selection, x, y, w, h + EditorLayout.OVERLAP, true);
+            // the arrow of Execute appendix sticks out of the block
+            int arrow = block instanceof GotoAppendix ? APPENDIX_ARROW_W : 0;
+            drawSprite(cut, skin, selection, x, y, w + arrow, h + EditorLayout.OVERLAP, true);
         }
         if (canvas.pass() == Pass.SHADOW) {
             return;
@@ -469,6 +486,14 @@ public final class BlockPainter {
         String title = Component.translatable(block.kind().translationKey()).getString();
         int titleW = font.width(title);
         BlockEditor<Program> editor = BlockEditors.of(block);
+        if (block instanceof HeadBlock) {
+            // like the NPC block: the name, and under it what starts the chat or the appendix's name
+            int titleY = block instanceof AppendixStart ? y + 8 : y + 6; // under the notch of its top edge
+            canvas.text(title, x + 6, titleY, editor.textColor(theme), theme.blockTextShadow != 0);
+            canvas.text(font.plainSubstrByWidth(summary(block, program), w - 12), x + 6, y + 18,
+                    editor.summaryColor(theme), false);
+            return;
+        }
         canvas.text(title, x + 6, y + EditorLayout.TEXT_Y, editor.textColor(theme), theme.blockTextShadow != 0);
         // the summary repeats the settings, so it is hidden once a setting is external (its value is on the block)
         // (Set variable: its value hole is always there, so its name shows unless the name is external too)

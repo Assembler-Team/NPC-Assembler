@@ -80,7 +80,7 @@ public final class MannequinSettings {
             url = "http://textures.minecraft.net/texture/" + text.toLowerCase();
         }
         if (url != null) {
-            String json = "{\"textures\":{\"SKIN\":{\"url\":\"" + url.replace("\"", "") + "\"}}}";
+            String json = "{\"textures\":{\"SKIN\":{\"url\":\"" + url.replace("\\", "").replace("\"", "") + "\"}}}";
             return Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
         }
         return text.replaceAll("\\s+", "");

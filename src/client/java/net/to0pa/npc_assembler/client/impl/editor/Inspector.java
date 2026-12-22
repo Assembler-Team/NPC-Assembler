@@ -4,6 +4,8 @@ import com.macuguita.assembler_core.client.api.ImGuiScaling;
 import com.macuguita.assembler_core.client.api.anim.Easing;
 import com.macuguita.assembler_core.client.api.anim.SmoothScroll;
 import com.macuguita.assembler_core.client.api.anim.Tween;
+import com.macuguita.assembler_core.client.api.editor.TextEditorScreen;
+import com.macuguita.assembler_core.client.api.picker.ColorPickerScreen;
 import com.macuguita.assembler_core.client.api.render.ImGuiItems;
 import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
 import com.macuguita.assembler_core.client.api.render.ImGuiText;
@@ -12,6 +14,7 @@ import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
 import com.macuguita.assembler_core.client.api.widget.ImGuiButtonStyle;
 import com.macuguita.assembler_core.client.api.widget.ImGuiIcon;
 import com.macuguita.assembler_core.client.api.widget.ImGuiPanel;
+import com.macuguita.assembler_core.client.api.widget.ImGuiTextBox;
 import com.macuguita.assembler_core.client.api.widget.ImGuiWidgets;
 import com.macuguita.imgui.ImDrawList;
 import com.macuguita.imgui.ImGui;
@@ -124,7 +127,7 @@ public final class Inspector implements BlockPanel {
 
     private final SmoothScroll smoothScroll = SmoothScroll.create();
     private final Map<String, ImString> textBuffers = new HashMap<>();
-    private final Map<String, RichTextInput> richEditors = new HashMap<>();
+    private final Map<String, ImGuiTextBox> richEditors = new HashMap<>();
     private @Nullable String activeFieldId;
     private int seq;
     private boolean folded;
@@ -201,7 +204,7 @@ public final class Inspector implements BlockPanel {
     }
 
     boolean isTyping() {
-        return activeFieldId != null || RichTextInput.anyFocused();
+        return activeFieldId != null || ImGuiTextBox.anyFocused();
     }
 
     void startOpening(int bx, int by, int bw, int bh) {
@@ -464,6 +467,21 @@ public final class Inspector implements BlockPanel {
             return;
         }
 
+        // what starts the chat: this block's trigger, and a button for more (Trigger blocks on the canvas)
+        if (category("npc_assembler.editor.category.triggers")) {
+            TriggerEditors.build(this, screen.program(), screen.program().info.trigger);
+            space(2);
+            boolean allUsed = TriggerEditors.unused(screen.program(), null).isEmpty();
+            if (allUsed) {
+                ImGui.beginDisabled();
+            }
+            button(Component.translatable("npc_assembler.editor.add_trigger"), screen::addTrigger);
+            if (allUsed) {
+                ImGui.endDisabled();
+            }
+            label(Component.translatable(allUsed ? "npc_assembler.editor.all_triggers_used" : "npc_assembler.editor.add_trigger_hint"));
+        }
+
         if (category("npc_assembler.editor.category.remove")) {
             Component label = removeArmed
                     ? Component.translatable("npc_assembler.editor.remove_npc_confirm")
@@ -540,6 +558,7 @@ public final class Inspector implements BlockPanel {
                     info.nameColor = picked;
                     screen.markEdited(null);
                     resetBuffers();
+                    screen.rebuildInspector();
                 })));
             }
 
@@ -796,8 +815,8 @@ public final class Inspector implements BlockPanel {
             boolean pageLocked = pageSetting != null && filled(pageSetting);
             int editedPage = page;
             String pageKey = "dialog_page_" + editedPage;
-            RichTextInput area = richEditors.computeIfAbsent(pageKey, k -> {
-                RichTextInput input = new RichTextInput(true, RichTextInput.DIALOG_PALETTE, RichTextInput.VARIABLE_NAMES);
+            ImGuiTextBox area = richEditors.computeIfAbsent(pageKey, k -> {
+                ImGuiTextBox input = new ImGuiTextBox(true, ImGuiTextBox.Palette.DIALOG, NpcImGui.DIALOG_VARIABLES);
                 input.setCharacterLimit(Dialog.MAX_PAGE_LENGTH);
                 input.setPlaceholder(Component.translatable("npc_assembler.editor.text_hint"));
                 input.setText(dialog.pages.get(editedPage));
@@ -919,8 +938,8 @@ public final class Inspector implements BlockPanel {
         boolean locked = filled(Command.COMMANDS_SETTING);
         String joined = String.join("\n", command.commands);
         String key = "cmd_area";
-        RichTextInput area = richEditors.computeIfAbsent(key, k -> {
-            RichTextInput input = new RichTextInput(false, RichTextInput.PLAIN_PALETTE, RichTextInput.VARIABLE_NAMES);
+        ImGuiTextBox area = richEditors.computeIfAbsent(key, k -> {
+            ImGuiTextBox input = new ImGuiTextBox(false, ImGuiTextBox.Palette.PLAIN, NpcImGui.DIALOG_VARIABLES);
             input.setCharacterLimit(4000);
             input.setPlaceholder(Component.translatable("npc_assembler.editor.commands_hint"));
             input.setText(joined);
@@ -1055,7 +1074,7 @@ public final class Inspector implements BlockPanel {
         } else if (ImGuiWidgets.itemSlot(slotId, display)) {
             screen.openItemPicker(picked -> {
                 screen.pushUndo();
-                boolean fromInventory = ItemPickerScreen.lastPickFromInventory;
+                boolean fromInventory = EditorScreen.lastPickFromInventory;
                 trade.data[slot.ordinal()] = null;
                 trade.setId(slot, ItemData.itemId(picked));
                 if (ItemData.isCustom(picked)) {
@@ -1131,7 +1150,7 @@ public final class Inspector implements BlockPanel {
         if (ImGui.isItemVisible()) {
             ImDrawList dl = ImGui.getWindowDrawList();
             ImGuiSprite.of(NpcImGui.SPRITE_ITEM_SLOT).draw(dl, ix, iy, iconSize, iconSize);
-            ParticlePickerScreen.drawParticle(dl, block.particle, ix + unit, iy + unit, 16.0F * unit);
+            NpcImGui.drawParticle(dl, block.particle, ix + unit, iy + unit, 16.0F * unit);
         }
 
         ImGui.sameLine(0.0F, 4.0F * unit);
@@ -1331,7 +1350,7 @@ public final class Inspector implements BlockPanel {
         choice("npc_assembler.editor.sound_heard_by", List.of(Sound.Target.values()), block.target,
                 value -> Component.translatable(value.translationKey()), value -> block.target = value);
         button(Component.translatable("npc_assembler.editor.sound_preview"),
-                () -> SoundPickerScreen.preview(block.sound, block.volume, block.pitch));
+                () -> NpcImGui.previewSound(block.sound, block.volume, block.pitch));
     }
 
     private void setRelative(NpcInfo info, boolean relative) {
@@ -1865,7 +1884,7 @@ public final class Inspector implements BlockPanel {
             pickItem(blocksOnly, picked -> {
                 screen.pushUndo();
                 if (blocksOnly) {
-                    Block block = ItemPickerScreen.lastPickedBlock;
+                    Block block = EditorScreen.lastPickedBlock;
                     if (block != null) {
                         item.data = null;
                         item.setId(BlockIcons.id(block));
@@ -1874,7 +1893,7 @@ public final class Inspector implements BlockPanel {
                     resetBuffers();
                     return;
                 }
-                boolean fromInventory = ItemPickerScreen.lastPickFromInventory;
+                boolean fromInventory = EditorScreen.lastPickFromInventory;
                 item.data = null;
                 item.setId(ItemData.itemId(picked));
                 if (ItemData.isCustom(picked)) {
@@ -2321,7 +2340,13 @@ public final class Inspector implements BlockPanel {
     }
 
     private void openTextEditor(String text, int characterLimit, Consumer<String> onSave) {
-        screen.defer(() -> Minecraft.getInstance().setScreen(new TextEditorScreen(screen, text, characterLimit, onSave)));
+        screen.defer(() -> Minecraft.getInstance().setScreen(new TextEditorScreen(screen, text, characterLimit,
+                NpcImGui.DIALOG_VARIABLES, Component.translatable("npc_assembler.editor.text_hint"), edited -> {
+                    screen.pushUndo();
+                    onSave.accept(edited);
+                    screen.markEdited();
+                    screen.rebuildInspector();
+                })));
     }
 
     private static int clamp(int value, int min, int max) {

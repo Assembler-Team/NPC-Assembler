@@ -61,6 +61,21 @@ class ProgramCompilerTest {
         assertEquals("dialog end", session.log.get(1));
     }
 
+    @Test
+    void eachTriggerBlockRunsItsOwnBlocks() {
+        NpcProgram program = program(say("main"));
+        Dialog target = say("jumped");
+        program.loose.add(new NpcProgram.LooseStack(0, 0, new ArrayList<>(List.of(say("not run")))));
+        program.loose.add(new NpcProgram.LooseStack(0, 0, new ArrayList<>(List.of(TriggerBlock.createDefault(), say("first")))));
+        program.loose.add(new NpcProgram.LooseStack(0, 0, new ArrayList<>(List.of(TriggerBlock.createDefault(),
+                new Goto(null, target.id)))));
+        program.script.add(new End(null));
+        program.script.add(target);
+        assertEquals(List.of("dialog main"), new FakeSession().start(program).log);
+        assertEquals(List.of("dialog first"), new FakeSession().start(program, ProgramCompiler.triggerEntry(0)).log);
+        assertEquals(List.of("dialog jumped"), new FakeSession().start(program, ProgramCompiler.triggerEntry(1)).log);
+    }
+
     private static Dialog say(String text, Dialog.Answer... answers) {
         return new Dialog(null, List.of(text), List.of(answers));
     }

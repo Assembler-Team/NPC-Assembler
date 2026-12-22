@@ -26,7 +26,7 @@ import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.network.clientbound.AnswerView;
 import net.to0pa.npc_assembler.impl.theme.Theme;
 import net.to0pa.npc_assembler.impl.theme.Themes;
-import net.to0pa.npc_assembler.impl.util.RichText;
+import com.macuguita.assembler_core.api.text.RichText;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;

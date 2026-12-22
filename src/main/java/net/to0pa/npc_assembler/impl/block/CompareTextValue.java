@@ -7,7 +7,7 @@ import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
-import net.to0pa.npc_assembler.impl.util.RichText;
+import com.macuguita.assembler_core.api.text.RichText;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;

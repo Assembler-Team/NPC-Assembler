@@ -20,7 +20,8 @@ public final class BlockKinds {
     public static final BlockKind DIALOG = builtin("dialog", Dialog::read, Dialog::createDefault, BlockCategories.BASIC);
     public static final BlockKind TRADE = builtin("trade", Trade::read, Trade::createDefault, BlockCategories.BASIC);
     public static final BlockKind END = builtin("end", (id, input) -> new End(id), () -> new End(null), BlockCategories.BASIC, BlockKind.Builder::cap);
-    public static final BlockKind GOTO = builtin("goto", Goto::read, () -> new Goto(null, ""), BlockCategories.ADVANCED, builder -> builder.cap().subcategory(BlockCategories.CHAT));
+    // not in the palette: added by the NPC block's "Add trigger" button
+    public static final BlockKind TRIGGER = builtin("trigger", TriggerBlock::read, TriggerBlock::createDefault, null);
     public static final BlockKind ITEM_REQUEST = builtin("item_request", ItemRequest::read, ItemRequest::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
     public static final BlockKind REWARD = builtin("reward", Reward::read, Reward::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
     public static final BlockKind COMMAND = builtin("command", Command::read, Command::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
@@ -48,6 +49,10 @@ public final class BlockKinds {
     public static final BlockKind GET_GLOBAL_VARIABLE = builtin("get_global_variable", GetVariable::readGlobal, GetVariable::createGlobal, BlockCategories.DATA, builder -> builder.subcategory(BlockCategories.VARIABLES));
     public static final BlockKind RANDOM_OUTPUT = builtin("random_output", RandomOutput::read, RandomOutput::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
     public static final BlockKind LOOP = builtin("loop", Loop::read, Loop::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
+    // last in Chat: the palette lists blocks in this order
+    public static final BlockKind GOTO = builtin("goto", Goto::read, () -> new Goto(null, ""), BlockCategories.ADVANCED, builder -> builder.cap().subcategory(BlockCategories.CHAT));
+    public static final BlockKind APPENDIX_START = builtin("appendix_start", AppendixStart::read, () -> new AppendixStart(null, ""), BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
+    public static final BlockKind GOTO_APPENDIX = builtin("goto_appendix", GotoAppendix::read, () -> new GotoAppendix(null, ""), BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.CHAT));
     public static final BlockKind WORLD_INTERACTION = builtin("world_interaction", WorldInteraction::read, WorldInteraction::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));
     public static final BlockKind PLACE_BLOCK = builtin("place_block", PlaceBlock::read, PlaceBlock::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));
     public static final BlockKind DESTROY_BLOCK = builtin("destroy_block", DestroyBlock::read, DestroyBlock::createDefault, BlockCategories.ADVANCED, builder -> builder.subcategory(BlockCategories.WORLD));

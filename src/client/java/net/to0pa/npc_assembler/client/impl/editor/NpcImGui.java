@@ -1,6 +1,9 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
 import com.macuguita.assembler_core.client.api.ImGuiScaling;
+import com.macuguita.assembler_core.client.api.picker.ImGuiPickerScreen;
+import com.macuguita.assembler_core.client.api.picker.ParticlePickerScreen;
+import com.macuguita.assembler_core.client.api.picker.SoundPickerScreen;
 import com.macuguita.assembler_core.client.api.widget.ImGuiButtonStyle;
 import com.macuguita.assembler_core.client.api.widget.ImGuiButton;
 import com.macuguita.assembler_core.client.api.render.ImGuiText;
@@ -28,6 +31,8 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -38,6 +43,8 @@ import java.util.Optional;
 @ApiStatus.Internal
 public final class NpcImGui {
     public static final ImGuiTheme THEME = ImGuiTheme.assembler().withFont(ImGuiFont.minecraft());
+    /** The variables of NPC dialog text, completed after "${" in its text boxes. */
+    public static final List<String> DIALOG_VARIABLES = List.of("player", "self", "selfName", "selfUuid");
 
     public static final ResourceLocation TEX_BACKGROUND = tex("background");
     public static final ResourceLocation TEX_TOP_BAR = tex("top_bar");
@@ -94,10 +101,33 @@ public final class NpcImGui {
     }
 
     /**
-     * Implemented by ImGui screens that can render behind a modal child screen in the same ImGui frame.
+     * Implemented by ImGui screens that can render behind a modal child screen in the same ImGui frame, Assembler
+     * Core's pickers included.
      */
-    public interface Backdrop {
-        void renderImGuiBackdrop();
+    public interface Backdrop extends ImGuiPickerScreen.Backdrop {
+    }
+
+    /**
+     * Draws the first texture of a particle (an id as typed in a block), or a question mark.
+     */
+    public static void drawParticle(ImDrawList drawList, @Nullable String id, float x, float y, float size) {
+        ResourceLocation key = id == null ? null : ResourceLocation.tryParse(id.trim().toLowerCase(Locale.ROOT));
+        if (key != null) {
+            ParticlePickerScreen.drawParticle(drawList, key, x, y, size);
+            return;
+        }
+        ImGuiText unknown = ImGuiText.of(Component.literal("?")).withColor(Theme.get().panelText & 0xFFFFFF);
+        unknown.draw(drawList, x + (size - unknown.width()) / 2.0F, y + (size - unknown.height()) / 2.0F);
+    }
+
+    /**
+     * Plays a sound (an id as typed in a block) to the player.
+     */
+    public static void previewSound(@Nullable String sound, float volume, float pitch) {
+        ResourceLocation key = sound == null ? null : ResourceLocation.tryParse(sound.trim().toLowerCase(Locale.ROOT));
+        if (key != null) {
+            SoundPickerScreen.preview(key, volume, pitch);
+        }
     }
 
     private NpcImGui() {}

@@ -19,6 +19,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -93,6 +94,12 @@ public class NeoForgePlatformImpl implements Platform {
         NeoForge.EVENT_BUS.addListener(NeoForgePlatformImpl::onInteract);
         // armor stands answer "interact at" first, so listen to that too
         NeoForge.EVENT_BUS.addListener(NeoForgePlatformImpl::onInteractAt);
+        // a left click trigger: the hit starts the chat instead of hurting the NPC
+        NeoForge.EVENT_BUS.addListener((AttackEntityEvent event) -> {
+            if (DialogManager.onAttackEntity(event.getEntity(), event.getEntity().level(), event.getTarget())) {
+                event.setCanceled(true);
+            }
+        });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> DialogManager.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {

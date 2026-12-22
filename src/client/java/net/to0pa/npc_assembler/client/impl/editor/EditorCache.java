@@ -44,8 +44,7 @@ public final class EditorCache {
             Map<ResourceLocation, BlockPainter.SliceMeta> sliceMeta,
             Map<ResourceLocation, Optional<ResourceLocation>> categoryIcons,
             Set<ResourceLocation> editorTextures,
-            @Nullable List<BlockPin> pinnedBlocks,
-            @Nullable List<Integer> colorHistory) {
+            @Nullable List<BlockPin> pinnedBlocks) {
     }
 
     /**
@@ -102,8 +101,7 @@ public final class EditorCache {
         }
 
         List<BlockPin> pinnedBlocks = PinnedBlocks.isLoaded() ? null : PinnedBlocks.readFromDisk();
-        List<Integer> colorHistory = ColorHistory.isLoaded() ? null : ColorHistory.readFromDisk();
-        return new Prepared(holeInsideRuns, shading, sliceMeta, categoryIcons, editorTextures, pinnedBlocks, colorHistory);
+        return new Prepared(holeInsideRuns, shading, sliceMeta, categoryIcons, editorTextures, pinnedBlocks);
     }
 
     /**
@@ -128,9 +126,6 @@ public final class EditorCache {
         EditorScreen.warmKindCaches();
         if (prepared.pinnedBlocks() != null) {
             PinnedBlocks.applyPreloaded(prepared.pinnedBlocks());
-        }
-        if (prepared.colorHistory() != null) {
-            ColorHistory.applyPreloaded(prepared.colorHistory());
         }
 
         cached = texturesToWarm;

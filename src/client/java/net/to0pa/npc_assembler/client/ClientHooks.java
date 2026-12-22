@@ -2,9 +2,9 @@ package net.to0pa.npc_assembler.client;
 
 import com.macuguita.assembler_core.client.api.ImGuiHudEvents;
 import com.macuguita.assembler_core.client.api.theme.ImGuiFont;
+import com.macuguita.imgui.ImDrawList;
+import com.macuguita.imgui.ImGui;
 import com.mojang.blaze3d.platform.InputConstants;
-import imgui.ImDrawList;
-import imgui.ImGui;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;

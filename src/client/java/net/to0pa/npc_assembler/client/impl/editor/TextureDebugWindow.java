@@ -4,11 +4,11 @@ import com.macuguita.assembler_core.client.api.ImGuiDebug;
 import com.macuguita.assembler_core.client.api.ImGuiScaling;
 import com.macuguita.assembler_core.client.api.render.ImGuiTextures;
 import com.macuguita.assembler_core.client.api.theme.ImGuiTheme;
-import imgui.ImDrawList;
-import imgui.ImGui;
-import imgui.flag.ImGuiCond;
-import imgui.flag.ImGuiHoveredFlags;
-import imgui.flag.ImGuiWindowFlags;
+import com.macuguita.imgui.ImDrawList;
+import com.macuguita.imgui.ImGui;
+import com.macuguita.imgui.flag.ImGuiCond;
+import com.macuguita.imgui.flag.ImGuiHoveredFlags;
+import com.macuguita.imgui.flag.ImGuiWindowFlags;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 

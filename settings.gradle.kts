@@ -58,10 +58,10 @@ gradle.lifecycle.beforeProject {
         strictMaven("https://api.modrinth.com/maven", "Modrinth", "maven.modrinth")
         strictMaven("https://maven.kikugie.dev/snapshots", "KikuGie Snapshots", "dev.kikugie.fletching-table")
         exclusiveContent {
-            forRepository {
-                maven("https://maven.macuguita.com/releases") { name = "macuguita" }
+            forRepositories(
+                maven("https://maven.macuguita.com/releases") { name = "macuguita" },
                 maven("https://maven.macuguita.com/snapshots") { name = "macuguita snapshots" }
-            }
+            )
             filter {
                 includeGroup("com.macuguita")
             }

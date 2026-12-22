@@ -2,13 +2,13 @@
 mod.id = "npc_assembler"
 mod.name = "NPC Assembler"
 mod.group = "net.to0pa"
-mod.version = "1.0.1"
+mod.version = "1.1.0"
 mod.description = "Build talking NPCs with a block-programming editor."
 mod.license = "Read attached LICENSE.md"
 
-publish.status = "beta"
+publish.status = "stable"
 publish.dry_run = false
-publish.modrinth = true
+publish.modrinth = false
 publish.modrinth_id = "MNVy4kxV"
 publish.curseforge = true
 publish.curseforge_id = "1844300"
@@ -28,7 +28,7 @@ mod.mc_releases = ["1.21.1"]
 # pack.mcmeta pack_format
 mod.pack_format = "34"
 # Assembler Core version
-deps.assembler_core = "0.1.6+1.21.1"
+deps.assembler_core = "1.0.0+1.21.1"
 
 [fabric]
 # fabricloader version range in fabric.mod.json
@@ -52,7 +52,7 @@ mod.mc_releases = ["1.20.1"]
 # pack.mcmeta pack_format
 mod.pack_format = "15"
 # Assembler Core version
-deps.assembler_core = "0.1.6+1.20.1"
+deps.assembler_core = "1.0.0+1.20.1"
 
 [fabric."1.20.1"]
 # Mod compatibility range in fabric.mod.json

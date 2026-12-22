@@ -106,8 +106,8 @@ dependencies {
     "publishedApi"("com.macuguita:npcasm")
     "publishedRuntime"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
     modApi("com.macuguita:assembler_core-forge:${sc.properties["deps.assembler_core"]}")
-    // LegacyForge's published reobf variants omit transitive api dependencies; assembler_core bundles these at runtime.
-    compileOnly("io.github.spair:imgui-java-binding:1.90.0") { isTransitive = false }
+    // ModDevGradle leaves out the dependencies of mod* dependencies, so those of Assembler Core have to be repeated
+    compileOnly("com.macuguita:assembler-imgui-binding:1.90.0+assembler.1") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-core:1.0.0") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-event:1.0.0") { isTransitive = false }
     "additionalRuntimeClasspath"("com.macuguita:npcasm")

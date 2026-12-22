@@ -2,10 +2,10 @@ package net.to0pa.npc_assembler.client.impl.editor;
 
 import com.macuguita.assembler_core.client.api.ImGuiScaling;
 import com.macuguita.assembler_core.client.api.render.ImGuiText;
+import com.macuguita.imgui.ImDrawList;
+import com.macuguita.imgui.ImGui;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import imgui.ImDrawList;
-import imgui.ImGui;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;

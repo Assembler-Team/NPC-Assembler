@@ -1,8 +1,8 @@
 package net.to0pa.npc_assembler.client.impl.editor;
 
 import com.macuguita.assembler_core.client.api.ImGuiScaling;
-import imgui.ImGui;
-import imgui.type.ImString;
+import com.macuguita.imgui.ImGui;
+import com.macuguita.imgui.type.ImString;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;

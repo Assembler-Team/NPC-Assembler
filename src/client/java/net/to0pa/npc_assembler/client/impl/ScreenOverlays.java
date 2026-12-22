@@ -1,8 +1,8 @@
 package net.to0pa.npc_assembler.client.impl;
 
 import com.macuguita.assembler_core.client.api.render.ImGuiTextures;
-import imgui.ImDrawList;
-import imgui.ImGui;
+import com.macuguita.imgui.ImDrawList;
+import com.macuguita.imgui.ImGui;
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.NpcAssembler;
 import org.jetbrains.annotations.ApiStatus;

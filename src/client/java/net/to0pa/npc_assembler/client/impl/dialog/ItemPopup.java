@@ -5,7 +5,7 @@ import com.macuguita.assembler_core.client.api.anim.Easing;
 import com.macuguita.assembler_core.client.api.anim.Tween;
 import com.macuguita.assembler_core.client.api.render.ImGuiItems;
 import com.macuguita.assembler_core.client.api.render.ImGuiSprite;
-import imgui.ImDrawList;
+import com.macuguita.imgui.ImDrawList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;

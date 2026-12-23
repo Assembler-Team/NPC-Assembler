@@ -104,6 +104,7 @@ dependencies {
     modApi("com.macuguita:assembler_core-forge:${sc.properties["deps.assembler_core"]}")
     // ModDevGradle leaves out the dependencies of mod* dependencies, so those of Assembler Core have to be repeated
     compileOnly("com.macuguita:assembler-imgui-binding:1.90.0+assembler.1") { isTransitive = false }
+    compileOnly("com.macuguita:assembler-config:1.0.1") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-core:1.0.0") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-event:1.0.0") { isTransitive = false }
     "additionalRuntimeClasspath"("com.macuguita:npcasm")

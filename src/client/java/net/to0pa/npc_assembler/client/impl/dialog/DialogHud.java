@@ -18,6 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.LivingEntity;
+import net.to0pa.npc_assembler.client.impl.editor.NpcImGui;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.client.impl.KeyIcons;
@@ -46,10 +47,10 @@ public final class DialogHud {
         Font font = mc.font;
         NpcInfo info = dialog.info();
         Theme theme = Themes.of(info);
-        Style dialogStyle = Style.EMPTY.withFont(theme.dialogFont);
-        Style answerStyle = Style.EMPTY.withFont(theme.answerFont);
-        Style nameStyle = Style.EMPTY.withFont(theme.nameFont);
-        Style hintStyle = Style.EMPTY.withFont(theme.hintFont);
+        Style dialogStyle = NpcImGui.withFont(Style.EMPTY, theme.dialogFont);
+        Style answerStyle = NpcImGui.withFont(Style.EMPTY, theme.answerFont);
+        Style nameStyle = NpcImGui.withFont(Style.EMPTY, theme.nameFont);
+        Style hintStyle = NpcImGui.withFont(Style.EMPTY, theme.hintFont);
         float scale = info.textScale / 100.0F;
         float unit = ImGuiScaling.guiPixel();
         float screenW = ImGui.getIO().getDisplaySizeX() / unit;
@@ -245,7 +246,7 @@ public final class DialogHud {
         int textW = (int) (contentW / scale);
         int lineH = Mth.ceil(theme.dialogLineHeight * scale);
         int rowH = Mth.ceil(theme.answerLineHeight * scale);
-        Style dialogStyle = Style.EMPTY.withFont(theme.dialogFont);
+        Style dialogStyle = NpcImGui.withFont(Style.EMPTY, theme.dialogFont);
         int max = 0;
         for (int i = 0; i < pages.size(); i++) {
             int h = Math.max(1, wrap(font, richText(pages.get(i), info), textW, dialogStyle).size()) * lineH;

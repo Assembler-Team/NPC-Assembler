@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.impl.network.NpcPacket;
+import net.to0pa.npc_assembler.impl.network.PacketCodecs;
 import net.to0pa.npc_assembler.impl.network.PacketRegistry;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -33,7 +34,7 @@ public record ClientboundSpawnParticles(ResourceLocation particle, double x, dou
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ClientboundSpawnParticles> STREAM_CODEC = StreamCodec.composite(
-            ResourceLocation.STREAM_CODEC, ClientboundSpawnParticles::particle,
+            PacketCodecs.RESOURCE_LOCATION, ClientboundSpawnParticles::particle,
             Pos.STREAM_CODEC, packet -> new Pos(packet.x, packet.y, packet.z),
             ByteBufCodecs.VAR_INT, ClientboundSpawnParticles::amount,
             Spread.STREAM_CODEC, packet -> new Spread(packet.radius, packet.speed, packet.gravity),

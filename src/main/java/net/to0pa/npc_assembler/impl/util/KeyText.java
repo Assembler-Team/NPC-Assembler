@@ -2,6 +2,9 @@ package net.to0pa.npc_assembler.impl.util;
 
 import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
+//? if >=1.21.9 {
+/*import net.minecraft.network.chat.FontDescription;
+*///?}
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
@@ -18,6 +21,7 @@ import java.util.regex.Pattern;
 @ApiStatus.Internal
 public final class KeyText {
     public static final ResourceLocation FONT = Objects.requireNonNull(ResourceLocation.tryParse("assembler_core:keys"));
+    //~ if >=1.21.9 '(FONT)' -> '(new FontDescription.Resource(FONT))'
     private static final Style STYLE = Style.EMPTY.withFont(FONT)
             .withColor(0xFFFFFF)
             .withBold(false)

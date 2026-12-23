@@ -54,8 +54,13 @@ public abstract class CreativeModeInventoryScreenMixin extends AbstractContainer
         }
     }
 
+    //? if >=26.1 {
+    /*@Inject(method = "extractBackground", at = @At("TAIL"))
+    private void npc_assembler$renderPage(GuiGraphics graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    *///?} else {
     @Inject(method = "renderBg", at = @At("TAIL"))
     private void npc_assembler$renderPage(GuiGraphics graphics, float partialTick, int mouseX, int mouseY, CallbackInfo ci) {
+    //?}
         if (npc_assembler$page != null) {
             NpcCreativePage.renderBackground(graphics, leftPos, topPos);
             NpcCreativePage.renderText(graphics, font, leftPos, topPos);

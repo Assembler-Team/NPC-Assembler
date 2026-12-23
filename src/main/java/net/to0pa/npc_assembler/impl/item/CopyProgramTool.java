@@ -1,7 +1,6 @@
 package net.to0pa.npc_assembler.impl.item;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -10,6 +9,7 @@ import net.to0pa.npc_assembler.impl.block.NpcInfo;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import net.to0pa.npc_assembler.impl.server.Authoring;
 import net.to0pa.npc_assembler.impl.util.KeyText;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Optional;
@@ -38,11 +38,11 @@ public final class CopyProgramTool {
     }
 
     public static void paste(ServerPlayer player, Entity target, CompoundTag data) {
-        if (!data.contains(PROGRAM_KEY, Tag.TAG_COMPOUND)) {
+        if (!NbtAccess.hasCompound(data, PROGRAM_KEY)) {
             player.displayClientMessage(Component.translatable("npc_assembler.message.pick_npc_first", KeyText.icon("mouse_right")), true);
             return;
         }
-        CompiledNpc copied = CompiledNpc.load(data.getCompound(PROGRAM_KEY));
+        CompiledNpc copied = CompiledNpc.load(NbtAccess.compound(data, PROGRAM_KEY));
         if (!Authoring.allows(player, copied)) {
             return;
         }
@@ -55,7 +55,7 @@ public final class CopyProgramTool {
         NpcHolder.set(target, copied.withInfo(info));
         // use counters are keyed on block ids, which came along with the copy
         NpcHolder.resetMemory(target);
-        player.displayClientMessage(Component.translatable(KEY + ".done", data.getString(NpcTool.NAME_KEY), nameOf(target, info)), true);
+        player.displayClientMessage(Component.translatable(KEY + ".done", NbtAccess.string(data, NpcTool.NAME_KEY), nameOf(target, info)), true);
     }
 
     // Info for an entity that was not an NPC yet, like the editor makes when it first opens one.

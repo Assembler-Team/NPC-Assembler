@@ -15,6 +15,10 @@ import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
+//? if >=1.21.11 {
+/*import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.level.ServerPlayer;
+*///?}
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
@@ -153,7 +157,13 @@ public final class Sound extends Program {
             context.level().playSound(null, source.getX(), source.getY(), source.getZ(), event,
                     SoundSource.NEUTRAL, volume, pitch);
         } else {
+            //? if >=1.21.11 {
+            /*ServerPlayer player = context.player();
+            player.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(event), SoundSource.NEUTRAL,
+                    player.getX(), player.getY(), player.getZ(), volume, pitch, player.getRandom().nextLong()));
+            *///?} else {
             context.player().playNotifySound(event, SoundSource.NEUTRAL, volume, pitch);
+            //?}
         }
     }
 

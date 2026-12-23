@@ -12,6 +12,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import net.to0pa.npc_assembler.impl.util.KeyText;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Optional;
@@ -43,7 +44,7 @@ public abstract class NpcTool {
     }
 
     public final void use(ServerPlayer player, ServerLevel level, BlockPos pos, CompoundTag data) {
-        place(player, level, pos, feet(level, pos), data, Component.literal(data.getString(NAME_KEY)));
+        place(player, level, pos, feet(level, pos), data, Component.literal(NbtAccess.string(data, NAME_KEY)));
     }
 
     // Where an entity standing in pos has its feet: on top of whatever it stands on.

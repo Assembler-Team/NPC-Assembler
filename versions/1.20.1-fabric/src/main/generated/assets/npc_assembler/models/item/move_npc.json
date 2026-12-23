@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "npc_assembler:item/narrators"
+    "layer0": "npc_assembler:item/move_npc"
   }
 }

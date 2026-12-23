@@ -15,7 +15,11 @@ import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.ExternalSetting;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.api.value.ValueType;
-import net.to0pa.npc_assembler.impl.backport.valueio.*;
+import net.to0pa.npc_assembler.impl.backport.valueio.ProblemReporter;
+import net.to0pa.npc_assembler.impl.backport.valueio.TagValueInput;
+import net.to0pa.npc_assembler.impl.backport.valueio.TagValueOutput;
+import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
+import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 

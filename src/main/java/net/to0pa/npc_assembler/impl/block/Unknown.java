@@ -4,6 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 // A block whose type is not registered (addon missing). Keeps its saved data and does nothing when run.
@@ -31,7 +32,7 @@ public final class Unknown extends Program {
 
     @Override
     protected void write(ValueOutput output) {
-        for (String key : data.getAllKeys()) {
+        for (String key : NbtAccess.keys(data)) {
             output.store(key, ItemData.RAW_TAG_CODEC, data.get(key));
         }
     }

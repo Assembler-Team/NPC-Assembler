@@ -12,7 +12,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
+//? if >=26.1 {
+/*import net.minecraft.client.renderer.rendertype.RenderTypes;
+*///?} else {
 import net.minecraft.client.renderer.RenderType;
+//?}
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -107,7 +111,9 @@ public final class PositionPicker {
         mc.setScreen(null);
         mc.options.setCameraType(CameraType.FIRST_PERSON);
         mc.setCameraEntity(view);
-        mc.gameRenderer.setRenderHand(false);
+        //? if <26.1 {
+        mc.gameRenderer.setRenderHand(false); // done by HandRenderMixin on newer versions
+        //?}
         drainClicks(mc);
     }
 
@@ -209,7 +215,9 @@ public final class PositionPicker {
         camera = null;
         owner = null;
         mc.options.setCameraType(previousCameraType);
+        //? if <26.1 {
         mc.gameRenderer.setRenderHand(true);
+        //?}
     }
 
     // Eats the presses that would act on the world, so clicking never breaks, places or uses anything.
@@ -265,6 +273,7 @@ public final class PositionPicker {
         }
 
         //? if >=1.21 {
+        //~ if >=26.1 'getTimer' -> 'getDeltaTracker'
         float partialTick = mc.getTimer().getGameTimeDeltaPartialTick(true);
         //?} else {
         /*float partialTick = mc.getFrameTime();
@@ -281,6 +290,7 @@ public final class PositionPicker {
             shape = Shapes.block();
         }
 
+        //~ if >=26.1 'RenderType.' -> 'RenderTypes.'
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         if (mode == Mode.BLOCK) {
             double offsetX = pos.getX() - cameraPos.x;
@@ -315,7 +325,11 @@ public final class PositionPicker {
     private static void line(PoseStack poseStack, VertexConsumer lines, float x1, float y1, float z1, float x2, float y2, float z2,
                              float nx, float ny, float nz) {
         PoseStack.Pose pose = poseStack.last();
-        //? if >=1.21 {
+        //? if >=26.1 {
+        /*float width = Minecraft.getInstance().getWindow().getAppropriateLineWidth();
+        lines.addVertex(pose, x1, y1, z1).setColor(RED, GREEN, BLUE, 1.0F).setNormal(pose, nx, ny, nz).setLineWidth(width);
+        lines.addVertex(pose, x2, y2, z2).setColor(RED, GREEN, BLUE, 1.0F).setNormal(pose, nx, ny, nz).setLineWidth(width);
+        *///?} elif >=1.21 {
         lines.addVertex(pose, x1, y1, z1).setColor(RED, GREEN, BLUE, 1.0F).setNormal(pose, nx, ny, nz);
         lines.addVertex(pose, x2, y2, z2).setColor(RED, GREEN, BLUE, 1.0F).setNormal(pose, nx, ny, nz);
         //?} else {

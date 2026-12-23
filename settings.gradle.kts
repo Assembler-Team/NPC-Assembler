@@ -39,6 +39,7 @@ stonecutter {
         }
 
         // See https://stonecutter.kikugie.dev/wiki/v2/guides/tools/minecraft-changes
+        match("26.1.2", "fabric", "neoforge")
         match("1.21.1", "fabric", "neoforge")
         match("1.20.1", "fabric", "forge")
     }

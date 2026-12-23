@@ -22,6 +22,7 @@ import com.macuguita.npcasm.host.Effect;
 import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;
 import com.macuguita.npcasm.host.Type;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -168,16 +169,16 @@ public final class VariableFunctions {
     // a stored value as a value of a program, empty when it is none of the types a program has
     private static Optional<Object> fromTag(Tag tag) {
         if (tag instanceof ByteTag flag) {
-            return Optional.of(flag.getAsByte() != 0);
+            return Optional.of(NbtAccess.toLong(flag) != 0);
         }
         if (tag instanceof IntTag || tag instanceof LongTag || tag instanceof ShortTag) {
-            return Optional.of(((NumericTag) tag).getAsLong());
+            return Optional.of(NbtAccess.toLong((NumericTag) tag));
         }
         if (tag instanceof NumericTag number) {
-            return Optional.of(number.getAsDouble());
+            return Optional.of(NbtAccess.toDouble(number));
         }
         if (tag instanceof StringTag text) {
-            return Optional.of(text.getAsString());
+            return Optional.of(NbtAccess.toText(text));
         }
         if (tag instanceof CompoundTag) {
             return ItemSpec.CODEC.parse(NbtOps.INSTANCE, tag).result().map(ItemObject::new);

@@ -9,8 +9,13 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+//? if >=26.1 {
+/^import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+^///?} else {
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+//?}
 import net.to0pa.npc_assembler.client.PlatformClient;
 import net.to0pa.npc_assembler.impl.neoforge.NeoForgePlatformImpl;
 import net.to0pa.npc_assembler.impl.network.NpcPacket;
@@ -30,20 +35,27 @@ public class NeoForgePlatformClientImpl implements PlatformClient {
 
     @Override
     public void sendToServer(NpcPacket packet) {
+        //? if >=26.1 {
+        /^ClientPacketDistributor.sendToServer(packet);
+        ^///?} else {
         PacketDistributor.sendToServer(packet);
+        //?}
     }
 
     @Override
     public void registerClientResourceReloadListener(Class<?> listenerOwner, Consumer<ResourceManager> listener) {
-        // the owner class only matters on Fabric (unique listener ids); NeoForge events take any listener
+        //~ if >=26.1 'RegisterClientReloadListenersEvent' -> 'AddClientReloadListenersEvent'
         NeoForgePlatformImpl.addLateAction(bus -> bus.addListener(RegisterClientReloadListenersEvent.class,
+                //~ if >=26.1 'registerReloadListener(' -> 'addListener(NeoForgePlatformImpl.reloadListenerId("client_reload/", listenerOwner), '
                 event -> event.registerReloadListener(NeoForgePlatformImpl.wrapReloadListener(listener))));
     }
 
     @Override
     public <T> void registerClientResourceReloadListener(Class<?> listenerOwner, Function<ResourceManager, T> prepare,
                                                          BiConsumer<T, ResourceManager> apply) {
+        //~ if >=26.1 'RegisterClientReloadListenersEvent' -> 'AddClientReloadListenersEvent'
         NeoForgePlatformImpl.addLateAction(bus -> bus.addListener(RegisterClientReloadListenersEvent.class,
+                //~ if >=26.1 'registerReloadListener(' -> 'addListener(NeoForgePlatformImpl.reloadListenerId("client_reload/", listenerOwner), '
                 event -> event.registerReloadListener(new SimplePreparableReloadListener<T>() {
                     @Override
                     protected T prepare(ResourceManager resourceManager, ProfilerFiller profiler) {

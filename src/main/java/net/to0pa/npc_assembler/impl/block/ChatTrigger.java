@@ -6,6 +6,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Locale;
@@ -110,7 +111,7 @@ public final class ChatTrigger {
     }
 
     public static Optional<ChatTrigger> fromTag(CompoundTag tag) {
-        return Optional.of(new ChatTrigger(Type.byName(tag.getString("type")),
-                tag.contains("distance") ? tag.getDouble("distance") : DEFAULT_DISTANCE, tag.getBoolean("on_leave")));
+        return Optional.of(new ChatTrigger(Type.byName(NbtAccess.string(tag, "type")),
+                NbtAccess.number(tag, "distance", DEFAULT_DISTANCE), NbtAccess.bool(tag, "on_leave")));
     }
 }

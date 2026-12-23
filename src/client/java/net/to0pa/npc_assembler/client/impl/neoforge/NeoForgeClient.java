@@ -20,19 +20,30 @@ public final class NeoForgeClient {
 
     public static void init(IEventBus modBus) {
         ClientHooks.init();
-        modBus.addListener((RegisterKeyMappingsEvent event) -> ClientHooks.KEYS.forEach(event::register));
+        modBus.addListener((RegisterKeyMappingsEvent event) -> {
+            //? if >=26.1 {
+            /^event.registerCategory(ClientHooks.KEY_CATEGORY);
+            ^///?}
+            ClientHooks.KEYS.forEach(event::register);
+        });
         // the held-item name popup above the hotbar overlaps the wand's mode bar
         NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre event) -> {
             if (event.getName().equals(VanillaGuiLayers.SELECTED_ITEM_NAME) && WandModeBar.isOpen(Minecraft.getInstance())) {
                 event.setCanceled(true);
             }
         });
+        //? if >=26.1 {
+        /^NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent.AfterOpaqueFeatures event) ->
+                PositionPicker.renderOutline(event.getPoseStack(), Minecraft.getInstance().renderBuffers().bufferSource(),
+                        event.getLevelRenderState().cameraRenderState.pos));
+        ^///?} else {
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
             if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
                 PositionPicker.renderOutline(event.getPoseStack(), Minecraft.getInstance().renderBuffers().bufferSource(),
                         event.getCamera().getPosition());
             }
         });
+        //?}
         // choosing a position in the editor: vanilla HUD layers are hidden while the ImGui blueprint overlay shows
         NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre event) -> {
             if (PositionPicker.replacesHud()) {

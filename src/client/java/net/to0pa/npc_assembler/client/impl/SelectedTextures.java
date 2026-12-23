@@ -22,8 +22,13 @@ import java.util.Optional;
 public final class SelectedTextures {
     private static final int BLACK = 0xFF000000; // opaque black, the same in either channel order
     private static final int WHITE = 0xFFFFFFFF;
+    //? if >=26.1 {
+    /*// the multi-selection's blue (#2A8CFF), in NativeImage's ARGB pixel order (getPixel / setPixel)
+    private static final int BLUE = 0xFF2A8CFF;
+    *///?} else {
     // the multi-selection's blue (#2A8CFF), in NativeImage's ABGR pixel order (getPixelRGBA / setPixelRGBA)
     private static final int BLUE = 0xFFFF8C2A;
+    //?}
     private static final String SELECTED_SUFFIX = "_selected.png";
     private static final String BLUE_SUFFIX = "_selected_blue.png";
 
@@ -96,6 +101,7 @@ public final class SelectedTextures {
         }
         try {
             colorOutline(image, color);
+            //~ if >=26.1 '(image)' -> '(selected::toString, image)'
             DynamicTexture dynamic = new DynamicTexture(image);
             Minecraft.getInstance().getTextureManager().register(selected, dynamic);
             GENERATED.put(selected, dynamic);

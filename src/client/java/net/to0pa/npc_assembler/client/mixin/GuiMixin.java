@@ -19,7 +19,14 @@ import org.spongepowered.asm.mixin.injection.At;
 @MixinEnvironment(type = MixinEnvironment.Env.CLIENT)
 @Mixin(Gui.class)
 abstract class GuiMixin {
-    //? if >=1.21 {
+    //? if >=26.1 {
+    /*@Definition(id = "extractSelectedItemName", method = "Lnet/minecraft/client/gui/Gui;extractSelectedItemName(Lnet/minecraft/client/gui/GuiGraphics;)V")
+    @Expression("this.extractSelectedItemName(?)")
+    @WrapWithCondition(method = "extractHotbarAndDecorations", at = @At("MIXINEXTRAS:EXPRESSION"))
+    private boolean npc_assembler$hideItemNameBehindWandModeBar(Gui gui, GuiGraphics graphics) {
+        return !WandModeBar.isOpen(Minecraft.getInstance());
+    }
+    *///?} elif >=1.21 {
     @Definition(id = "renderSelectedItemName", method = "Lnet/minecraft/client/gui/Gui;renderSelectedItemName(Lnet/minecraft/client/gui/GuiGraphics;)V")
     @Expression("this.renderSelectedItemName(?)")
     @WrapWithCondition(method = "renderHotbarAndDecorations", at = @At("MIXINEXTRAS:EXPRESSION"))

@@ -26,6 +26,7 @@ import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundSyncThemes;
 import net.to0pa.npc_assembler.impl.npc.MannequinSettings;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import net.to0pa.npc_assembler.impl.theme.Themes;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.*;
@@ -52,7 +53,7 @@ public final class DialogManager {
         ItemStack held = player.getMainHandItem();
         if (held.getItem() instanceof NpcWandItem) {
             // the server checks the player may use the wand, and for Move / Copy that the clicked entity is an NPC
-            if (hand == InteractionHand.MAIN_HAND && !level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            if (hand == InteractionHand.MAIN_HAND && !level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
                 switch (NpcWandItem.mode(held)) {
                     case EDIT -> openEditor(serverPlayer, target);
                     case MOVE, COPY -> NpcWandItem.pickNpc(serverPlayer, held, target);
@@ -64,7 +65,7 @@ public final class DialogManager {
             return true;
         }
         // The client does not know which entities are NPCs. The server decides.
-        if (level.isClientSide || !NpcHolder.isNpc(target)) {
+        if (level.isClientSide() || !NpcHolder.isNpc(target)) {
             return false;
         }
         if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer serverPlayer) {
@@ -77,7 +78,7 @@ public final class DialogManager {
     // Called by every loader when a player hits an entity, both sides. True when the hit started a chat (or would
     // have, but the player is busy): the NPC is then not hurt. NPCs without a left click trigger are hit as usual.
     public static boolean onAttackEntity(Player player, Level level, Entity target) {
-        if (level.isClientSide || player.isSpectator() || target instanceof Player || !(player instanceof ServerPlayer serverPlayer)
+        if (level.isClientSide() || player.isSpectator() || target instanceof Player || !(player instanceof ServerPlayer serverPlayer)
                 || player.getMainHandItem().getItem() instanceof NpcWandItem) {
             return false;
         }
@@ -135,7 +136,7 @@ public final class DialogManager {
             player.displayClientMessage(Component.translatable("npc_assembler.message.no_permission"), true);
             return;
         }
-        PacketDistributor.sendToPlayer(player, new ClientboundNarratorList(Narrators.ids(player.serverLevel().getServer()), problem));
+        PacketDistributor.sendToPlayer(player, new ClientboundNarratorList(Narrators.ids(EntityAccess.level(player).getServer()), problem));
     }
 
     static void openNarratorEditor(ServerPlayer player, String id) {
@@ -143,7 +144,7 @@ public final class DialogManager {
             player.displayClientMessage(Component.translatable("npc_assembler.message.no_permission"), true);
             return;
         }
-        Optional<CompiledNpc> narrator = Narrators.get(player.serverLevel().getServer(), id);
+        Optional<CompiledNpc> narrator = Narrators.get(EntityAccess.level(player).getServer(), id);
         if (narrator.isEmpty()) {
             openNarrators(player, Narrators.MISSING_PROBLEM);
             return;

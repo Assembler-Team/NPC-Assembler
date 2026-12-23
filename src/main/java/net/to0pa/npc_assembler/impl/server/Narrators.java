@@ -2,12 +2,12 @@ package net.to0pa.npc_assembler.impl.server;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.ArrayList;
@@ -44,8 +44,8 @@ public final class Narrators {
     public static List<String> ids(MinecraftServer server) {
         CompoundTag stored = storage(server);
         List<String> ids = new ArrayList<>();
-        for (String key : stored.getAllKeys()) {
-            if (stored.contains(key, Tag.TAG_COMPOUND)) {
+        for (String key : NbtAccess.keys(stored)) {
+            if (NbtAccess.hasCompound(stored, key)) {
                 ids.add(key);
             }
         }
@@ -54,7 +54,7 @@ public final class Narrators {
     }
 
     public static boolean exists(MinecraftServer server, String id) {
-        return storage(server).contains(id, Tag.TAG_COMPOUND);
+        return NbtAccess.hasCompound(storage(server), id);
     }
 
     /**
@@ -65,7 +65,7 @@ public final class Narrators {
             return Optional.of("npc_assembler.narrators.invalid_id");
         }
         CompoundTag all = copyStorage(server);
-        if (all.contains(id, Tag.TAG_COMPOUND)) {
+        if (NbtAccess.hasCompound(all, id)) {
             return Optional.of("npc_assembler.narrators.exists");
         }
         if (all.size() >= MAX_NARRATORS) {
@@ -90,16 +90,16 @@ public final class Narrators {
             return Optional.of("npc_assembler.narrators.invalid_id");
         }
         CompoundTag all = copyStorage(server);
-        if (!all.contains(id, Tag.TAG_COMPOUND)) {
+        if (!NbtAccess.hasCompound(all, id)) {
             return Optional.of(MISSING_PROBLEM);
         }
         if (newId.equals(id)) {
             return Optional.empty();
         }
-        if (all.contains(newId, Tag.TAG_COMPOUND)) {
+        if (NbtAccess.hasCompound(all, newId)) {
             return Optional.of("npc_assembler.narrators.exists");
         }
-        all.put(newId, all.getCompound(id));
+        all.put(newId, NbtAccess.compound(all, id));
         all.remove(id);
         MemoryStore memory = MEMORY.remove(id);
         if (memory != null) {
@@ -112,7 +112,7 @@ public final class Narrators {
 
     public static void delete(MinecraftServer server, String id) {
         CompoundTag all = copyStorage(server);
-        if (all.contains(id, Tag.TAG_COMPOUND)) {
+        if (NbtAccess.hasCompound(all, id)) {
             all.remove(id);
             MEMORY.remove(id);
             server.getCommandStorage().set(STORAGE, all);
@@ -121,15 +121,15 @@ public final class Narrators {
 
     public static Optional<CompiledNpc> get(MinecraftServer server, String id) {
         CompoundTag stored = storage(server);
-        if (!stored.contains(id, Tag.TAG_COMPOUND)) {
+        if (!NbtAccess.hasCompound(stored, id)) {
             return Optional.empty();
         }
-        CompoundTag entry = stored.getCompound(id);
-        if (!entry.contains(PROGRAM_KEY, Tag.TAG_COMPOUND)) {
+        CompoundTag entry = NbtAccess.compound(stored, id);
+        if (!NbtAccess.hasCompound(entry, PROGRAM_KEY)) {
             return Optional.empty();
         }
         try {
-            return Optional.of(CompiledNpc.load(entry.getCompound(PROGRAM_KEY)));
+            return Optional.of(CompiledNpc.load(NbtAccess.compound(entry, PROGRAM_KEY)));
         } catch (RuntimeException e) {
             NpcAssembler.LOGGER.warn("Could not read narrator {}", id, e);
             return Optional.empty();
@@ -139,10 +139,10 @@ public final class Narrators {
     // only an existing narrator is changed: one deleted while its editor was open is not brought back
     public static boolean set(MinecraftServer server, String id, CompiledNpc npc) {
         CompoundTag all = copyStorage(server);
-        if (!all.contains(id, Tag.TAG_COMPOUND)) {
+        if (!NbtAccess.hasCompound(all, id)) {
             return false;
         }
-        all.getCompound(id).put(PROGRAM_KEY, npc.save());
+        NbtAccess.compound(all, id).put(PROGRAM_KEY, npc.save());
         server.getCommandStorage().set(STORAGE, all);
         return true;
     }
@@ -150,13 +150,13 @@ public final class Narrators {
     // one instance per narrator while the server runs, so players talking to it at once share it
     public static MemoryStore memory(MinecraftServer server, String id) {
         CompoundTag stored = storage(server);
-        if (!stored.contains(id, Tag.TAG_COMPOUND)) {
+        if (!NbtAccess.hasCompound(stored, id)) {
             return new MemoryStore();
         }
         return MEMORY.computeIfAbsent(id, key -> {
-            CompoundTag entry = stored.getCompound(key);
-            if (entry.contains(MEMORY_KEY, Tag.TAG_COMPOUND)) {
-                Optional<MemoryStore> read = MemoryStore.CODEC.parse(NbtOps.INSTANCE, entry.getCompound(MEMORY_KEY))
+            CompoundTag entry = NbtAccess.compound(stored, key);
+            if (NbtAccess.hasCompound(entry, MEMORY_KEY)) {
+                Optional<MemoryStore> read = MemoryStore.CODEC.parse(NbtOps.INSTANCE, NbtAccess.compound(entry, MEMORY_KEY))
                         .resultOrPartial(NpcAssembler.LOGGER::warn);
                 if (read.isPresent()) {
                     return read.get();
@@ -172,12 +172,12 @@ public final class Narrators {
 
     public static void setMemory(MinecraftServer server, String id, MemoryStore memory) {
         CompoundTag all = copyStorage(server);
-        if (!all.contains(id, Tag.TAG_COMPOUND)) {
+        if (!NbtAccess.hasCompound(all, id)) {
             return;
         }
         MemoryStore.CODEC.encodeStart(NbtOps.INSTANCE, memory).resultOrPartial(NpcAssembler.LOGGER::warn)
                 .ifPresent(tag -> {
-                    all.getCompound(id).put(MEMORY_KEY, tag);
+                    NbtAccess.compound(all, id).put(MEMORY_KEY, tag);
                     server.getCommandStorage().set(STORAGE, all);
                 });
     }

@@ -3,8 +3,12 @@ package net.to0pa.npc_assembler.client.impl.fabric;
 //? if fabric {
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+//? if >=26.1 {
+/*import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+*///?} else {
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+//?}
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -60,14 +64,18 @@ public class FabricPlatformClientImpl implements PlatformClient {
     @Override
     public void registerClientResourceReloadListener(Class<?> listenerOwner, Consumer<ResourceManager> listener) {
         // Fabric rejects duplicate listener ids, so each listener gets its own id derived from its owner class
-        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(FabricPlatformImpl.identifiable("client_reload/" + listenerOwner.getSimpleName().toLowerCase(Locale.ROOT), listener));
+        FabricPlatformImpl.registerReloadListener(PackType.CLIENT_RESOURCES, "client_reload/" + listenerOwner.getSimpleName().toLowerCase(Locale.ROOT), listener);
     }
 
     @Override
     public <T> void registerClientResourceReloadListener(Class<?> listenerOwner, Function<ResourceManager, T> prepare,
                                                          BiConsumer<T, ResourceManager> apply) {
         ResourceLocation id = NpcAssembler.id("client_reload/" + listenerOwner.getSimpleName().toLowerCase(Locale.ROOT));
+        //? if >=26.1 {
+        /*ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(id, new IdentifiablePreparableReloadListener<>(id, prepare, apply));
+        *///?} else {
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new IdentifiablePreparableReloadListener<>(id, prepare, apply));
+        //?}
     }
 
     @Override
@@ -76,7 +84,7 @@ public class FabricPlatformClientImpl implements PlatformClient {
     }
 
     private static final class IdentifiablePreparableReloadListener<T> extends SimplePreparableReloadListener<T>
-            implements IdentifiableResourceReloadListener {
+            /*? if <26.1 {*/ implements IdentifiableResourceReloadListener /*?}*/ {
         private final ResourceLocation id;
         private final Function<ResourceManager, T> prepareAction;
         private final BiConsumer<T, ResourceManager> applyAction;
@@ -88,10 +96,12 @@ public class FabricPlatformClientImpl implements PlatformClient {
             this.applyAction = applyAction;
         }
 
+        //? if <26.1 {
         @Override
         public ResourceLocation getFabricId() {
             return id;
         }
+        //?}
 
         @Override
         protected T prepare(ResourceManager resourceManager, ProfilerFiller profiler) {

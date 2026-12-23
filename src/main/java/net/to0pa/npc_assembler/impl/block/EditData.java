@@ -7,6 +7,9 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.commands.arguments.NbtPathArgument;
 import net.minecraft.nbt.CompoundTag;
+//? if >=1.21.5 {
+/*import net.minecraft.nbt.NbtOps;
+*///?}
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.util.StringRepresentable;
@@ -18,6 +21,7 @@ import net.to0pa.npc_assembler.api.block.BlockKind;
 import net.to0pa.npc_assembler.api.block.Program;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
@@ -111,10 +115,14 @@ public final class EditData extends Program {
 
     public static Optional<Tag> parseValue(String text) {
         try {
+            //? if >=1.21.5 {
+            /*return Optional.of(TagParser.create(NbtOps.INSTANCE).parseFully(text));
+            *///?} else {
             StringReader reader = new StringReader(text);
             Tag value = new TagParser(reader).readValue();
             reader.skipWhitespace();
             return reader.canRead() ? Optional.empty() : Optional.of(value);
+            //?}
         } catch (CommandSyntaxException e) {
             return Optional.empty();
         }
@@ -168,7 +176,7 @@ public final class EditData extends Program {
         if (entity instanceof Player) {
             return;
         }
-        CompoundTag root = entity.saveWithoutId(new CompoundTag());
+        CompoundTag root = EntityAccess.save(entity);
         try {
             change.apply(root);
         } catch (CommandSyntaxException | RuntimeException e) {
@@ -176,7 +184,7 @@ public final class EditData extends Program {
             return;
         }
         UUID uuid = entity.getUUID();
-        entity.load(root);
+        EntityAccess.load(entity, root);
         entity.setUUID(uuid);
     }
 

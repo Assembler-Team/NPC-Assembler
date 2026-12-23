@@ -61,7 +61,11 @@ final class BlockIcons {
         var level = Minecraft.getInstance().level;
         if (level != null) {
             try {
+                //? if >=26.1 {
+                /*ItemStack clone = block.defaultBlockState().getCloneItemStack(level, BlockPos.ZERO, false);
+                *///?} else {
                 ItemStack clone = block.getCloneItemStack(level, BlockPos.ZERO, block.defaultBlockState());
+                //?}
                 if (!clone.isEmpty()) {
                     return clone.getItem();
                 }

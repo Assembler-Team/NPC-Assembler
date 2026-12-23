@@ -16,7 +16,11 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.neoforge.common.NeoForge;
+//? if >=26.1 {
+/^import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+^///?} else {
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
+//?}
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -53,6 +57,9 @@ import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+//? if >=26.1 {
+/^import java.util.Locale;
+^///?}
 import java.util.Map;
 import java.util.Optional;
 import net.neoforged.fml.loading.FMLPaths;
@@ -140,6 +147,7 @@ public class NeoForgePlatformImpl implements Platform {
 
     @Override
     public boolean isDevelopmentEnvironment() {
+        //~ if >=26.1 '.production' -> '.isProduction()'
         return !FMLEnvironment.production;
     }
 
@@ -195,6 +203,7 @@ public class NeoForgePlatformImpl implements Platform {
 
     @Override
     public <T> Attachment<T> createAttachment(ResourceLocation id, Codec<T> codec) {
+        //~ if >=26.1 '(codec)' -> '(codec.fieldOf("value"))'
         AttachmentType<T> type = AttachmentType.<T>builder(holder -> null).serialize(codec).build();
         // the ATTACHMENT_TYPES registry does not exist before the RegisterEvent fires
         addLateAction(bus -> bus.addListener(RegisterEvent.class,
@@ -248,9 +257,21 @@ public class NeoForgePlatformImpl implements Platform {
 
     @Override
     public void registerServerDataReloadListener(Class<?> listenerOwner, Consumer<ResourceManager> listener) {
-        // the owner class only matters on Fabric (unique listener ids); NeoForge events take any listener
+        //? if >=26.1 {
+        /^NeoForge.EVENT_BUS.addListener((AddServerReloadListenersEvent event) ->
+                event.addListener(reloadListenerId("server_data_reload/", listenerOwner), wrapReloadListener(listener)));
+        ^///?} else {
+        // the owner class only matters where listeners have unique ids; this event takes any listener
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(wrapReloadListener(listener)));
+        //?}
     }
+
+    //? if >=26.1 {
+    /^// public for the client source set's NeoForgePlatformClientImpl
+    public static ResourceLocation reloadListenerId(String prefix, Class<?> listenerOwner) {
+        return NpcAssembler.id(prefix + listenerOwner.getSimpleName().toLowerCase(Locale.ROOT));
+    }
+    ^///?}
 
     // public for the client source set's NeoForgePlatformClientImpl (different package now)
     public static PreparableReloadListener wrapReloadListener(Consumer<ResourceManager> listener) {

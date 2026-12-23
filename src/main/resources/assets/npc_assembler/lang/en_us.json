@@ -457,6 +457,7 @@
   "npc_assembler.editor.limit_scope.per_player": "Per player",
   "npc_assembler.editor.limit_scope.all_players": "For all players together",
   "key.categories.npc_assembler": "NPC Assembler",
+  "key.category.npc_assembler.main": "NPC Assembler",
   "key.npc_assembler.menu_up": "Go Up the Menu",
   "key.npc_assembler.menu_down": "Go Down the Menu",
   "key.npc_assembler.wand_modes": "Change NPC Tool Mode",

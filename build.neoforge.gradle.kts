@@ -89,8 +89,8 @@ fletchingTable {
     }
 }
 
-// the configuration only exists once neoForge is enabled above
-dependencies {
+// the configuration only exists once neoForge is enabled above, and 26.1+ runs from the normal runtime classpath
+if (sc.current.parsed < "26.1") dependencies {
     "additionalRuntimeClasspath"("com.macuguita:npcasm")
 }
 
@@ -125,7 +125,6 @@ tasks {
             register("license", "mod.license")
             register("loader_range", "mod.loader_range")
             register("minecraft", "mod.mc_compat")
-            register("pack_format", "mod.pack_format")
             register("assembler_core", "deps.assembler_core")
         }
 

@@ -15,10 +15,20 @@ import org.spongepowered.asm.mixin.injection.At;
 @MixinEnvironment(type = MixinEnvironment.Env.CLIENT)
 @Mixin(ChatComponent.class)
 public class ChatComponentMixin {
+    //? if >=26.1 {
+    /*@Definition(id = "trimmedMessages", field = "Lnet/minecraft/client/gui/components/ChatComponent;trimmedMessages:Ljava/util/List;")
+    @Definition(id = "size", method = "Ljava/util/List;size()I")
+    @Expression("this.trimmedMessages.size()")
+    @ModifyExpressionValue(method = "extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V", at = @At("MIXINEXTRAS:EXPRESSION"))
+    private int npc_assembler$hideChat(int messages) {
+        return ClientDialog.isActive() ? 0 : messages;
+    }
+    *///?} else {
     @Definition(id = "isChatHidden", method = "Lnet/minecraft/client/gui/components/ChatComponent;isChatHidden()Z")
     @Expression("this.isChatHidden() == false")
     @ModifyExpressionValue(method = "render", at = @At("MIXINEXTRAS:EXPRESSION"))
     private boolean npc_assembler$hideChat(boolean original) {
         return original && !ClientDialog.isActive();
     }
+    //?}
 }

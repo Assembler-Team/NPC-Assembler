@@ -129,4 +129,12 @@ final class NpcMerchant implements Merchant {
     public boolean isClientSide() {
         return false;
     }
+
+    //? if >=1.21.2 {
+    /*@Override
+    public boolean stillValid(Player player) {
+        // the default of older versions' merchant menu
+        return tradingPlayer == player;
+    }
+    *///?}
 }

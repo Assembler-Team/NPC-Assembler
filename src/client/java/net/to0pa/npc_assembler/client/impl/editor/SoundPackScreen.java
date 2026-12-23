@@ -167,7 +167,7 @@ public final class SoundPackScreen extends ImGuiScreen {
                         (isSelected ? selectedSprite : hovered ? hover : normal).draw(drawList, x, y, cw, ch);
                         drawList.addRectFilled(ax, ay, ax + artPx, ay + artPx, NpcImGui.colorU32(0x40000000));
                         float itemSize = 48.0F * unit;
-                        ImGuiItems.draw(drawList, pack.icon(), ax + (artPx - itemSize) / 2.0F,
+                        ImGuiItems.draw(drawList, pack.icon().getDefaultInstance(), ax + (artPx - itemSize) / 2.0F,
                                 ay + (artPx - itemSize) / 2.0F, itemSize);
                         boolean playing = previewing == pack;
                         (onPlay || playing ? playBgHover : playBg).draw(drawList, px, py, playPx, playPx);

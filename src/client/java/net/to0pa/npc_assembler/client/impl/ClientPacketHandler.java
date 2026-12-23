@@ -74,8 +74,8 @@ public final class ClientPacketHandler {
             }
         });
         if (!missingOnClient.isEmpty() && Minecraft.getInstance().player != null) {
-            Minecraft.getInstance().player.displayClientMessage(
-                    Component.translatable("npc_assembler.message.unknown_blocks", String.join(", ", missingOnClient)), true);
+            Component warning = Component.translatable("npc_assembler.message.unknown_blocks", String.join(", ", missingOnClient));
+            Minecraft.getInstance().player.displayClientMessage(warning, true);
         }
     }
 

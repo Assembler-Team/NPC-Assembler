@@ -1,0 +1,54 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "entries": [
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "npc_assembler:item/summon_mannequin"
+        },
+        "threshold": 1
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "npc_assembler:item/move_npc"
+        },
+        "threshold": 2
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "npc_assembler:item/copy_npc"
+        },
+        "threshold": 3
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "npc_assembler:item/copy_program"
+        },
+        "threshold": 4
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "npc_assembler:item/remove_entity"
+        },
+        "threshold": 5
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "npc_assembler:item/narrators"
+        },
+        "threshold": 6
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "npc_assembler:item/edit_npc"
+    },
+    "property": "minecraft:custom_model_data"
+  }
+}

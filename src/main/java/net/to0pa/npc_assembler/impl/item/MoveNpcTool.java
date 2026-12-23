@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
 import net.to0pa.npc_assembler.impl.server.NpcWalks;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Optional;
@@ -26,12 +27,12 @@ public class MoveNpcTool extends NpcTool {
 
     @Override
     protected void pick(Entity npc, CompiledNpc program, CompoundTag data) {
-        data.putUUID(NPC_KEY, npc.getUUID());
+        NbtAccess.putUuid(data, NPC_KEY, npc.getUUID());
     }
 
     @Override
     protected void place(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 feet, CompoundTag data, Component npcName) {
-        Optional<Entity> found = data.hasUUID(NPC_KEY) ? Optional.ofNullable(level.getEntity(data.getUUID(NPC_KEY))) : Optional.empty();
+        Optional<Entity> found = NbtAccess.uuid(data, NPC_KEY).map(level::getEntity);
         if (found.isEmpty()) {
             player.displayClientMessage(Component.translatable("item.npc_assembler.npc_wand.mode.move.not_found", npcName), true);
             return;

@@ -3,13 +3,11 @@ package net.to0pa.npc_assembler.impl.item;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -20,11 +18,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.to0pa.npc_assembler.impl.backport.mannequin.Mannequin;
 import net.to0pa.npc_assembler.impl.server.DialogManager;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
 import net.to0pa.npc_assembler.impl.util.KeyText;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,6 +35,12 @@ import net.to0pa.npc_assembler.impl.backport.mannequin.Mannequins;
 /*import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntitySpawnReason;
 *///?}
+//? if >=1.21.2 {
+/*import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
+*///?} else {
+import net.minecraft.world.InteractionResultHolder;
+//?}
 //? if >=1.21 {
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomModelData;
@@ -53,7 +60,7 @@ public class NpcWandItem extends Item {
     }
 
     public static WandMode mode(ItemStack stack) {
-        return WandMode.byName(ItemCustomData.read(stack).getString(MODE_KEY)).orElse(WandMode.EDIT);
+        return WandMode.byName(NbtAccess.string(ItemCustomData.read(stack), MODE_KEY)).orElse(WandMode.EDIT);
     }
 
     public static void setMode(ItemStack stack, WandMode mode) {
@@ -76,7 +83,7 @@ public class NpcWandItem extends Item {
 
     public static Optional<CompoundTag> picked(ItemStack stack) {
         CompoundTag data = ItemCustomData.read(stack);
-        return data.contains(PICKED_KEY, Tag.TAG_COMPOUND) ? Optional.of(data.getCompound(PICKED_KEY)) : Optional.empty();
+        return NbtAccess.hasCompound(data, PICKED_KEY) ? Optional.of(NbtAccess.compound(data, PICKED_KEY)) : Optional.empty();
     }
 
     private static void setPicked(ItemStack stack, @Nullable CompoundTag picked) {
@@ -90,7 +97,13 @@ public class NpcWandItem extends Item {
     }
 
     private static void writeModelData(ItemStack stack, int value) {
-        //? if >=1.21 {
+        //? if >=1.21.4 {
+        /*if (value == 0) {
+            stack.remove(DataComponents.CUSTOM_MODEL_DATA);
+        } else {
+            stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of((float) value), List.of(), List.of(), List.of()));
+        }
+        *///?} elif >=1.21 {
         if (value == 0) {
             stack.remove(DataComponents.CUSTOM_MODEL_DATA);
         } else {
@@ -142,14 +155,14 @@ public class NpcWandItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         WandMode mode = mode(context.getItemInHand());
         if (mode == WandMode.NARRATORS) {
-            if (!context.getLevel().isClientSide && context.getPlayer() instanceof ServerPlayer player) {
+            if (!context.getLevel().isClientSide() && context.getPlayer() instanceof ServerPlayer player) {
                 DialogManager.openNarrators(player);
             }
-            return context.getLevel().isClientSide ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+            return context.getLevel().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
         if (mode == WandMode.COPY_PROGRAM) {
             // blocks do nothing here. Consume the click so it does not fall through to use() and clear the program
-            if (!context.getLevel().isClientSide && context.getPlayer() instanceof ServerPlayer player) {
+            if (!context.getLevel().isClientSide() && context.getPlayer() instanceof ServerPlayer player) {
                 if (player.isShiftKeyDown()) {
                     clear(player, context.getItemInHand());
                 } else {
@@ -157,14 +170,14 @@ public class NpcWandItem extends Item {
                     player.displayClientMessage(Component.translatable(key, KeyText.icon("mouse_right")), true);
                 }
             }
-            return context.getLevel().isClientSide ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
+            return context.getLevel().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
         NpcTool tool = mode.tool();
         if (tool == null && mode != WandMode.SUMMON) {
             return InteractionResult.PASS;
         }
         Level level = context.getLevel();
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
         if (!(context.getPlayer() instanceof ServerPlayer player) || !(level instanceof ServerLevel serverLevel)) {
@@ -206,30 +219,41 @@ public class NpcWandItem extends Item {
         Mannequin mannequin = created.get();
         Vec3 feet = NpcTool.feet(level, pos);
         float facePlayer = player.getYRot() + 180.0F;
-        mannequin.moveTo(feet.x, feet.y, feet.z, facePlayer, 0.0F);
+        EntityAccess.snapTo(mannequin, feet, facePlayer);
         mannequin.setYHeadRot(facePlayer);
         mannequin.setYBodyRot(facePlayer);
         level.addFreshEntity(mannequin);
         player.displayClientMessage(Component.translatable("item.npc_assembler.npc_wand.mode.summon.done"), true);
     }
 
+    //? if >=1.21.2 {
+    /*@Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        return useInAir(level, player, player.getItemInHand(hand));
+    }
+    *///?} else {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        return new InteractionResultHolder<>(useInAir(level, player, stack), stack);
+    }
+    //?}
+
+    private static InteractionResult useInAir(Level level, Player player, ItemStack stack) {
         if (mode(stack) == WandMode.NARRATORS) {
             if (player instanceof ServerPlayer serverPlayer) {
                 DialogManager.openNarrators(serverPlayer);
             }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+            return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
         }
         if (picked(stack).isEmpty()) {
-            return InteractionResultHolder.pass(stack);
+            return InteractionResult.PASS;
         }
         // right-clicking the air forgets the picked NPC. Shift + right-click does it too (see useOn and pickNpc)
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             clear(player, stack);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME;
     }
 
     private static void clear(Player player, ItemStack stack) {
@@ -250,7 +274,15 @@ public class NpcWandItem extends Item {
         return Component.translatable("item.npc_assembler.npc_wand.named", Component.translatable(mode(stack).translationKey()));
     }
 
-    //? if >=1.21 {
+    //? if >=1.21.5 {
+    /*@Override
+    @SuppressWarnings("deprecation")
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+        List<Component> added = new ArrayList<>();
+        addLines(stack, added);
+        added.forEach(lines);
+    }
+    *///?} elif >=1.21 {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         addLines(stack, lines);
@@ -265,7 +297,7 @@ public class NpcWandItem extends Item {
     private static void addLines(ItemStack stack, List<Component> lines) {
         lines.add(KeyText.translate(mode(stack).translationKey() + ".tip").withStyle(ChatFormatting.GRAY));
         picked(stack).ifPresent(data -> {
-            lines.add(Component.translatable("item.npc_assembler.npc_wand.picked", data.getString(NpcTool.NAME_KEY)).withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("item.npc_assembler.npc_wand.picked", NbtAccess.string(data, NpcTool.NAME_KEY)).withStyle(ChatFormatting.GOLD));
             lines.add(KeyText.translate("item.npc_assembler.npc_wand.clear").withStyle(ChatFormatting.DARK_GRAY));
         });
         lines.add(KeyText.translate("item.npc_assembler.npc_wand.change_mode").withStyle(ChatFormatting.DARK_GRAY));

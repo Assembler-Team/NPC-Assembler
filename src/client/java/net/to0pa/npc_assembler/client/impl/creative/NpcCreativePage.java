@@ -6,6 +6,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+//? if >=26.1 {
+/*import net.minecraft.client.renderer.RenderPipelines;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
@@ -39,8 +42,8 @@ public final class NpcCreativePage {
     private static final int GRID_BOTTOM = 108;
     private static final int PANEL_COLOR = 0xFFC6C6C6;
     private static final int FRAME_RIGHT = FRAME_LEFT + FRAME_WIDTH;
-    private static final int TITLE_COLOR = 0xFFFFFF;
-    private static final int TEXT_COLOR = 0xD0D0D0;
+    private static final int TITLE_COLOR = 0xFFFFFFFF;
+    private static final int TEXT_COLOR = 0xFFD0D0D0;
 
     private static final int ITEM_X = 17;
     private static final int ITEM_Y = 28;
@@ -105,8 +108,13 @@ public final class NpcCreativePage {
     // Hides the vanilla grid behind the frame.
     public static void renderBackground(GuiGraphics graphics, int left, int top) {
         graphics.fill(left + FRAME_LEFT, top + FRAME_TOP, left + FRAME_RIGHT, top + GRID_BOTTOM, PANEL_COLOR);
+        //? if >=26.1 {
+        /*graphics.blit(RenderPipelines.GUI_TEXTURED, FRAME, left + FRAME_LEFT, top + FRAME_TOP, 0, 0, FRAME_WIDTH, FRAME_HEIGHT,
+                FRAME_TEXTURE_WIDTH, FRAME_TEXTURE_HEIGHT, FRAME_TEXTURE_WIDTH, FRAME_TEXTURE_HEIGHT);
+        *///?} else {
         graphics.blit(FRAME, left + FRAME_LEFT, top + FRAME_TOP, FRAME_WIDTH, FRAME_HEIGHT, 0, 0,
                 FRAME_TEXTURE_WIDTH, FRAME_TEXTURE_HEIGHT, FRAME_TEXTURE_WIDTH, FRAME_TEXTURE_HEIGHT);
+        //?}
     }
 
     public static void renderText(GuiGraphics graphics, Font font, int left, int top) {
@@ -136,11 +144,19 @@ public final class NpcCreativePage {
     private static float drawLines(GuiGraphics graphics, Font font, List<FormattedCharSequence> lines, int x, float y,
                                    float scale, int lineHeight, int color) {
         for (FormattedCharSequence line : lines) {
+            //? if >=26.1 {
+            /*graphics.pose().pushMatrix();
+            graphics.pose().translate(x, y);
+            graphics.pose().scale(scale, scale);
+            graphics.text(font, line, 0, 0, color, true);
+            graphics.pose().popMatrix();
+            *///?} else {
             graphics.pose().pushPose();
             graphics.pose().translate(x, y, 0);
             graphics.pose().scale(scale, scale, 1);
             graphics.drawString(font, line, 0, 0, color, true);
             graphics.pose().popPose();
+            //?}
             y += lineHeight * scale;
         }
         return y;

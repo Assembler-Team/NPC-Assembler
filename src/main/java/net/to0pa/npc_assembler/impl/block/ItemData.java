@@ -48,7 +48,9 @@ public final class ItemData {
         if (stack.isEmpty()) {
             return Optional.empty();
         }
-        //? if >=1.21 {
+        //? if >=1.21.6 {
+        /*return Optional.of((CompoundTag) ItemStack.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), stack).getOrThrow());
+        *///?} elif >=1.21 {
         return Optional.of((CompoundTag) stack.save(registries));
         //?} else {
         /*return Optional.of(stack.save(new CompoundTag()));
@@ -60,7 +62,9 @@ public final class ItemData {
         if (tag == null) {
             return ItemStack.EMPTY;
         }
-        //? if >=1.21 {
+        //? if >=1.21.6 {
+        /*return ItemStack.OPTIONAL_CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag).result().orElse(ItemStack.EMPTY);
+        *///?} elif >=1.21 {
         return ItemStack.parseOptional(registries, tag);
         //?} else {
         /*return ItemStack.of(tag);

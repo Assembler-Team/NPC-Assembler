@@ -11,6 +11,7 @@ import net.to0pa.npc_assembler.impl.block.BlockPin;
 import net.to0pa.npc_assembler.impl.network.PacketCodecs;
 import net.to0pa.npc_assembler.impl.network.PacketDistributor;
 import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundSyncBundle;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.io.DataOutputStream;
@@ -117,7 +118,7 @@ public final class Bundle {
 
     // Sends the bundle to one player (before the editor opens).
     public static void sync(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new ClientboundSyncBundle(entries(player.serverLevel().getServer())));
+        PacketDistributor.sendToPlayer(player, new ClientboundSyncBundle(entries(EntityAccess.level(player).getServer())));
     }
 
     // Sends the bundle to every player who can edit NPCs, after a change.

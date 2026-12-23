@@ -24,6 +24,7 @@ import com.macuguita.npcasm.ModuleException;
 import com.macuguita.npcasm.asm.Disassembler;
 import com.macuguita.npcasm.host.Effect;
 import com.macuguita.npcasm.host.LinkedModule;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -166,9 +167,9 @@ public final class CompiledNpc {
             List<Trigger> read = new ArrayList<>();
             try {
                 section(TRIGGERS_SECTION).ifPresent(tag -> {
-                    for (Tag element : tag.getList("triggers", Tag.TAG_COMPOUND)) {
+                    for (Tag element : NbtAccess.compounds(tag, "triggers")) {
                         CompoundTag entry = (CompoundTag) element;
-                        ChatTrigger.fromTag(entry).ifPresent(trigger -> read.add(new Trigger(entry.getString("entry"), trigger)));
+                        ChatTrigger.fromTag(entry).ifPresent(trigger -> read.add(new Trigger(NbtAccess.string(entry, "entry"), trigger)));
                     }
                 });
             } catch (RuntimeException e) {

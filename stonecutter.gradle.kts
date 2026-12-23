@@ -63,19 +63,59 @@ stonecutter parameters {
             replace("net.to0pa.npc_assembler.impl.backport.net.RegistryFriendlyByteBuf", "net.minecraft.network.RegistryFriendlyByteBuf")
         }
 
-        // ResourceLocation.STREAM_CODEC only exists on 1.20.5+; on older versions the backport
-        // ByteBufCodecs.RESOURCE_LOCATION field is used instead.
-        string {
-            direction = eval(current.version, "<1.20.5")
-            replace("ResourceLocation.STREAM_CODEC", "net.to0pa.npc_assembler.impl.backport.net.ByteBufCodecs.RESOURCE_LOCATION")
-        }
-
         // The backported Mannequin entity: rewritten to vanilla's classes on 1.21.9+.
         // Direction matches the `//? if <1.21.9` mask on the files in impl/backport/mannequin.
         string {
             direction = eval(current.version, ">=1.21.9")
             replace("net.to0pa.npc_assembler.impl.backport.mannequin.Mannequin", "net.minecraft.world.entity.decoration.Mannequin")
             replace("net.to0pa.npc_assembler.impl.backport.mannequin.ClientMannequin", "net.minecraft.client.entity.ClientMannequin")
+        }
+
+        // 26.1 is not obfuscated, so the class tweaker is written in its own names
+        string {
+            direction = eval(current.version, ">=26.1")
+            replace("classTweaker v2 named", "classTweaker v2 official")
+        }
+
+        // Plain renames in vanilla and Fabric API between 1.21.1 and 26.1
+        string {
+            direction = eval(current.version, ">=26.1")
+            replace(".getPixelRGBA(", ".getPixel(")
+            replace(".setPixelRGBA(", ".setPixel(")
+            replace("net.minecraft.Util;", "net.minecraft.util.Util;")
+            replace("net.minecraft.world.entity.animal.horse.AbstractHorse", "net.minecraft.world.entity.animal.equine.AbstractHorse")
+            replace("DataComponentPredicate", "DataComponentExactPredicate")
+            replace("TagParser.parseTag(", "TagParser.parseCompoundFully(")
+            replace(".getItemHolder()", ".typeHolder()")
+            replace(".getRestrictCenter()", ".getHomePosition()")
+            replace(".getRestrictRadius()", ".getHomeRadius()")
+            replace(".clearRestriction()", ".clearHome()")
+            replace(".hasRestriction()", ".hasHome()")
+            replace(".isWithinRestriction()", ".isWithinHome()")
+            replace(".restrictTo(", ".setHomeTo(")
+            replace("net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup", "net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab")
+            replace("net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper", "net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper")
+            replace("KeyBindingHelper::registerKeyBinding", "KeyMappingHelper::registerKeyMapping")
+            replace("FabricItemGroup.builder()", "FabricCreativeModeTab.builder()")
+            replace("PayloadTypeRegistry.playC2S()", "PayloadTypeRegistry.serverboundPlay()")
+            replace("PayloadTypeRegistry.playS2C()", "PayloadTypeRegistry.clientboundPlay()")
+        }
+
+        regex {
+            direction = eval(current.version, ">=26.1")
+            replace("\\bGuiGraphics\\b", "GuiGraphicsExtractor", "\\bGuiGraphicsExtractor\\b", "GuiGraphics")
+        }
+
+        // Registry.get returns an optional holder since 1.21.2, getValue the value itself
+        regex {
+            direction = eval(current.version, ">=1.21.2")
+            replace("(BuiltInRegistries|NpcAssemblerRegistries|NeoForgeRegistries)\\.(\\w+)\\.get\\(", "\$1.\$2.getValue(", "(BuiltInRegistries|NpcAssemblerRegistries|NeoForgeRegistries)\\.(\\w+)\\.getValue\\(", "\$1.\$2.get(")
+        }
+
+        // Action bar messages have a method of their own since 26.1
+        regex {
+            direction = eval(current.version, ">=26.1")
+            replace("\\.displayClientMessage\\((.*), true\\);", ".sendOverlayMessage(\$1);", "\\.sendOverlayMessage\\((.*)\\);", ".displayClientMessage(\$1, true);")
         }
     }
 }

@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.to0pa.npc_assembler.NpcAssembler;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
@@ -34,7 +34,7 @@ public final class SoundPacks {
     public static final String CLASSIC = "npc_assembler:classic";
     public static final String CUSTOM = "custom";
 
-    public record SoundPack(ResourceLocation id, Component name, ItemStack icon, Optional<ResourceLocation> sound,
+    public record SoundPack(ResourceLocation id, Component name, Item icon, Optional<ResourceLocation> sound,
                             float volume, float pitch, float pitchRange, int every, int order) {
         //? if >=1.20.5 {
         private static final Codec<Component> NAME_CODEC = ComponentSerialization.CODEC;
@@ -46,10 +46,10 @@ public final class SoundPacks {
                 },
                 Serializer::toJson);
         *///?}
-        // item id, not a full stack: the icon is just a picture in the picker
-        private static final Codec<ItemStack> ICON_CODEC = ResourceLocation.CODEC.xmap(
-                id -> BuiltInRegistries.ITEM.containsKey(id) ? new ItemStack(BuiltInRegistries.ITEM.get(id)) : new ItemStack(Items.NOTE_BLOCK),
-                stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        // an item, not a full stack: the icon is just a picture in the picker, and stacks can't be made while data loads since 26.1
+        private static final Codec<Item> ICON_CODEC = ResourceLocation.CODEC.xmap(
+                id -> BuiltInRegistries.ITEM.containsKey(id) ? BuiltInRegistries.ITEM.get(id) : Items.NOTE_BLOCK,
+                BuiltInRegistries.ITEM::getKey);
         public static final Codec<SoundPack> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ResourceLocation.CODEC.fieldOf("id").forGetter(SoundPack::id),
                 NAME_CODEC.fieldOf("name").forGetter(SoundPack::name),
@@ -64,7 +64,7 @@ public final class SoundPacks {
     }
 
     private static final SoundPack FALLBACK = new SoundPack(ResourceLocation.tryParse(CLASSIC),
-            Component.translatable("npc_assembler.sound_pack.classic"), new ItemStack(Items.NOTE_BLOCK),
+            Component.translatable("npc_assembler.sound_pack.classic"), Items.NOTE_BLOCK,
             Optional.ofNullable(ResourceLocation.tryParse("npc_assembler:dialog.type")), 0.6F, 1.0F, 0.2F, 2, 0);
 
     private static volatile Map<ResourceLocation, SoundPack> packs = Map.of();
@@ -84,7 +84,7 @@ public final class SoundPacks {
     public static SoundPack custom(NpcInfo info) {
         String sound = info.customSound.trim().toLowerCase(Locale.ROOT);
         return new SoundPack(ResourceLocation.tryParse("npc_assembler:" + CUSTOM), Component.translatable("npc_assembler.sound_pack.custom"),
-                new ItemStack(Items.WRITABLE_BOOK), sound.isEmpty() ? Optional.empty() : Optional.ofNullable(ResourceLocation.tryParse(sound)),
+                Items.WRITABLE_BOOK, sound.isEmpty() ? Optional.empty() : Optional.ofNullable(ResourceLocation.tryParse(sound)),
                 info.customVolume, info.customPitch, info.customPitchRange, Math.max(1, info.customEvery), Integer.MAX_VALUE);
     }
 
@@ -131,10 +131,10 @@ public final class SoundPacks {
 
         private SoundPack toPack(ResourceLocation id) {
             String name = this.name.orElse(id.getPath());
-            ItemStack icon = new ItemStack(Items.NOTE_BLOCK);
+            Item icon = Items.NOTE_BLOCK;
             ResourceLocation iconId = this.icon.map(ResourceLocation::tryParse).orElse(null);
             if (iconId != null && BuiltInRegistries.ITEM.containsKey(iconId)) {
-                icon = new ItemStack(BuiltInRegistries.ITEM.get(iconId));
+                icon = BuiltInRegistries.ITEM.get(iconId);
             }
             String sound = this.sound.map(String::trim).orElse("");
             return new SoundPack(id, Component.translatable(name), icon,

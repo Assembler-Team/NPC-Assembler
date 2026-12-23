@@ -16,7 +16,7 @@ public abstract class LivingEntityMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void npc_assembler$tick(CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (self.level().isClientSide) {
+        if (self.level().isClientSide()) {
             NpcBehavior.tickClient(self);
         } else if (NpcHolder.isNpc(self)) {
             NpcHolder.get(self).ifPresent(program -> NpcBehavior.tick(self, program.info()));
@@ -26,7 +26,7 @@ public abstract class LivingEntityMixin {
     @ModifyReturnValue(method = "isPushable", at = @At("RETURN"))
     private boolean npc_assembler$isPushable(boolean original) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (!self.level().isClientSide && NpcHolder.isNpc(self)) {
+        if (!self.level().isClientSide() && NpcHolder.isNpc(self)) {
             return false;
         }
         return original;

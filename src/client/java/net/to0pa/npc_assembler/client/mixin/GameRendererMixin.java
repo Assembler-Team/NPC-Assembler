@@ -22,7 +22,16 @@ import org.spongepowered.asm.mixin.injection.At;
 @MixinEnvironment(type = MixinEnvironment.Env.CLIENT)
 @Mixin(GameRenderer.class)
 abstract class GameRendererMixin {
-    //? if >=1.21 {
+    //? if >=26.1 {
+    /*@Definition(id = "minecraft", field = "Lnet/minecraft/client/renderer/GameRenderer;minecraft:Lnet/minecraft/client/Minecraft;")
+    @Definition(id = "gui", field = "Lnet/minecraft/client/Minecraft;gui:Lnet/minecraft/client/gui/Gui;")
+    @Definition(id = "extractRenderState", method = "Lnet/minecraft/client/gui/Gui;extractRenderState(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V")
+    @Expression("this.minecraft.gui.extractRenderState(?, ?)")
+    @WrapWithCondition(method = "extractGui", at = @At("MIXINEXTRAS:EXPRESSION"))
+    private boolean npc_assembler$positionPickerHud(Gui gui, GuiGraphics graphics, DeltaTracker deltaTracker) {
+        return !PositionPicker.replacesHud();
+    }
+    *///?} elif >=1.21 {
     @Definition(id = "minecraft", field = "Lnet/minecraft/client/renderer/GameRenderer;minecraft:Lnet/minecraft/client/Minecraft;")
     @Definition(id = "gui", field = "Lnet/minecraft/client/Minecraft;gui:Lnet/minecraft/client/gui/Gui;")
     @Definition(id = "render", method = "Lnet/minecraft/client/gui/Gui;render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V")

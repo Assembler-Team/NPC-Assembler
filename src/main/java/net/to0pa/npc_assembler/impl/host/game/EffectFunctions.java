@@ -2,6 +2,7 @@ package net.to0pa.npc_assembler.impl.host.game;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.to0pa.npc_assembler.impl.block.Command;
 import net.to0pa.npc_assembler.impl.block.Particle;
@@ -12,6 +13,9 @@ import com.macuguita.npcasm.host.Effect;
 import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;
 import com.macuguita.npcasm.host.Type;
+//? if >=1.21.2 {
+/*import net.minecraft.network.chat.contents.TranslatableContents;
+*///?}
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.HashMap;
@@ -47,7 +51,7 @@ public final class EffectFunctions {
                 .impl((context, args) -> Functions.item(args.raw(0))
                         .map(item -> item.stack(context.blockContext().level().registryAccess()))
                         .filter(stack -> !stack.isEmpty())
-                        .map(stack -> HostResult.value("$<" + stack.getDescriptionId() + ">"))
+                        .map(stack -> HostResult.value("$<" + translationKey(stack) + ">"))
                         .orElseGet(HostResult::nil)));
         registry.register(function("block.translated_name", Effect.PURE)
                 .description("The name of a block (by id) as $<translation key> markup, translated where the text is shown.")
@@ -119,5 +123,15 @@ public final class EffectFunctions {
                             args.optionalNumber(7).orElse(Double.NaN));
                     return HostResult.nil();
                 }));
+    }
+
+    // The key of the stack's own name, so potions and the like keep their variant's name.
+    private static String translationKey(ItemStack stack) {
+        //? if >=1.21.2 {
+        /*return stack.getItemName().getContents() instanceof TranslatableContents name
+                ? name.getKey() : stack.getItem().getDescriptionId();
+        *///?} else {
+        return stack.getDescriptionId();
+        //?}
     }
 }

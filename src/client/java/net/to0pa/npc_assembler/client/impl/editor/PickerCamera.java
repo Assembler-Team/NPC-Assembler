@@ -2,7 +2,6 @@ package net.to0pa.npc_assembler.client.impl.editor;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -10,6 +9,15 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.ApiStatus;
+
+//? if >=26.1 {
+/*import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+*///?} else {
+import net.minecraft.nbt.CompoundTag;
+//?}
 
 /**
  * The free camera of {@link PositionPicker}: a client only entity that is never added to the level, so it is
@@ -64,9 +72,22 @@ final class PickerCamera extends Entity {
     protected void defineSynchedData() {}
     *///?}
 
+    //? if >=26.1 {
+    /*@Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        return false;
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {}
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {}
+    *///?} else {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {}
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {}
+    //?}
 }

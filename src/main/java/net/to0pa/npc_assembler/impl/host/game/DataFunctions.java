@@ -15,6 +15,7 @@ import com.macuguita.npcasm.host.HostArgs;
 import com.macuguita.npcasm.host.HostRegistry;
 import com.macuguita.npcasm.host.HostResult;
 import com.macuguita.npcasm.host.Type;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Optional;
@@ -52,7 +53,7 @@ public final class DataFunctions {
                 .param("entity", ENTITY).param("path", Type.STR).returns(Type.NUM.orNil())
                 .impl((context, args) -> first(context.blockContext(), args)
                         .filter(tag -> tag instanceof NumericTag)
-                        .map(tag -> HostResult.value(((NumericTag) tag).getAsDouble()))
+                        .map(tag -> HostResult.value(NbtAccess.toDouble((NumericTag) tag)))
                         .orElseGet(HostResult::nil)));
         registry.register(function("data.text", Effect.READ)
                 .description("The entity's data at a path, as text.")
@@ -63,7 +64,7 @@ public final class DataFunctions {
                         return HostResult.nil();
                     }
                     // a whole compound can be far longer than any text a program may hold
-                    String text = tag.get().getAsString();
+                    String text = NbtAccess.toText(tag.get());
                     int limit = NpcConfig.get().vm.maxTextLength;
                     return HostResult.value(text.length() > limit ? text.substring(0, limit) : text);
                 }));

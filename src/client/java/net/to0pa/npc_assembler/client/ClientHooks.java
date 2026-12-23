@@ -15,6 +15,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+//? if >=26.1 {
+/*import net.to0pa.npc_assembler.NpcAssembler;
+*///?}
 import net.to0pa.npc_assembler.client.impl.ClientPacketHandler;
 import net.to0pa.npc_assembler.client.impl.KeyIcons;
 import net.to0pa.npc_assembler.client.impl.ScreenOverlays;
@@ -42,7 +45,12 @@ import net.to0pa.npc_assembler.client.impl.backport.mannequin.ClientMannequins;
 @ApiStatus.Internal
 public final class ClientHooks {
 
+    //? if >=26.1 {
+    /*// named "key.category.npc_assembler.main" in the language file, registered by each loader's client entry point
+    public static final KeyMapping.Category KEY_CATEGORY = new KeyMapping.Category(NpcAssembler.id("main"));
+    *///?} else {
     public static final String KEY_CATEGORY = "key.categories.npc_assembler";
+    //?}
     /**
      * Moves the selection up in menus: dialog answers, and the wand's mode bar.
      */
@@ -199,6 +207,7 @@ public final class ClientHooks {
         Player player = mc.player;
         // positions between the last two ticks, as drawn this frame, so the camera follows smoothly when the NPC or player moves
         //? if >=1.21 {
+        //~ if >=26.1 'getTimer' -> 'getDeltaTracker'
         float partialTick = mc.getTimer().getGameTimeDeltaPartialTick(true);
         //?} else {
         /*float partialTick = mc.getFrameTime();

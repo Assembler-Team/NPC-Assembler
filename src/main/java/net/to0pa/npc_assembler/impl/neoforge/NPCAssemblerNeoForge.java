@@ -18,6 +18,7 @@ public final class NPCAssemblerNeoForge {
         NeoForgePlatformImpl.runLateActions();
         NeoForgePlatformImpl.registerEvents();
 
+        //~ if >=26.1 '.dist' -> '.getDist()'
         if (FMLEnvironment.dist == Dist.CLIENT) {
             NeoForgeClient.init(modBus);
         }

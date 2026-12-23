@@ -14,6 +14,11 @@ import org.jetbrains.annotations.ApiStatus;
 
 import java.util.function.Supplier;
 
+//? if >=1.21.2 {
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+*///?}
+
 @ApiStatus.Internal
 public final class NpcAssemblerContent {
     public static Supplier<NpcWandItem> NPC_WAND;
@@ -29,7 +34,7 @@ public final class NpcAssemblerContent {
 
     public static void init() {
         NPC_WAND = Platform.INSTANCE.register(BuiltInRegistries.ITEM, "npc_wand",
-                () -> new NpcWandItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+                () -> new NpcWandItem(itemProperties("npc_wand").stacksTo(1).rarity(Rarity.EPIC)));
 
         SOUND_OPEN = sound("dialog.open");
         SOUND_TYPE = sound("dialog.type");
@@ -42,6 +47,15 @@ public final class NpcAssemblerContent {
                 .icon(() -> new ItemStack(NPC_WAND.get()))
                 .displayItems((params, output) -> output.accept(NPC_WAND.get()))
                 .build());
+    }
+
+    // Items know their own id since 1.21.2
+    private static Item.Properties itemProperties(String name) {
+        //? if >=1.21.2 {
+        /*return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, NpcAssembler.id(name)));
+        *///?} else {
+        return new Item.Properties();
+        //?}
     }
 
     private static Supplier<SoundEvent> sound(String name) {

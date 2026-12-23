@@ -98,11 +98,14 @@ dependencies {
     // Use `mod{dependency type}` even on 26.1+ - loom-back-compat converts them
     modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
     fapi(
-        "fabric-lifecycle-events-v1", "fabric-resource-loader-v0", "fabric-content-registries-v0", "fabric-registry-sync-v0",
-        "fabric-networking-api-v1", "fabric-command-api-v2", "fabric-item-group-api-v1", "fabric-key-binding-api-v1",
-        "fabric-rendering-v1", "fabric-events-interaction-v0", "fabric-data-generation-api-v1",
-        "fabric-data-attachment-api-v1"
+        "fabric-lifecycle-events-v1", "fabric-content-registries-v0", "fabric-registry-sync-v0",
+        "fabric-networking-api-v1", "fabric-command-api-v2", "fabric-rendering-v1", "fabric-events-interaction-v0",
+        "fabric-data-generation-api-v1", "fabric-data-attachment-api-v1"
     )
+    // Fabric API modules renamed to match the Mojang mappings in 26.1
+    if (sc.current.parsed >= "26.1") fapi(
+        "fabric-resource-loader-v1", "fabric-creative-tab-api-v1", "fabric-key-mapping-api-v1", "fabric-object-builder-api-v1"
+    ) else fapi("fabric-resource-loader-v0", "fabric-item-group-api-v1", "fabric-key-binding-api-v1")
 
     modLocalRuntime("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
     compileOnly("org.jspecify:jspecify:1.0.0")
@@ -152,7 +155,6 @@ tasks {
             register("license", "mod.license")
             register("loader_range", "mod.loader_range")
             register("minecraft", "mod.mc_compat")
-            register("pack_format", "mod.pack_format")
             register("assembler_core", "deps.assembler_core")
             set("java", requiredJava.majorVersion)
         }

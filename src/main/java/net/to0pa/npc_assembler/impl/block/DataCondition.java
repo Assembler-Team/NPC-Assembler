@@ -16,6 +16,8 @@ import net.to0pa.npc_assembler.api.runtime.BlockContext;
 import net.to0pa.npc_assembler.api.value.ValueType;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
@@ -130,7 +132,7 @@ public final class DataCondition {
         if (parsedPath.isEmpty()) {
             return Optional.empty();
         }
-        CompoundTag root = entity.saveWithoutId(new CompoundTag());
+        CompoundTag root = EntityAccess.save(entity);
         try {
             List<Tag> found = parsedPath.get().get(root);
             return found.isEmpty() ? Optional.empty() : Optional.of(found);
@@ -167,9 +169,9 @@ public final class DataCondition {
             return false;
         }
         if (check == Check.GREATER) {
-            return number.getAsDouble() > wanted.getAsDouble();
+            return NbtAccess.toDouble(number) > NbtAccess.toDouble(wanted);
         }
-        return number.getAsDouble() < wanted.getAsDouble();
+        return NbtAccess.toDouble(number) < NbtAccess.toDouble(wanted);
     }
 
     static boolean isValidCheckValue(Check check, String value) {

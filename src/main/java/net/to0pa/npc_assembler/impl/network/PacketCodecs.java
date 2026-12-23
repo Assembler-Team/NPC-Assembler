@@ -1,12 +1,17 @@
 package net.to0pa.npc_assembler.impl.network;
 
 import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import net.to0pa.npc_assembler.NpcAssembler;
+//? if <1.20.5 {
+/*import net.minecraft.network.codec.ByteBufCodecs;
+*///?}
 import org.jetbrains.annotations.ApiStatus;
 
 // Like ByteBufCodecs.fromCodecWithRegistries, but reads NBT with a bigger accounter (vanilla caps at 2 MB).
@@ -15,6 +20,12 @@ public final class PacketCodecs {
     // NBT accounter limit for packet payloads: 2 bytes per string char, so allow 2x the payload cap plus slack.
     public static final int MAX_LARGE_PACKET_SIZE = 8 << 20;
     public static final long MAX_NBT_BYTES = 2L * MAX_LARGE_PACKET_SIZE + (1 << 16);
+
+    //? if >=1.20.5 {
+    public static final StreamCodec<ByteBuf, ResourceLocation> RESOURCE_LOCATION = ResourceLocation.STREAM_CODEC;
+    //?} else {
+    /*public static final StreamCodec<ByteBuf, ResourceLocation> RESOURCE_LOCATION = ByteBufCodecs.RESOURCE_LOCATION;
+    *///?}
 
     private PacketCodecs() {}
 

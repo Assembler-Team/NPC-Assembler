@@ -9,6 +9,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -88,7 +89,7 @@ public final class NpcBehavior {
         if (npc.isVehicle()) {
             npc.ejectPassengers();
         }
-        if (npc instanceof TamableAnimal pet && (pet.isTame() || pet.getOwnerUUID() != null)) {
+        if (npc instanceof TamableAnimal pet && (pet.isTame() || isOwned(pet))) {
             pet.setOrderedToSit(false);
             pet.setInSittingPose(false);
             //? if >=1.21 {
@@ -96,12 +97,29 @@ public final class NpcBehavior {
             //?} else {
             /*pet.setTame(false);
              *///?}
+            //? if >=1.21.5 {
+            /*pet.setOwner(null);
+            *///?} else {
             pet.setOwnerUUID(null);
+            //?}
         }
-        if (npc instanceof AbstractHorse horse && (horse.isTamed() || horse.getOwnerUUID() != null)) {
+        if (npc instanceof AbstractHorse horse && (horse.isTamed() || isOwned(horse))) {
             horse.setTamed(false);
+            //? if >=1.21.5 {
+            /*horse.setOwner(null);
+            *///?} else {
             horse.setOwnerUUID(null);
+            //?}
         }
+    }
+
+    // Also true when the owner is offline or unloaded.
+    private static boolean isOwned(OwnableEntity entity) {
+        //? if >=1.21.5 {
+        /*return entity.getOwnerReference() != null;
+        *///?} else {
+        return entity.getOwnerUUID() != null;
+        //?}
     }
 
     // The name above the entity is its vanilla custom name: hidden-but-set shows it on crosshair hover.
@@ -316,7 +334,9 @@ public final class NpcBehavior {
         if (npc instanceof ArmorStand stand) {
             // armor stands do not use the head rotation, they have a head pose instead
             Rotations old = stand.getHeadPose();
+            //~ if >=1.21.5 'getX()' -> 'x()'
             float x = Mth.approachDegrees(old.getX(), pitch, TURN_SPEED);
+            //~ if >=1.21.5 'getY()' -> 'y()'
             float y = Mth.approachDegrees(old.getY(), relative, TURN_SPEED);
             stand.setHeadPose(new Rotations(x, y, 0));
             return;

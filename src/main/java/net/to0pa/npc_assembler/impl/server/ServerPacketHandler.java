@@ -21,6 +21,7 @@ import net.to0pa.npc_assembler.impl.network.Packets;
 import net.to0pa.npc_assembler.impl.network.serverbound.*;
 import net.to0pa.npc_assembler.impl.npc.NpcBehavior;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.io.IOException;
@@ -68,7 +69,7 @@ public final class ServerPacketHandler {
 
     private static void saveNarrator(ServerPlayer player, String id, CompoundTag tag) {
         prepareNarrator(player, tag).ifPresent(compiled -> {
-            if (Narrators.set(player.serverLevel().getServer(), id, compiled)) {
+            if (Narrators.set(EntityAccess.level(player).getServer(), id, compiled)) {
                 player.displayClientMessage(Component.translatable("npc_assembler.message.saved"), true);
                 PacketDistributor.sendToPlayer(player, ClientboundSaveResult.saved(-1));
             } else {
@@ -104,7 +105,7 @@ public final class ServerPacketHandler {
             player.displayClientMessage(Component.translatable(NO_PERMISSION), true);
             return;
         }
-        MinecraftServer server = player.serverLevel().getServer();
+        MinecraftServer server = EntityAccess.level(player).getServer();
         String id = packet.id().trim();
         switch (packet.action()) {
             case LIST -> DialogManager.openNarrators(player);
@@ -124,7 +125,7 @@ public final class ServerPacketHandler {
             player.displayClientMessage(Component.translatable(NO_PERMISSION), true);
             return;
         }
-        MinecraftServer server = player.serverLevel().getServer();
+        MinecraftServer server = EntityAccess.level(player).getServer();
         boolean changed = switch (packet.action()) {
             case ADD -> Bundle.add(server, packet.entry());
             case REMOVE -> Bundle.remove(server, packet.entry());

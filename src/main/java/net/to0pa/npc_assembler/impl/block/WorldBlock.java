@@ -29,6 +29,11 @@ import net.to0pa.npc_assembler.impl.backport.valueio.ValueInput;
 import net.to0pa.npc_assembler.impl.backport.valueio.ValueOutput;
 import net.to0pa.npc_assembler.impl.npc.NpcBehavior;
 import net.to0pa.npc_assembler.impl.server.WorldRestores;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
+//? if >=1.21.6 {
+/*import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
+*///?}
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -209,6 +214,7 @@ public abstract class WorldBlock extends Program {
     protected static Direction sideFacing(BlockContext context, BlockPos pos) {
         Vec3 eye = context.source().getEyePosition();
         Vec3 center = Vec3.atCenterOf(pos);
+        //~ if >=1.21.2 'getNearest' -> 'getApproximateNearest'
         return Direction.getNearest(eye.x - center.x, eye.y - center.y, eye.z - center.z);
     }
 
@@ -231,7 +237,7 @@ public abstract class WorldBlock extends Program {
         double dz = center.z - eye.z;
         float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
         float pitch = (float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * Mth.RAD_TO_DEG);
-        actor.moveTo(source.getX(), source.getY(), source.getZ(), yaw, pitch);
+        EntityAccess.snapTo(actor, source.position(), yaw, pitch);
         actor.setYHeadRot(yaw);
         actor.setOnGround(true);
         actor.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
@@ -291,7 +297,9 @@ public abstract class WorldBlock extends Program {
     }
 
     private static void loadBlockEntity(BlockEntity blockEntity, CompoundTag data, ServerLevel level) {
-        //? if >=1.21 {
+        //? if >=1.21.6 {
+        /*blockEntity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), data));
+        *///?} elif >=1.21 {
         blockEntity.loadWithComponents(data, level.registryAccess());
         //?} else {
         /*blockEntity.load(data);

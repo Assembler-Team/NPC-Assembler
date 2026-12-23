@@ -6,9 +6,13 @@ import net.fabricmc.fabric.api.event.registry.FabricRegistryBuilder;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
+//? if >=26.1 {
+/*import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+*///?} else {
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+//?}
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.packs.PackType;
@@ -74,6 +78,7 @@ public class FabricPlatformImpl implements Platform {
     @Override
     public <T> Registry<T> createRegistry(ResourceKey<Registry<T>> key) {
         // not synced (no SYNCED attribute): both sides register the same block types at startup
+        //~ if >=26.1 'createSimple' -> 'create'
         return FabricRegistryBuilder.createSimple(key).buildAndRegister();
     }
 
@@ -162,12 +167,16 @@ public class FabricPlatformImpl implements Platform {
     @Override
     public void registerServerDataReloadListener(Class<?> listenerOwner, Consumer<ResourceManager> listener) {
         // Fabric rejects duplicate listener ids, so each listener gets its own id derived from its owner class
-        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(identifiable("server_data_reload/" + listenerOwner.getSimpleName().toLowerCase(Locale.ROOT), listener));
+        registerReloadListener(PackType.SERVER_DATA, "server_data_reload/" + listenerOwner.getSimpleName().toLowerCase(Locale.ROOT), listener);
     }
 
     // public for the client source set's FabricPlatformClientImpl (different package now)
-    public static IdentifiableResourceReloadListener identifiable(String path, Consumer<ResourceManager> listener) {
-        return new SimpleSynchronousResourceReloadListener() {
+    public static void registerReloadListener(PackType type, String path, Consumer<ResourceManager> listener) {
+        //? if >=26.1 {
+        /*ResourceManagerReloadListener reloadListener = listener::accept;
+        ResourceLoader.get(type).registerReloadListener(NpcAssembler.id(path), reloadListener);
+        *///?} else {
+        ResourceManagerHelper.get(type).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override
             public ResourceLocation getFabricId() {
                 return NpcAssembler.id(path);
@@ -177,7 +186,8 @@ public class FabricPlatformImpl implements Platform {
             public void onResourceManagerReload(ResourceManager resourceManager) {
                 listener.accept(resourceManager);
             }
-        };
+        });
+        //?}
     }
 
     @Override

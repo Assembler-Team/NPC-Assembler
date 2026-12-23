@@ -95,6 +95,14 @@ import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+//? if >=26.1 {
+/*import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
+import net.minecraft.client.input.InputQuirks;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+*///?}
+
 @ApiStatus.Internal
 public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
     private static final int TOP_H = 24;
@@ -1177,7 +1185,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
 
     private void drawPaletteContent(ImDrawList dl, float unit, Theme theme, int left) {
         Component heading = Component.translatable("npc_assembler.editor.palette")
-                .withStyle(s -> s.withFont(NpcImGui.TITLE_FONT));
+                .withStyle(s -> NpcImGui.withFont(s, NpcImGui.TITLE_FONT));
         ImGuiText.of(heading).withColor(theme.sidebarText).withScale(1.5F)
                 .draw(dl, (left + PALETTE_MARGIN) * unit, (TOP_H + 5) * unit);
 
@@ -1403,7 +1411,7 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         ImGuiSprite.ofTexture(NpcImGui.TEX_SIDE_BAR).draw(dl,
                 x * unit, TOP_H * unit, CATEGORY_PANEL_W * unit, (height - STATUS_H - TOP_H) * unit);
         Component panelTitle = Component.translatable("npc_assembler.editor.palette.categories")
-                .withStyle(s -> s.withFont(NpcImGui.TITLE_FONT));
+                .withStyle(s -> NpcImGui.withFont(s, NpcImGui.TITLE_FONT));
         ImGuiText titleText = ImGuiText.of(panelTitle).withColor(theme.sidebarText).withScale(1.5F);
         float titleX = x * unit + ((CATEGORY_PANEL_W - CATEGORY_PANEL_EDGE) * unit - titleText.width()) * 0.5F;
         titleText.draw(dl, titleX, (TOP_H + 5) * unit);
@@ -1645,8 +1653,16 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
                 && mouseY >= blockMenuY && mouseY < blockMenuY + blockMenuH;
     }
 
+    //? if >=26.1 {
+    /*@Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+    *///?} else {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    //?}
         if (isDebugging() && TextureDebugWindow.hovered()) {
             return true;
         }
@@ -1792,8 +1808,15 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         return true;
     }
 
+    //? if >=26.1 {
+    /*@Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+    *///?} else {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    //?}
         if (modal != null) {
             return true;
         }
@@ -1825,8 +1848,16 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         return true;
     }
 
+    //? if >=26.1 {
+    /*@Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+    *///?} else {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    //?}
         if (modal != null) {
             return true;
         }
@@ -1870,8 +1901,27 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
             }
         }
         resetPress();
+        //~ if >=26.1 'mouseX, mouseY, button' -> 'event'
         return super.mouseReleased(mouseX, mouseY, button);
     }
+
+    //? if >=26.1 {
+    /*// Screen had these until 1.21.8. As there, Command counts as Control on macOS.
+    private static boolean hasControlDown() {
+        Window window = Minecraft.getInstance().getWindow();
+        return InputQuirks.REPLACE_CTRL_KEY_WITH_CMD_KEY
+                ? InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_SUPER) || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_SUPER)
+                : Minecraft.getInstance().hasControlDown();
+    }
+
+    private static boolean hasShiftDown() {
+        return Minecraft.getInstance().hasShiftDown();
+    }
+
+    private static boolean hasAltDown() {
+        return Minecraft.getInstance().hasAltDown();
+    }
+    *///?}
 
     private void resetPress() {
         menuPressNode = null;
@@ -1938,8 +1988,15 @@ public class EditorScreen extends ImGuiScreen implements NpcImGui.Backdrop {
         return true;
     }
 
+    //? if >=26.1 {
+    /*@Override
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+    *///?} else {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    //?}
         if (keyCode == GLFW.GLFW_KEY_F8 && Platform.INSTANCE.isDevelopmentEnvironment()) {
             textureDebug = !textureDebug;
             return true;

@@ -8,6 +8,7 @@ import net.minecraft.world.phys.AABB;
 import net.to0pa.npc_assembler.impl.block.ChatTrigger;
 import net.to0pa.npc_assembler.impl.npc.CompiledNpc;
 import net.to0pa.npc_assembler.impl.npc.NpcHolder;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.HashMap;
@@ -77,7 +78,7 @@ final class NpcTriggers {
             INSIDE.remove(playerId);
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = EntityAccess.level(player);
         Set<Inside> now = new HashSet<>();
         Set<UUID> seen = new HashSet<>();
         AABB around = player.getBoundingBox().inflate(ChatTrigger.MAX_DISTANCE + 1.0);

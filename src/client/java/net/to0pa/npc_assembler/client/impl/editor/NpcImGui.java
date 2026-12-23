@@ -23,6 +23,7 @@ import com.macuguita.imgui.flag.ImGuiStyleVar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.to0pa.npc_assembler.NpcAssembler;
@@ -36,6 +37,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+//? if >=1.21.9 {
+/*import net.minecraft.network.chat.FontDescription;
+*///?}
 
 /**
  * Shared ImGui theme, color conversion, shadow and modal-backdrop helpers for NPC Assembler screens.
@@ -131,6 +136,11 @@ public final class NpcImGui {
     }
 
     private NpcImGui() {}
+
+    public static Style withFont(Style style, ResourceLocation font) {
+        //~ if >=1.21.9 '(font)' -> '(new FontDescription.Resource(font))'
+        return style.withFont(font);
+    }
 
     private static ResourceLocation tex(String name) {
         return NpcAssembler.id("textures/gui/editor/ui/" + name + ".png");

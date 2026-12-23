@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.1.0
+- Added support for Minecraft 26.1.2 on Fabric and NeoForge
 - Added a Math block: square root, round down, round up, round and absolute value
 - Variables can now be remembered after a chat ends, per player and across restarts
 - Mannequins can take their skin from a texture value or skin URL, not only a player name

@@ -38,6 +38,7 @@ public final class NpcAssemblerCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(ROOT_LITERAL)
+                //~ if >=1.21.11 'source -> source.hasPermission(2)' -> 'Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)'
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("dialog")
                         .then(Commands.literal("start")

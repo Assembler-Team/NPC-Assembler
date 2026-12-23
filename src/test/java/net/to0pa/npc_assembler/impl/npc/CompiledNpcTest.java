@@ -3,12 +3,13 @@ package net.to0pa.npc_assembler.impl.npc;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.to0pa.npc_assembler.api.block.NpcProgram;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import com.macuguita.npcasm.BytecodeModule;
 import com.macuguita.npcasm.ModuleException;
 import com.macuguita.npcasm.asm.Assembler;
@@ -35,8 +36,8 @@ class CompiledNpcTest {
     void savesAModuleWithTheBlocksInside() {
         CompoundTag saved = CompiledNpc.compile(named("Bob")).save();
 
-        assertEquals(2, saved.getInt("format"));
-        assertTrue(saved.contains("module", Tag.TAG_BYTE_ARRAY));
+        assertEquals(2, (int) NbtAccess.number(saved, "format", 0));
+        assertTrue(saved.get("module") instanceof ByteArrayTag);
         assertFalse(saved.contains("script"));
         CompiledNpc loaded = CompiledNpc.load(saved);
         assertEquals("Bob", loaded.info().name);
@@ -60,7 +61,7 @@ class CompiledNpcTest {
 
         assertEquals("Old", imported.info().name);
         assertEquals(7, imported.program().baseX);
-        assertTrue(imported.save().contains("module", Tag.TAG_BYTE_ARRAY));
+        assertTrue(imported.save().get("module") instanceof ByteArrayTag);
     }
 
     @Test
@@ -172,37 +173,37 @@ class CompiledNpcTest {
         CompoundTag upgraded = (CompoundTag) LegacyProgramImport.upgradeBlocks(NbtOps.INSTANCE, root);
 
         // original tag is untouched
-        assertEquals("data_condition", root.getList("script", Tag.TAG_COMPOUND).getCompound(0).getString("type"));
+        assertEquals("data_condition", NbtAccess.string(NbtAccess.compound(NbtAccess.compounds(root, "script"), 0), "type"));
         assertSame(root.get("base"), upgraded.get("base"));
 
-        CompoundTag ifBlock = upgraded.getList("script", Tag.TAG_COMPOUND).getCompound(0);
-        assertEquals("if_condition", ifBlock.getString("type"));
-        assertEquals("check1", ifBlock.getString("id"));
-        assertEquals(1, ifBlock.getInt("conditions"));
+        CompoundTag ifBlock = NbtAccess.compound(NbtAccess.compounds(upgraded, "script"), 0);
+        assertEquals("if_condition", NbtAccess.string(ifBlock, "type"));
+        assertEquals("check1", NbtAccess.string(ifBlock, "id"));
+        assertEquals(1, (int) NbtAccess.number(ifBlock, "conditions", 0));
         assertFalse(ifBlock.contains("if"));
 
-        CompoundTag dataValue = ifBlock.getCompound("external").getCompound("condition_0").getCompound("value");
-        assertEquals("data_value", dataValue.getString("type"));
-        assertEquals("logic", dataValue.getString("returns"));
-        assertEquals("uuid", dataValue.getString("target"));
-        assertEquals("1234", dataValue.getString("uuid"));
-        assertEquals("Tags", dataValue.getString("path"));
-        assertEquals("matches", dataValue.getString("check"));
-        assertEquals("[\"met\"]", dataValue.getString("value"));
+        CompoundTag dataValue = NbtAccess.compound(NbtAccess.compound(NbtAccess.compound(ifBlock, "external"), "condition_0"), "value");
+        assertEquals("data_value", NbtAccess.string(dataValue, "type"));
+        assertEquals("logic", NbtAccess.string(dataValue, "returns"));
+        assertEquals("uuid", NbtAccess.string(dataValue, "target"));
+        assertEquals("1234", NbtAccess.string(dataValue, "uuid"));
+        assertEquals("Tags", NbtAccess.string(dataValue, "path"));
+        assertEquals("matches", NbtAccess.string(dataValue, "check"));
+        assertEquals("[\"met\"]", NbtAccess.string(dataValue, "value"));
         assertEquals("player_uuid_value",
-                dataValue.getCompound("external").getCompound("entity").getCompound("value").getString("type"));
+                NbtAccess.string(NbtAccess.compound(NbtAccess.compound(NbtAccess.compound(dataValue, "external"), "entity"), "value"), "type"));
 
-        CompoundTag upgradedNested = ifBlock.getList("if_0", Tag.TAG_COMPOUND).getCompound(0);
-        assertEquals("if_condition", upgradedNested.getString("type"));
-        CompoundTag nestedValue = upgradedNested.getCompound("external").getCompound("condition_0").getCompound("value");
-        assertEquals("data_value", nestedValue.getString("type"));
-        assertEquals("logic", nestedValue.getString("returns"));
-        assertEquals("player", nestedValue.getString("target"));
-        assertEquals("Health", nestedValue.getString("path"));
-        assertEquals("greater", nestedValue.getString("check"));
-        assertEquals("5", nestedValue.getString("value"));
+        CompoundTag upgradedNested = NbtAccess.compound(NbtAccess.compounds(ifBlock, "if_0"), 0);
+        assertEquals("if_condition", NbtAccess.string(upgradedNested, "type"));
+        CompoundTag nestedValue = NbtAccess.compound(NbtAccess.compound(NbtAccess.compound(upgradedNested, "external"), "condition_0"), "value");
+        assertEquals("data_value", NbtAccess.string(nestedValue, "type"));
+        assertEquals("logic", NbtAccess.string(nestedValue, "returns"));
+        assertEquals("player", NbtAccess.string(nestedValue, "target"));
+        assertEquals("Health", NbtAccess.string(nestedValue, "path"));
+        assertEquals("greater", NbtAccess.string(nestedValue, "check"));
+        assertEquals("5", NbtAccess.string(nestedValue, "value"));
 
-        assertEquals("end", ifBlock.getList("else", Tag.TAG_COMPOUND).getCompound(0).getString("type"));
+        assertEquals("end", NbtAccess.string(NbtAccess.compound(NbtAccess.compounds(ifBlock, "else"), 0), "type"));
     }
 
     @Test

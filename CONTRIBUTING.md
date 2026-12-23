@@ -8,7 +8,7 @@ Old code doesn't always follow these guidelines. Follow them when you touch old 
 
 ## Scope
 
-NPC Assembler builds talking NPCs with a block-programming editor, for Fabric, Forge and NeoForge across Minecraft 1.20.1 and 1.21.1. To keep the mod maintainable and discoverable, it only takes features that fit that purpose. Whether an addition fits is a balance between its
+NPC Assembler builds talking NPCs with a block-programming editor, for Fabric, Forge and NeoForge across Minecraft 1.20.1, 1.21.1 and 26.1.2. To keep the mod maintainable and discoverable, it only takes features that fit that purpose. Whether an addition fits is a balance between its
 - usefulness,
 - complexity,
 - inherent necessity for compatibility,
@@ -36,13 +36,14 @@ The rest of this document is split into the following categories:
 
 ## Building and project layout
 
-- **Java 25+ to run Gradle itself** (Stonecutter 0.10 requires it). Compile toolchains (Java 17 for 1.20.1, Java 21 for 1.21.1) are auto-provisioned by the foojay resolver.
+- **Java 25+ to run Gradle itself** (Stonecutter 0.10 requires it). Compile toolchains (Java 17 for 1.20.1, Java 21 for 1.21.1, Java 25 for 26.1.2) are auto-provisioned by the foojay resolver.
 - `./gradlew buildAll` builds every Minecraft version + loader and collects the jars into `build/libs/<mod version>/`.
 - `./gradlew :1.21.1-fabric:runClient` / `:1.20.1-forge:runServer` etc. run the game for a given version + loader.
+- `./gradlew :1.20.1-fabric:runDatagen :1.21.1-fabric:runDatagen :26.1.2-fabric:runDatagen` regenerates the JSON files that differ between versions (`WandModelProvider`) into `versions/<mc>-fabric/src/main/generated/`. Commit them: the Forge and NeoForge builds of that version read the same folder.
 - CI (`.github/workflows/build.yml`) runs `buildAll` on every push and PR.
 
 ```
-settings.gradle.kts          plugins + stonecutter { create(rootProject) { match("1.21.1","fabric","neoforge"); match("1.20.1","fabric","forge") } }
+settings.gradle.kts          plugins + stonecutter { create(rootProject) { match("26.1.2","fabric","neoforge"); match("1.21.1","fabric","neoforge"); match("1.20.1","fabric","forge") } }
 stonecutter.gradle.kts       active version, constants/tags/swaps, publishMods, buildAll task
 stonecutter.properties.toml  structured properties: mod.*, deps.*, publish.*, plus per-version and per-loader sections
 build.fabric.gradle.kts      per-loader build scripts, applied via match(...).buildscript(...)
@@ -57,7 +58,7 @@ versions/<mc>-<loader>/      one Stonecutter subproject per version+loader; gene
 tools/make_placeholders.py   regenerates placeholder textures
 ```
 
-Metadata files use `${id}`, `${version}`, `${name}`, `${description}`, `${license}`, `${loader_range}`, `${minecraft}`, `${pack_format}`, `${java}`, expanded by `processResources` in each `build.<loader>.gradle.kts` from `stonecutter.properties.toml`. The mixins json uses `${java}` → `JAVA_17`/`JAVA_21`.
+Metadata files use `${id}`, `${version}`, `${name}`, `${description}`, `${license}`, `${loader_range}`, `${minecraft}`, `${pack_format}`, `${java}`, expanded by `processResources` in each `build.<loader>.gradle.kts` from `stonecutter.properties.toml`. The mixins json uses `${java}` → `JAVA_17`/`JAVA_21`/`JAVA_25`.
 
 ### Stonecutter
 
@@ -94,6 +95,8 @@ NPCs themselves are saved compiled (`impl/npc/CompiledNpc`, `"format": 2`): thei
 Write the **modern** vanilla name and let the build handle old versions: the bidirectional string replacements in `stonecutter.gradle.kts` rewrite them to `impl/backport` shims on 1.20.1 (e.g. `RegistryFriendlyByteBuf`/`ByteBufCodecs`/`StreamCodec` → `impl.backport.net.*`). You don't need conditional blocks around those imports. Other gotchas:
 
 - 1.20.1 = DFU 6.0.8 (`DataResult.error` returns `Optional<PartialResult>`, use `resultOrPartial`); 1.21.1 = DFU 8.0.16.
+- For a rename on a single line, put a local replacement above it instead of an inline conditional: `//~ if >=26.1 'getTimer' -> 'getDeltaTracker'`.
+- Read NBT through `impl/util/NbtAccess` and save or load entities through `impl/util/EntityAccess`: vanilla's methods for both differ between versions.
 - `NbtAccounter.create(long)` on ≥1.21 vs `new NbtAccounter(long)` on 1.20.1.
 - Backports under `impl/backport/` are **fidelity-locked to their modern vanilla counterpart**: never add or remove features from a backport, only fix breakage or re-sync changes vanilla made to the counterpart (check the vanilla sources of the target version rather than guessing).
 
@@ -155,7 +158,7 @@ The mod is alpha, so formats and APIs may break between releases. Once 1.0 is re
 
 ### Targeted Minecraft versions
 
-- Currently supported: **1.20.1** (Fabric, Forge) and **1.21.1** (Fabric, NeoForge). See `settings.gradle.kts` for the exact matrix.
+- Currently supported: **1.20.1** (Fabric, Forge), **1.21.1** (Fabric, NeoForge) and **26.1.2** (Fabric, NeoForge). See `settings.gradle.kts` for the exact matrix.
 - New features should target the newest supported version; maintainers cherry-pick to the other version+loader combinations when applicable.
 - Backport PRs for older versions will generally be accepted, depending on how many changes were required.
 

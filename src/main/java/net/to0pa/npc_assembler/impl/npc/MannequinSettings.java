@@ -7,10 +7,11 @@ import java.util.regex.Pattern;
 import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.to0pa.npc_assembler.impl.backport.mannequin.Mannequin;
 import net.to0pa.npc_assembler.impl.block.MannequinPose;
 import net.to0pa.npc_assembler.impl.block.NpcInfo;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
+import net.to0pa.npc_assembler.impl.util.NbtAccess;
 import org.jetbrains.annotations.ApiStatus;
 
 // Reads/sets a mannequin NPC's skin and pose through its own saved data (like /data merge).
@@ -27,7 +28,7 @@ public final class MannequinSettings {
     private MannequinSettings() {}
 
     public static void fill(Mannequin mannequin, NpcInfo info) {
-        CompoundTag data = mannequin.saveWithoutId(new CompoundTag());
+        CompoundTag data = EntityAccess.save(mannequin);
         info.mannequinSkin = skinName(data);
         info.mannequinTexture = skinTexture(data);
         info.mannequinUseTexture = !info.mannequinTexture.isEmpty();
@@ -37,7 +38,7 @@ public final class MannequinSettings {
 
     public static void apply(Mannequin mannequin, NpcInfo info) {
         mannequin.setPose(info.mannequinPose.pose());
-        CompoundTag data = mannequin.saveWithoutId(new CompoundTag());
+        CompoundTag data = EntityAccess.save(mannequin);
         CompoundTag profile;
         if (info.mannequinUseTexture) {
             String texture = textureValue(info.mannequinTexture);
@@ -55,7 +56,7 @@ public final class MannequinSettings {
             profile.putString("name", skin);
         }
         data.put(PROFILE, profile);
-        mannequin.load(data);
+        EntityAccess.load(mannequin, data);
     }
 
     /**
@@ -90,7 +91,7 @@ public final class MannequinSettings {
     private static CompoundTag textureProfile(String value) {
         CompoundTag profile = new CompoundTag();
         //? if >=1.20.5 {
-        profile.putUUID("id", Util.NIL_UUID);
+        NbtAccess.putUuid(profile, "id", Util.NIL_UUID);
         CompoundTag property = new CompoundTag();
         property.putString("name", TEXTURES);
         property.putString("value", value);
@@ -98,7 +99,7 @@ public final class MannequinSettings {
         properties.add(property);
         profile.put("properties", properties);
         //?} else {
-        /*profile.putUUID("Id", Util.NIL_UUID);
+        /*NbtAccess.putUuid(profile, "Id", Util.NIL_UUID);
         CompoundTag property = new CompoundTag();
         property.putString("Value", value);
         ListTag textures = new ListTag();
@@ -112,32 +113,32 @@ public final class MannequinSettings {
 
     // The saved skin profile's player name ("name" from 1.20.5, "Name" before), or empty.
     private static String skinName(CompoundTag data) {
-        if (data.contains(PROFILE, Tag.TAG_STRING)) {
-            return data.getString(PROFILE);
+        if (NbtAccess.hasString(data, PROFILE)) {
+            return NbtAccess.string(data, PROFILE);
         }
-        CompoundTag profile = data.getCompound(PROFILE);
-        return profile.contains("name", Tag.TAG_STRING) ? profile.getString("name") : profile.getString("Name");
+        CompoundTag profile = NbtAccess.compound(data, PROFILE);
+        return NbtAccess.hasString(profile, "name") ? NbtAccess.string(profile, "name") : NbtAccess.string(profile, "Name");
     }
 
     // The saved skin profile's "textures" property value, or empty. Reads the list form
     // (properties:[{name,value}], 1.20.5+) and the map form (Properties:{textures:[{Value}]}, before).
     private static String skinTexture(CompoundTag data) {
-        CompoundTag profile = data.getCompound(PROFILE);
-        if (profile.contains("properties", Tag.TAG_LIST)) {
-            ListTag properties = profile.getList("properties", Tag.TAG_COMPOUND);
+        CompoundTag profile = NbtAccess.compound(data, PROFILE);
+        if (NbtAccess.hasList(profile, "properties")) {
+            ListTag properties = NbtAccess.compounds(profile, "properties");
             for (int i = 0; i < properties.size(); i++) {
-                CompoundTag property = properties.getCompound(i);
-                if (TEXTURES.equals(property.getString("name"))) {
-                    return property.getString("value");
+                CompoundTag property = NbtAccess.compound(properties, i);
+                if (TEXTURES.equals(NbtAccess.string(property, "name"))) {
+                    return NbtAccess.string(property, "value");
                 }
             }
         }
-        CompoundTag map = profile.contains("properties", Tag.TAG_COMPOUND)
-                ? profile.getCompound("properties") : profile.getCompound("Properties");
-        ListTag textures = map.getList(TEXTURES, Tag.TAG_COMPOUND);
+        CompoundTag map = NbtAccess.hasCompound(profile, "properties")
+                ? NbtAccess.compound(profile, "properties") : NbtAccess.compound(profile, "Properties");
+        ListTag textures = NbtAccess.compounds(map, TEXTURES);
         if (!textures.isEmpty()) {
-            CompoundTag property = textures.getCompound(0);
-            return property.contains("Value", Tag.TAG_STRING) ? property.getString("Value") : property.getString("value");
+            CompoundTag property = NbtAccess.compound(textures, 0);
+            return NbtAccess.hasString(property, "Value") ? NbtAccess.string(property, "Value") : NbtAccess.string(property, "value");
         }
         return "";
     }

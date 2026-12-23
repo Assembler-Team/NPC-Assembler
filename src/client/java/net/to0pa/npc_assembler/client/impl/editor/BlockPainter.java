@@ -849,9 +849,13 @@ public final class BlockPainter {
             Map<Integer, Integer> counts = new HashMap<>();
             for (int py = 0; py < image.getHeight(); py++) {
                 for (int px = 0; px < image.getWidth(); px++) {
-                    int abgr = image.getPixelRGBA(px, py);
-                    int rgb = (abgr & 0xFF) << 16 | (abgr >> 8 & 0xFF) << 8 | (abgr >> 16 & 0xFF);
-                    if (abgr >>> 24 == 255 && rgb != 0) {
+                    int color = image.getPixelRGBA(px, py);
+                    //? if >=26.1 {
+                    /*int rgb = color & 0xFFFFFF;
+                    *///?} else {
+                    int rgb = (color & 0xFF) << 16 | (color >> 8 & 0xFF) << 8 | (color >> 16 & 0xFF); // ABGR
+                    //?}
+                    if (color >>> 24 == 255 && rgb != 0) {
                         counts.merge(rgb, 1, Integer::sum);
                     }
                 }

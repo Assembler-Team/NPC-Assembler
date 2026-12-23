@@ -3,6 +3,9 @@ package net.to0pa.npc_assembler.impl.block;
 import com.mojang.serialization.Codec;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
+//? if >=1.21.11 {
+/*import net.minecraft.server.permissions.LevelBasedPermissionSet;
+*///?}
 import net.minecraft.util.StringRepresentable;
 import net.to0pa.npc_assembler.api.runtime.BlockContext;
 import net.to0pa.npc_assembler.api.block.BlockKind;
@@ -106,6 +109,7 @@ public final class Command extends Program {
         CommandSourceStack source = runAs == RunAs.PLAYER
                 ? context.player().createCommandSourceStack()
                 : server.createCommandSourceStack().withPosition(context.source().position()).withLevel(context.level());
+        //~ if >=1.21.11 'withPermission(4)' -> 'withPermission(LevelBasedPermissionSet.OWNER)'
         source = source.withPermission(4).withSuppressedOutput();
         for (String raw : lines(commands)) {
             String command = raw.trim();

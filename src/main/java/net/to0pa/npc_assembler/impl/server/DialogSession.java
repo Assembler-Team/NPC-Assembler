@@ -24,6 +24,7 @@ import net.to0pa.npc_assembler.impl.network.clientbound.ClientboundProgramError;
 import com.macuguita.npcasm.Vm;
 import com.macuguita.npcasm.VmError;
 import com.macuguita.npcasm.host.LinkedModule;
+import net.to0pa.npc_assembler.impl.util.EntityAccess;
 import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
@@ -227,7 +228,7 @@ final class DialogSession {
 
         @Override
         public ServerLevel level() {
-            return player.serverLevel();
+            return EntityAccess.level(player);
         }
 
         private NpcProgram snapshot;
@@ -285,14 +286,14 @@ final class DialogSession {
 
         private MemoryStore store() {
             if (!test && narrator != null) {
-                return Narrators.memory(player.serverLevel().getServer(), narrator);
+                return Narrators.memory(EntityAccess.level(player).getServer(), narrator);
             }
             return test || npc == null ? testMemory : NpcHolder.memory(npc);
         }
 
         private void save(MemoryStore store) {
             if (!test && narrator != null) {
-                Narrators.setMemory(player.serverLevel().getServer(), narrator, store);
+                Narrators.setMemory(EntityAccess.level(player).getServer(), narrator, store);
             } else if (!test && npc != null) {
                 // the memory is an attachment: re-attach it so the change is saved
                 NpcHolder.setMemory(npc, store);

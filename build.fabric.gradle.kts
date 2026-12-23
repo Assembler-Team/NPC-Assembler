@@ -112,9 +112,6 @@ dependencies {
     // pure Java bytecode VM & assembler, bundled in the jar
     include(api("com.macuguita:npcasm")!!)
 
-    // the config library, bundled in the jar
-    include(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
-
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
 }

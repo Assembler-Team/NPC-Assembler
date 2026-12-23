@@ -31,9 +31,6 @@ dependencies {
     // api, as the addon API exposes its types
     jarJar(api("com.macuguita:npcasm")!!)
 
-    // the config library, bundled in the jar
-    jarJar(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
-
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
     testCompileOnly("org.jspecify:jspecify:1.0.0")
@@ -104,14 +101,12 @@ configurations.named("reobfRuntimeElements") { extendsFrom(publishedApi.get(), p
 dependencies {
     "publishedApi"("com.macuguita:assembler_core-forge:${sc.properties["deps.assembler_core"]}")
     "publishedApi"("com.macuguita:npcasm")
-    "publishedRuntime"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
     modApi("com.macuguita:assembler_core-forge:${sc.properties["deps.assembler_core"]}")
     // ModDevGradle leaves out the dependencies of mod* dependencies, so those of Assembler Core have to be repeated
     compileOnly("com.macuguita:assembler-imgui-binding:1.90.0+assembler.1") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-core:1.0.0") { isTransitive = false }
     compileOnly("dev.yumi.commons:yumi-commons-event:1.0.0") { isTransitive = false }
     "additionalRuntimeClasspath"("com.macuguita:npcasm")
-    "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
 }
 
 tasks.withType<Test>().configureEach {

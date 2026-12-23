@@ -31,8 +31,6 @@ dependencies {
     // pure Java bytecode VM & assembler, bundled in the jar
     jarJar(api("com.macuguita:npcasm")!!)
 
-    // the config library, bundled in the jar
-    jarJar(implementation("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")!!)
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
@@ -94,7 +92,6 @@ fletchingTable {
 // the configuration only exists once neoForge is enabled above
 dependencies {
     "additionalRuntimeClasspath"("com.macuguita:npcasm")
-    "additionalRuntimeClasspath"("folk.sisby:kaleido-config:${sc.properties["deps.kaleido_config"]}")
 }
 
 tasks.withType<Test>().configureEach {

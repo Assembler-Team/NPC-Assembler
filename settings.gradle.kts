@@ -68,7 +68,6 @@ gradle.lifecycle.beforeProject {
                 includeGroup("com.macuguita")
             }
         }
-        strictMaven("https://repo.sleeping.town", "Sleeping town", "folk.sisby")
     }
 }
 

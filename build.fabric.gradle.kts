@@ -6,6 +6,7 @@ plugins {
     id("dev.kikugie.loom-back-compat")
     id("me.modmuss50.mod-publish-plugin")
     `maven-publish`
+    id("com.macuguita.mod-assembler")
     alias(ft.plugins.default)
     alias(ft.plugins.fabric)
 }
@@ -35,7 +36,6 @@ loom {
             sourceSet(sourceSets.getByName("client"))
         }
     }
-    fabricModJsonPath = rootProject.file("src/main/resources/fabric.mod.json") // Useful for interface injection
     accessWidenerPath = sc.process(
         rootProject.file("src/main/resources/npc_assembler.ct"),
         "build/processed.ct"
@@ -62,6 +62,25 @@ tasks.named("runDatagen") {
     usesService(StonecutterTaskMutexService.create(gradle, name))
 }
 
+
+modAssembler {
+    modId = sc.properties["mod.id"]
+    name = sc.properties["mod.name"]
+    version = sc.properties["mod.version"]
+    description = sc.properties["mod.description"]
+    license(sc.properties["mod.license"])
+    icon = "assets/npc_assembler/icon.png"
+    author("To0pa", mapOf("homepage" to "https://to0pa.net/"))
+    author("macuguita", mapOf("homepage" to "https://macuguita.com"))
+
+    fabric {
+        javaVersion = requiredJava.majorVersion.toInt()
+        depends("fabricloader", sc.properties["mod.loader_range"])
+        depends("fabric-api")
+        depends("assembler_core", ">=1.0.1")
+        depends("minecraft", sc.properties["mod.mc_compat"])
+    }
+}
 
 fletchingTable {
     // Registers classes annotated with `@Mixin` in the mixin config
@@ -141,27 +160,7 @@ tasks {
     }
 
     processResources {
-        fun MutableMap<String, String>.register(key: String, property: String) {
-            val value: String = sc.properties[property]
-            inputs.property(key, value)
-            set(key, value)
-        }
-
-        val props = buildMap {
-            register("id", "mod.id")
-            register("name", "mod.name")
-            register("version", "mod.version")
-            register("description", "mod.description")
-            register("license", "mod.license")
-            register("loader_range", "mod.loader_range")
-            register("minecraft", "mod.mc_compat")
-            register("assembler_core", "deps.assembler_core")
-            set("java", requiredJava.majorVersion)
-        }
-
-        filesMatching("fabric.mod.json") { expand(props) }
-
-        exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml", "META-INF/accesstransformer.cfg", "pack.mcmeta")
+        exclude("META-INF/accesstransformer.cfg", "pack.mcmeta")
     }
 
     jar {

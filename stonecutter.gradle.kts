@@ -4,6 +4,7 @@ plugins {
     id("net.neoforged.moddev") version "2.0.148" apply false
     id("net.neoforged.moddev.legacyforge") version "2.0.148" apply false
     id("me.modmuss50.mod-publish-plugin") version "2.2.1"
+    id("com.macuguita.mod-assembler") version "0.1.0" apply false
     id("co.uzzu.dotenv.gradle") version "4.0.0"
 }
 

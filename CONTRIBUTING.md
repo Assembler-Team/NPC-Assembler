@@ -51,14 +51,14 @@ build.forge.gradle.kts
 build.neoforge.gradle.kts
 src/main/java/net/to0pa/npc_assembler/   shared sources (see "Multiloader architecture" below)
 src/client/java/...          client-only sources, mirroring main: client/api/ + client/impl/ + client/mixin/
-src/main/resources/          fabric.mod.json, META-INF/{mods,neoforge.mods}.toml, mixin configs, pack.mcmeta, assets/, data/
+src/main/resources/          mixin configs, pack.mcmeta, assets/, data/
 npcasm/                      pure Java 17 bytecode VM & assembler subproject (com.macuguita.npcasm), jar-in-jar bundled into every loader
 versions/<mc>-<loader>/      one Stonecutter subproject per version+loader; generated sources land in
                              versions/<name>/build/generated/stonecutter/...
 tools/make_placeholders.py   regenerates placeholder textures
 ```
 
-Metadata files use `${id}`, `${version}`, `${name}`, `${description}`, `${license}`, `${loader_range}`, `${minecraft}`, `${pack_format}`, `${java}`, expanded by `processResources` in each `build.<loader>.gradle.kts` from `stonecutter.properties.toml`. The mixins json uses `${java}` → `JAVA_17`/`JAVA_21`/`JAVA_25`.
+`fabric.mod.json`, `neoforge.mods.toml` and `mods.toml` are generated from the `modAssembler` block in each `build.<loader>.gradle.kts`, using values from `stonecutter.properties.toml`. `pack.mcmeta` uses `${name}` and `${pack_format}`, expanded by `processResources`. The mixins json uses `${java}` → `JAVA_17`/`JAVA_21`/`JAVA_25`.
 
 ### Stonecutter
 
@@ -70,7 +70,7 @@ Common code must never call loader-specific APIs directly. Instead:
 
 - The shared contract lives on the `net.to0pa.npc_assembler.Platform` interface; the implementation is picked at build time as `Platform.INSTANCE`. Call it from common code as `Platform.INSTANCE.<method>(...)`.
 - Loader implementations live in `impl/fabric/`, `impl/forge/`, `impl/neoforge/` packages (`FabricPlatformImpl`, `ForgePlatformImpl`, `NeoForgePlatformImpl`, entry classes), each whole file wrapped in a loader conditional block so only one loader compiles per version.
-- Fabric entrypoints are annotated `@Entrypoint` / `@Entrypoint("client")`; fletching-table injects them into `fabric.mod.json` at build time, so don't add an `entrypoints` block to the json. Forge/NeoForge entrypoints are `@Mod` classes.
+- Fabric entrypoints are annotated `@Entrypoint` / `@Entrypoint("client")`; fletching-table injects them into `fabric.mod.json` at build time, so don't add them to the `modAssembler` block. Forge/NeoForge entrypoints are `@Mod` classes.
 - On NeoForge, mod-bus registrations (payload handlers) go through `addLateAction(...)` and are drained by `runLateActions()` after init; game-bus events are wired in `NeoForgePlatformImpl.registerEvents()` via `NeoForge.EVENT_BUS.addListener(EventClass.class, ...)`.
 
 ### Packets

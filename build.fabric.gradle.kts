@@ -77,7 +77,7 @@ modAssembler {
         javaVersion = requiredJava.majorVersion.toInt()
         depends("fabricloader", sc.properties["mod.loader_range"])
         depends("fabric-api")
-        depends("assembler_core", ">=1.0.1")
+        depends("assembler_core", ">=1.0.2")
         depends("minecraft", sc.properties["mod.mc_compat"])
     }
 }

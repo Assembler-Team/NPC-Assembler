@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.1
+- Added appendix block
+
 ## 1.1.0
 - Added support for Minecraft 26.1.2 on Fabric and NeoForge
 - Added a Math block: square root, round down, round up, round and absolute value

@@ -95,7 +95,7 @@ modAssembler {
         loaderVersion = sc.properties["mod.loader_range"]
         depends("forge", sc.properties["mod.loader_range"])
         depends("minecraft", sc.properties["mod.mc_compat"])
-        depends("assembler_core", "[1.0.1,)")
+        depends("assembler_core", "[1.0.2,)")
     }
 }
 

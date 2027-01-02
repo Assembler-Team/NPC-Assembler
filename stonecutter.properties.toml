@@ -2,7 +2,7 @@
 mod.id = "npc_assembler"
 mod.name = "NPC Assembler"
 mod.group = "net.to0pa"
-mod.version = "1.1.0"
+mod.version = "1.1.1"
 mod.description = "Build talking NPCs with a block-programming editor."
 mod.license = "Read attached LICENSE.md"
 
@@ -26,7 +26,7 @@ deps.kaleido_config = "0.3.3+1.3.2"
 # List of releases to be marked compatible on Modrinth/Curseforge
 mod.mc_releases = ["1.21.1"]
 # Assembler Core version
-deps.assembler_core = "1.0.1+1.21.1"
+deps.assembler_core = "1.0.2+1.21.1"
 
 [fabric]
 # fabricloader version range in fabric.mod.json
@@ -48,7 +48,7 @@ deps.neo_loader = "21.1.267"
 # List of releases to be marked compatible on Modrinth/Curseforge
 mod.mc_releases = ["1.20.1"]
 # Assembler Core version
-deps.assembler_core = "1.0.1+1.20.1"
+deps.assembler_core = "1.0.2+1.20.1"
 
 [fabric."1.20.1"]
 # Mod compatibility range in fabric.mod.json
@@ -68,7 +68,7 @@ deps.forge_loader = "1.20.1-47.4.29"
 # List of releases to be marked compatible on Modrinth/Curseforge
 mod.mc_releases = ["26.1.2"]
 # Assembler Core version
-deps.assembler_core = "1.0.1+26.1.2"
+deps.assembler_core = "1.0.2+26.1.2"
 
 [fabric."26.1.2"]
 # Mod compatibility range in fabric.mod.json

@@ -8,7 +8,7 @@ mod.license = "Read attached LICENSE.md"
 
 publish.status = "stable"
 publish.dry_run = false
-publish.modrinth = false
+publish.modrinth = true
 publish.modrinth_id = "MNVy4kxV"
 publish.curseforge = true
 publish.curseforge_id = "1844300"
